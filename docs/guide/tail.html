@@ -37,14 +37,64 @@
   syncToc();
   if (narrow.addEventListener) narrow.addEventListener('change', syncToc);
 
+  // The words searched for in the docs library, if this page was opened from one of its results
+  // (docs/guide/index.html?find=input+map#setup--...). Absent in the published page: nothing happens.
+  var find = [];
+  try { find = (new URLSearchParams(location.search).get('find') || '').toLowerCase().split(/\s+/).filter(Boolean); } catch (e) {}
+
+  // An address is a chapter ("setup") or a section of one ("setup--input-map-...").
+  function resolve(id) {
+    if (byId[id] !== undefined) return { chapter: id, heading: null };
+    var el = id ? document.getElementById(id) : null;
+    var ch = el && el.closest ? el.closest('.chapter') : null;
+    if (ch) return { chapter: ch.id, heading: el };
+    return { chapter: chapters[0].id, heading: null };
+  }
+
+  // The current chapter's sections, listed under its entry in the sidebar.
+  function listSections(chapter, current) {
+    var old = document.getElementById('toc-sections');
+    if (old) old.parentNode.removeChild(old);
+    var heads = chapter.querySelectorAll('h2[id]');
+    if (!heads.length) return;
+    var box = document.createElement('div'); box.id = 'toc-sections'; box.className = 'sections';
+    Array.prototype.forEach.call(heads, function (h) {
+      var a = document.createElement('a'); a.href = '#' + h.id; a.textContent = h.textContent;
+      if (current && h === current) a.setAttribute('aria-current', 'true');
+      box.appendChild(a);
+    });
+    var entry = document.getElementById('nav-' + chapter.id);
+    entry.parentNode.insertBefore(box, entry.nextSibling);
+  }
+
+  // Marks and scrolls to the first paragraph after `heading` (or in the whole chapter) that has every searched word.
+  function markFound(chapter, heading) {
+    Array.prototype.forEach.call(document.querySelectorAll('.found'), function (e) { e.classList.remove('found'); });
+    if (!find.length) return false;
+    var blocks = chapter.querySelectorAll('p, li, tr, figcaption');
+    for (var i = 0; i < blocks.length; i++) {
+      var b = blocks[i];
+      if (heading && !(heading.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)) continue;   // before the section
+      if (b.closest('figure.code')) continue;
+      var text = b.textContent.toLowerCase();
+      if (find.every(function (w) { return text.indexOf(w) >= 0; })) {
+        b.classList.add('found');
+        b.scrollIntoView({ block: 'center' });
+        return true;
+      }
+    }
+    return false;
+  }
+
   function show(id, scroll) {
-    if (byId[id] === undefined) id = chapters[0].id;
-    var idx = byId[id];
+    var where = resolve(id);
+    var idx = byId[where.chapter];
     chapters.forEach(function (ch, i) { ch.classList.toggle('active', i === idx); });
     Array.prototype.forEach.call(nav.querySelectorAll('a'), function (a) {
-      if (a.id === 'nav-' + id) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+      if (a.id === 'nav-' + where.chapter) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
     });
     document.getElementById('toc-summary').textContent = 'Chapters · ' + chapters[idx].getAttribute('data-title');
+    listSections(chapters[idx], where.heading);
     pager.innerHTML = '';
     function link(i, cls, label) {
       var a = document.createElement('a'); a.href = '#' + chapters[i].id; a.className = cls;
@@ -54,7 +104,10 @@
     if (idx > 0) link(idx - 1, 'prev', 'Previous');
     if (idx < chapters.length - 1) link(idx + 1, 'next', 'Next');
     if (narrow.matches) toc.open = false;
-    if (scroll) window.scrollTo(0, 0);
+    if (markFound(chapters[idx], where.heading)) { /* scrolled to the paragraph */ }
+    else if (where.heading) where.heading.scrollIntoView();
+    else if (scroll) window.scrollTo(0, 0);
+    find = [];                                   // the search only applies to the page it arrived on
   }
   window.addEventListener('hashchange', function () { show(location.hash.slice(1), true); });
   show(location.hash.slice(1), false);

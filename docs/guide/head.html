@@ -54,6 +54,11 @@ body { background: var(--bg); color: var(--fg); font-family: var(--font-body); f
 .toc a { color: var(--fg); text-decoration: none; font-size: .9rem; padding: .22rem .5rem; border-radius: 4px; display: block; }
 .toc a:hover { background: var(--sunken); }
 .toc a[aria-current="page"] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.toc .sections { display: grid; gap: 0; margin: .1rem 0 .4rem .6rem; padding-left: .5rem; border-left: 1px solid var(--line); }
+.toc .sections a { font-size: .8rem; color: var(--muted); padding: .12rem .5rem; }
+.toc .sections a[aria-current="true"] { color: var(--accent); font-weight: 600; }
+h2[id] { scroll-margin-top: 1rem; }
+.found { background: var(--gamer-soft); outline: 2px solid var(--gamer); outline-offset: 4px; border-radius: 3px; scroll-margin-block: 6rem; }
 main { min-width: 0; }
 .chapter { display: grid; gap: 1.05rem; min-width: 0; }
 .js .chapter { display: none; }

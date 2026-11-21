@@ -7,10 +7,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
-/* Layout: a library shelf. A search box, one card per document, and under a card its chapters. Same palette and type as the guide it opens. */
+/* Layout: a library shelf. A search box, one card per document; while searching, each card lists the sections and paragraphs that match. Same palette and type as the guide it opens. */
 :root {
   --bg: #eef1f2; --surface: #ffffff; --sunken: #e3e9eb; --fg: #1b2427; --muted: #55656a; --line: #cad5d8;
-  --accent: #1f6f78; --accent-fg: #ffffff; --accent-soft: #d5ecee; --mark: #f8ead0;
+  --accent: #1f6f78; --accent-fg: #ffffff; --accent-soft: #d5ecee; --mark: #f6dfa6;
   --font-display: "Pixelify Sans", "Courier New", monospace;
   --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
@@ -18,7 +18,7 @@
 @media (prefers-color-scheme: dark) {
   :root {
     --bg: #121819; --surface: #1a2224; --sunken: #232d30; --fg: #e2eaec; --muted: #96a7ac; --line: #2f3c40;
-    --accent: #5cc1cb; --accent-fg: #0e1a1c; --accent-soft: #173235; --mark: #33280f;
+    --accent: #5cc1cb; --accent-fg: #0e1a1c; --accent-soft: #173235; --mark: #5a4310;
     color-scheme: dark;
   }
 }
@@ -30,7 +30,7 @@ header { display: grid; gap: .4rem; }
 .eyebrow { font-family: var(--font-mono); font-size: .74rem; text-transform: uppercase; letter-spacing: .12em; color: var(--accent); }
 h1 { font-family: var(--font-display); font-weight: 700; font-size: 2.4rem; line-height: 1.1; margin: 0; text-wrap: balance; }
 .lede { color: var(--muted); font-size: 1.05rem; margin: 0; max-width: 62ch; }
-.search { display: grid; gap: .35rem; }
+.search { display: grid; gap: .35rem; position: sticky; top: 0; background: var(--bg); padding-block: .6rem; z-index: 2; }
 .search label { font-family: var(--font-mono); font-size: .72rem; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); }
 .search input { font: inherit; font-size: 1.05rem; padding: .65rem .85rem; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--fg); width: 100%; }
 .search input:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -50,18 +50,24 @@ h1 { font-family: var(--font-display); font-weight: 700; font-size: 2.4rem; line
 .path { font-family: var(--font-mono); font-size: .76rem; color: var(--muted); overflow-wrap: anywhere; }
 details { border-top: 1px solid var(--line); padding-top: .6rem; }
 summary { cursor: pointer; font-family: var(--font-mono); font-size: .78rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+/* browsing: every chapter, compact */
 .chapters { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: .1rem 1.2rem; margin-top: .6rem; }
 .part { grid-column: 1 / -1; font-family: var(--font-mono); font-size: .68rem; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); margin-top: .5rem; }
 .chapters a { color: var(--fg); text-decoration: none; padding: .15rem .4rem; border-radius: 4px; font-size: .93rem; }
 .chapters a:hover { background: var(--accent-soft); color: var(--accent); }
-.found { display: grid; gap: .5rem; margin-top: .6rem; }
-.hit { display: grid; gap: .1rem; }
-.hit a { color: var(--fg); text-decoration: none; font-weight: 600; width: fit-content; padding: .05rem .3rem; margin-left: -.3rem; border-radius: 4px; }
-.hit a:hover { background: var(--accent-soft); color: var(--accent); }
-.hit small { font-family: var(--font-mono); font-size: .66rem; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); }
-.hit ul { margin: 0; padding-left: 1.1rem; color: var(--muted); font-size: .9rem; display: grid; gap: .05rem; }
+/* searching: chapter, then its matching sections, then the matching paragraphs */
+.found { display: grid; gap: 1.1rem; margin-top: .8rem; }
+.hit { display: grid; gap: .35rem; min-width: 0; }
+.hit > small { font-family: var(--font-mono); font-size: .66rem; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); }
+.hit > a { font-family: var(--font-display); font-size: 1.1rem; color: var(--fg); text-decoration: none; width: fit-content; }
+.hit > a:hover, .section > a:hover { color: var(--accent); text-decoration: underline; }
 .hit .uses { font-family: var(--font-mono); font-size: .78rem; color: var(--muted); }
-mark { background: var(--mark); color: inherit; padding: 0 .1em; border-radius: 2px; }
+.section { display: grid; gap: .25rem; padding-left: .8rem; border-left: 2px solid var(--line); min-width: 0; }
+.section > a { font-weight: 600; font-size: .95rem; color: var(--fg); text-decoration: none; width: fit-content; }
+.section > a.snippet { display: block; font-weight: 400; font-size: .9rem; color: var(--muted); text-decoration: none; padding: .2rem .45rem; margin-left: -.45rem; border-radius: 4px; overflow-wrap: anywhere; }
+.section > a.snippet:hover { background: var(--accent-soft); color: var(--fg); text-decoration: none; }
+.more { font-family: var(--font-mono); font-size: .74rem; color: var(--muted); }
+mark { background: var(--mark); color: inherit; padding: 0 .12em; border-radius: 2px; }
 .empty { color: var(--muted); padding: 1.5rem 0; }
 footer { border-top: 1px solid var(--line); padding-top: 1rem; color: var(--muted); font-size: .9rem; display: grid; gap: .4rem; }
 footer code { font-family: var(--font-mono); font-size: .85em; background: var(--sunken); padding: .1em .35em; border-radius: 3px; overflow-wrap: anywhere; }
@@ -73,12 +79,12 @@ footer code { font-family: var(--font-mono); font-size: .85em; background: var(-
   <header>
     <div class="eyebrow">Floor Master</div>
     <h1>Docs library</h1>
-    <p class="lede">Everything written about this project, in one place. Pick a document to open it, or search: the search looks through titles, descriptions, and every chapter, section heading and Godot feature named in the guide.</p>
+    <p class="lede">Everything written about this project, in one place. Pick a document to open it, or search: the search reads every paragraph of the guide, and each result opens the guide at that section with the paragraph marked.</p>
   </header>
 
   <div class="search">
     <label for="q">Search the library</label>
-    <input id="q" type="search" placeholder="Try: signals, input map, y-sort, AStarGrid2D, export" autocomplete="off">
+    <input id="q" type="search" placeholder="Try: mercy time, call_deferred, y-sort, hit-pause" autocomplete="off">
     <div class="count" id="count" aria-live="polite"></div>
   </div>
 
@@ -86,7 +92,8 @@ footer code { font-family: var(--font-mono); font-size: .85em; background: var(-
 
   <footer>
     <div>This page works straight from the files: open <code>docs/index.html</code> in a browser, or double-click <code>docs/open-docs.bat</code>.</div>
-    <div>To add a document, add an entry to <code>docs/library.js</code>. To rebuild the guide after changing its chapters or the game's code, run <code>node docs/guide/build.js</code> from the project folder.</div>
+    <div>All the words you type must appear in the same paragraph or heading. Code listings are not searched.</div>
+    <div>To add a document, add an entry to <code>docs/library.js</code>. To rebuild the guide and its search index after changing its chapters or the game's code, run <code>node docs/guide/build.js</code> from the project folder.</div>
   </footer>
 </div>
 
@@ -94,6 +101,9 @@ footer code { font-family: var(--font-mono); font-size: .85em; background: var(-
 <script src="guide/toc.js"></script>
 <script>
 (function () {
+  var SNIPPETS_PER_SECTION = 3;      // more matches in one section are counted, not listed
+  var SNIPPET_BEFORE = 60, SNIPPET_AFTER = 130;
+
   var docs = window.DOCS || [];
   var shelf = document.getElementById('shelf');
   var count = document.getElementById('count');
@@ -109,10 +119,9 @@ footer code { font-family: var(--font-mono); font-size: .85em; background: var(-
   // Text with the searched words wrapped in <mark>, built from text nodes so nothing is ever read as HTML.
   function marked(text, words) {
     var frag = document.createDocumentFragment();
-    if (!words.length) { frag.appendChild(document.createTextNode(text)); return frag; }
     var lower = text.toLowerCase();
     var at = 0;
-    while (at < text.length) {
+    while (words.length && at < text.length) {
       var best = -1, len = 0;
       words.forEach(function (w) {
         var i = lower.indexOf(w, at);
@@ -127,23 +136,89 @@ footer code { font-family: var(--font-mono); font-size: .85em; background: var(-
     return frag;
   }
 
-  function matches(text, words) {
+  function has(text, words) {
     var lower = text.toLowerCase();
     return words.every(function (w) { return lower.indexOf(w) >= 0; });
+  }
+
+  // The part of a long paragraph around the first searched word, cut at word boundaries.
+  function snippet(text, words) {
+    var lower = text.toLowerCase();
+    var first = text.length;
+    words.forEach(function (w) { var i = lower.indexOf(w); if (i >= 0 && i < first) first = i; });
+    var from = Math.max(0, first - SNIPPET_BEFORE), to = Math.min(text.length, first + SNIPPET_AFTER);
+    if (from > 0) { var s = text.indexOf(' ', from); if (s >= 0 && s < first) from = s + 1; }
+    if (to < text.length) { var e = text.lastIndexOf(' ', to); if (e > first) to = e; }
+    return (from > 0 ? '… ' : '') + text.slice(from, to) + (to < text.length ? ' …' : '');
+  }
+
+  // Where a result leads: the document, told what was searched for, at a chapter or section.
+  function address(doc, id, words) {
+    return doc.href + (words.length ? '?find=' + encodeURIComponent(words.join(' ')) : '') + '#' + id;
+  }
+
+  // Everything in one chapter that matches: its title or features, section headings, paragraphs.
+  function searchChapter(chapter, words) {
+    var result = {
+      title: has(chapter.title + ' ' + chapter.part, words),
+      uses: (chapter.uses || []).filter(function (u) { return has(u, words); }),
+      sections: [], paragraphs: 0
+    };
+    (chapter.sections || []).forEach(function (section) {
+      var paragraphs = (section.text || []).filter(function (t) { return has(t, words); });
+      var heading = section.title !== '' && has(section.title, words);
+      if (heading || paragraphs.length) {
+        result.sections.push({ section: section, heading: heading, paragraphs: paragraphs });
+        result.paragraphs += paragraphs.length;
+      }
+    });
+    result.any = result.title || result.uses.length > 0 || result.sections.length > 0;
+    return result;
+  }
+
+  function renderHit(doc, chapter, found, words) {
+    var hit = el('div', 'hit');
+    hit.appendChild(el('small', '', chapter.part));
+    var a = el('a');
+    a.href = address(doc, chapter.id, words);
+    a.appendChild(marked(chapter.title, words));
+    hit.appendChild(a);
+    if (found.uses.length) {
+      var line = el('div', 'uses');
+      line.appendChild(marked('Uses: ' + found.uses.join(', '), words));
+      hit.appendChild(line);
+    }
+    found.sections.forEach(function (f) {
+      var box = el('div', 'section');
+      var link = el('a');
+      link.href = address(doc, f.section.id, words);
+      // the text before a chapter's first heading has no heading of its own
+      link.appendChild(marked(f.section.title || 'At the start of the chapter', f.section.title ? words : []));
+      box.appendChild(link);
+      f.paragraphs.slice(0, SNIPPETS_PER_SECTION).forEach(function (text) {
+        var s = el('a', 'snippet');
+        s.href = address(doc, f.section.id, words);
+        s.appendChild(marked(snippet(text, words), words));
+        box.appendChild(s);
+      });
+      if (f.paragraphs.length > SNIPPETS_PER_SECTION) {
+        box.appendChild(el('div', 'more', '+ ' + (f.paragraphs.length - SNIPPETS_PER_SECTION) + ' more in this section'));
+      }
+      hit.appendChild(box);
+    });
+    return hit;
   }
 
   function render() {
     var words = input.value.toLowerCase().split(/\s+/).filter(Boolean);
     shelf.textContent = '';
-    var shownDocs = 0, shownChapters = 0;
+    var shownDocs = 0, shownChapters = 0, shownParagraphs = 0;
 
     docs.forEach(function (doc) {
       var chapters = (doc.toc && window[doc.toc]) || [];
-      var own = [doc.title, doc.kind, doc.summary, (doc.tags || []).join(' ')].join(' ');
-      var docHit = matches(own, words);
-      // a chapter matches on its title, its section headings, or the Godot features it lists
-      function chapterText(c) { return [c.title, c.part, (c.sections || []).join(' '), (c.uses || []).join(' ')].join(' '); }
-      var hits = words.length ? chapters.filter(function (c) { return matches(chapterText(c), words); }) : chapters;
+      var docHit = has([doc.title, doc.kind, doc.summary, (doc.tags || []).join(' ')].join(' '), words);
+      var found = words.length ? chapters.map(function (c) { return searchChapter(c, words); }) : [];
+      var hits = chapters.filter(function (c, i) { return words.length && found[i].any; });
       if (!docHit && !hits.length) return;
       shownDocs++;
 
@@ -170,53 +245,43 @@ footer code { font-family: var(--font-mono); font-size: .85em; background: var(-
       if (doc.opens) open.appendChild(el('span', 'note', doc.opens));
       card.appendChild(open);
 
-      if (chapters.length) {
+      if (chapters.length && !words.length) {           // browsing: a compact list of every chapter
         var details = el('details');
-        details.open = words.length > 0 && hits.length > 0;      // searching opens the list; browsing keeps the shelf short
-        var label = words.length ? hits.length + ' of ' + chapters.length + ' chapters match' : chapters.length + ' chapters';
-        details.appendChild(el('summary', '', label));
-        var list = el('div', words.length ? 'found' : 'chapters');
+        details.appendChild(el('summary', '', chapters.length + ' chapters'));
+        var list = el('div', 'chapters');
         var part = null;
-        (words.length ? hits : chapters).forEach(function (c) {
-          shownChapters++;
-          if (!words.length) {                       // browsing: a compact list of every chapter
-            if (c.part !== part) { list.appendChild(el('div', 'part', c.part)); part = c.part; }
-            var plainLink = el('a', '', c.title);
-            plainLink.href = doc.href + '#' + c.id;
-            list.appendChild(plainLink);
-            return;
-          }
-          // searching: each matching chapter, with the sections and features that contain a searched word
-          var hit = el('div', 'hit');
-          hit.appendChild(el('small', '', c.part));
-          var a = el('a');
+        chapters.forEach(function (c) {
+          if (c.part !== part) { list.appendChild(el('div', 'part', c.part)); part = c.part; }
+          var a = el('a', '', c.title);
           a.href = doc.href + '#' + c.id;
-          a.appendChild(marked(c.title, words));
-          hit.appendChild(a);
-          var any = function (text) { var l = text.toLowerCase(); return words.some(function (w) { return l.indexOf(w) >= 0; }); };
-          var sections = (c.sections || []).filter(any);
-          if (sections.length) {
-            var ul = el('ul');
-            sections.forEach(function (s) { var li = el('li'); li.appendChild(marked(s, words)); ul.appendChild(li); });
-            hit.appendChild(ul);
-          }
-          var uses = (c.uses || []).filter(any);
-          if (uses.length) {
-            var line = el('div', 'uses');
-            line.appendChild(marked('Uses: ' + uses.join(', '), words));
-            hit.appendChild(line);
-          }
-          list.appendChild(hit);
+          list.appendChild(a);
         });
         details.appendChild(list);
         card.appendChild(details);
+      } else if (hits.length) {                         // searching: what matches, and where
+        var results = el('details');
+        results.open = true;
+        var total = 0;
+        var box = el('div', 'found');
+        chapters.forEach(function (c, i) {
+          if (!found[i].any) return;
+          total += found[i].paragraphs;
+          box.appendChild(renderHit(doc, c, found[i], words));
+        });
+        shownChapters += hits.length;
+        shownParagraphs += total;
+        results.appendChild(el('summary', '', total + (total === 1 ? ' paragraph' : ' paragraphs') + ' in ' +
+          hits.length + (hits.length === 1 ? ' chapter' : ' chapters')));
+        results.appendChild(box);
+        card.appendChild(results);
       }
       shelf.appendChild(card);
     });
 
-    if (!shownDocs) shelf.appendChild(el('div', 'empty', 'Nothing in the library matches "' + input.value + '". Try fewer or different words.'));
+    if (!shownDocs) shelf.appendChild(el('div', 'empty', 'Nothing in the library has "' + input.value.trim() + '" in one paragraph. Try fewer or different words.'));
     count.textContent = words.length
-      ? shownDocs + (shownDocs === 1 ? ' document' : ' documents') + ', ' + shownChapters + ' chapters match'
+      ? shownParagraphs + (shownParagraphs === 1 ? ' paragraph' : ' paragraphs') + ' in ' + shownChapters +
+        (shownChapters === 1 ? ' chapter' : ' chapters') + ', ' + shownDocs + (shownDocs === 1 ? ' document' : ' documents')
       : docs.length + ' documents';
   }
 

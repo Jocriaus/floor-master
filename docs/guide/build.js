@@ -1,7 +1,7 @@
 // Builds the learning guide: head.html + chapters/*.src + tail.html
 //   -> floor-master-guide.html  (a bare fragment, the file that is published as an artifact)
 //   -> index.html               (the same page as a complete document, opened from the docs library)
-//   -> toc.js                   (the chapter list, for the docs library's search)
+//   -> toc.js                   (every chapter, section and paragraph as plain text, for the docs library's search)
 // Run from the project folder:  node docs/guide/build.js
 //
 // Chapter source format:
@@ -120,18 +120,42 @@ for (const f of files) {
     const [id, part, title] = p.slice(0, nl).split('|').map(s => s.trim());
     if (!/^[a-z0-9-]+$/.test(id) || ids.has(id)) throw new Error('bad or repeated id ' + id);
     ids.add(id);
-    // for the docs library's search: the chapter's section headings and the Godot features it lists
     const body = p.slice(nl + 1);
-    const plain = t => t.replace(/<[^>]+>/g, '').replace(/`/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').trim();
-    const sections = [...body.matchAll(/^<h2>(.*?)<\/h2>/gm)].map(m => plain(m[1]));
     const uses = [...body.matchAll(/^:::uses[ \t]+(.+)$/gm)].flatMap(m => m[1].split('|').map(u => u.trim()));
-    toc.push({ id, part, title, sections, uses });
+    // Every section heading gets an address, "chapter--words-of-the-heading", so a link
+    // can open the chapter and jump to the section: href="#setup--input-map-name-the-action".
+    // inline tags vanish, block tags become a space, so "<code>move_up</code>." stays "move_up."
+    const plain = t => t.replace(/<\/?(code|b|i|em|strong|kbd|a|span|small)[^>]*>/g, '').replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+      .replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s+/g, ' ').trim();
+    const rendered = render(body).replace(/<h2>([\s\S]*?)<\/h2>/g, (m, inner) => {
+      let slug = plain(inner).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48).replace(/-+$/, '');
+      let sectionId = id + '--' + slug;
+      for (let n = 2; ids.has(sectionId); n++) sectionId = id + '--' + slug + '-' + n;
+      ids.add(sectionId);
+      return '<h2 id="' + sectionId + '">' + inner + '</h2>';
+    });
+    // The search index for the docs library: for each section, the plain text of every
+    // paragraph, list item, table row and picture caption in it. Code listings are left out.
+    const sections = [];
+    const pieces = rendered.split(/(?=<h2 id=")/);
+    for (const piece of pieces) {
+      const head = /^<h2 id="([^"]+)">([\s\S]*?)<\/h2>/.exec(piece);
+      const prose = piece.replace(/<figure class="code">[\s\S]*?<\/figure>/g, '');
+      const text = [];
+      for (const m of prose.matchAll(/<(p|li|tr|figcaption)\b[^>]*>([\s\S]*?)<\/\1>/g)) {
+        const inner = m[1] === 'tr' ? m[2].replace(/<\/t[dh]>\s*<t[dh][^>]*>/g, ' · ') : m[2];
+        const line = plain(inner);
+        if (line.length > 2) text.push(line);
+      }
+      sections.push({ id: head ? head[1] : id, title: head ? plain(head[2]) : '', text });
+    }
+    toc.push({ id, part, title, uses, sections });
     out += '\n<section class="chapter" id="' + id + '" data-part="' + esc(part) + '" data-title="' + esc(title) + '">\n' +
-      '<div class="eyebrow">' + esc(part) + '</div>\n<h1>' + esc(title) + '</h1>\n' + render(p.slice(nl + 1)) + '\n</section>\n';
+      '<div class="eyebrow">' + esc(part) + '</div>\n<h1>' + esc(title) + '</h1>\n' + rendered + '\n</section>\n';
     count++;
   }
 }
-// every link to a chapter must lead somewhere
+// every link to a chapter or a section must lead somewhere
 for (const m of out.matchAll(/href="#([a-z0-9-]+)"/g)) if (!ids.has(m[1])) throw new Error('link to missing chapter #' + m[1]);
 const html = fs.readFileSync(path.join(dir, 'head.html'), 'utf8') + out + fs.readFileSync(path.join(dir, 'tail.html'), 'utf8');
 if (/\u0000/.test(html) || /^:::/m.test(out) || /^```/m.test(out)) throw new Error('unprocessed markup left in output');
@@ -148,5 +172,5 @@ const standalone = '<!doctype html>\n<html lang="en">\n<head>\n<meta charset="ut
 fs.writeFileSync(path.join(dir, 'index.html'), standalone);
 
 // The chapter list, for the docs library's search (docs/index.html loads this file).
-fs.writeFileSync(path.join(dir, 'toc.js'), '// Written by build.js: the guide\'s chapters, for the docs library.\nwindow.GUIDE_TOC = ' + JSON.stringify(toc, null, 2) + ';\n');
+fs.writeFileSync(path.join(dir, 'toc.js'), '// Written by build.js: the text of the guide, section by section, for the docs library\'s search.\nwindow.GUIDE_TOC = ' + JSON.stringify(toc) + ';\n');
 console.log(count + ' chapters, ' + Math.round(html.length / 1024) + ' KB, ' + shots.size + ' screenshots: ' + [...shots].join(' ') + '\n' + editorShots.size + ' editor pictures: ' + [...editorShots].join(' '));
