@@ -1,0 +1,30 @@
+extends Node
+## State of the current run. Survives scene changes; reset by start_new().
+
+var run_seed := 0
+var floor_num := 1
+var level := 1
+var xp := 0
+
+
+func start_new(seed_override := -1) -> void:
+	run_seed = seed_override if seed_override >= 0 else randi()
+	floor_num = 1
+	level = 1
+	xp = 0
+	Events.xp_changed.emit(xp, xp_needed(), level)
+
+
+## XP needed to go from the current level to the next (Unity: level * 100).
+func xp_needed() -> int:
+	return level * 100
+
+
+## Adds XP and levels up as many times as it pays for. Leftover XP carries over.
+func add_xp(amount: int) -> void:
+	xp += amount
+	while xp >= xp_needed():
+		xp -= xp_needed()
+		level += 1
+		Events.levelled_up.emit(level)
+	Events.xp_changed.emit(xp, xp_needed(), level)

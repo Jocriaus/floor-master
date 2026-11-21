@@ -1,0 +1,57 @@
+[gd_scene load_steps=9 format=3]
+
+[ext_resource type="Script" path="res://actors/player/player.gd" id="1"]
+[ext_resource type="SpriteFrames" path="res://actors/player/player_frames.tres" id="2"]
+[ext_resource type="Script" path="res://actors/health.gd" id="3"]
+[ext_resource type="Script" path="res://actors/hurtbox.gd" id="4"]
+[ext_resource type="Script" path="res://actors/hitbox.gd" id="5"]
+
+[sub_resource type="RectangleShape2D" id="feet"]
+size = Vector2(14, 8)
+
+[sub_resource type="RectangleShape2D" id="body"]
+size = Vector2(16, 28)
+
+[sub_resource type="CircleShape2D" id="slash"]
+radius = 25.0
+
+[node name="Player" type="CharacterBody2D"]
+collision_layer = 2
+collision_mask = 5
+motion_mode = 1
+script = ExtResource("1")
+
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="."]
+position = Vector2(0, -16)
+sprite_frames = ExtResource("2")
+animation = &"idle"
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+position = Vector2(0, -4)
+shape = SubResource("feet")
+
+[node name="Health" type="Node" parent="."]
+script = ExtResource("3")
+
+[node name="Hurtbox" type="Area2D" parent="." node_paths=PackedStringArray("health")]
+collision_layer = 8
+collision_mask = 0
+monitoring = false
+script = ExtResource("4")
+health = NodePath("../Health")
+mercy_time = 0.6
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Hurtbox"]
+position = Vector2(0, -14)
+shape = SubResource("body")
+
+[node name="SlashHitbox" type="Area2D" parent="."]
+position = Vector2(0, -12)
+collision_layer = 0
+collision_mask = 16
+monitorable = false
+script = ExtResource("5")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="SlashHitbox"]
+shape = SubResource("slash")
+disabled = true
