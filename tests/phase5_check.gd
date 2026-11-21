@@ -140,6 +140,14 @@ func _combat_room(game: Node2D) -> Room:
 	return best
 
 
+## What the enemies in a room cost: a group shares one cost, an elite costs double.
+func _spent(room: Room) -> float:
+	var total := 0.0
+	for e: Enemy in room.enemies:
+		total += e.stats.threat / e.stats.group_size * (Room.ELITE_COST if e.elite else 1.0)
+	return total
+
+
 func _describe(room: Room) -> Array:
 	var out := []
 	for e: Enemy in room.enemies:
@@ -164,8 +172,10 @@ func _room_checks() -> void:
 	player.global_position = entry
 	await _frames(4)
 	var count := room.enemies.size()
-	_check("entering a combat room on floor 1 spawns 3 or 4 enemies", count >= 3 and count <= 4,
-		"%d of %d spawn points" % [count, room._enemy_points.size()])
+	_check("a floor 1 fight spends its threat budget of 4 to 5.5",
+		count >= 2 and count <= 8 and room.threat_budget >= 4.0 and room.threat_budget <= 5.5
+		and _spent(room) <= room.threat_budget + 0.01 and _spent(room) >= room.threat_budget - 1.0,
+		"%d enemies for %.1f of %.1f threat" % [count, _spent(room), room.threat_budget])
 	var locked := true
 	for d: Door in room.doors.get_children():
 		if room.data["mask"] & d.bit and d.mode != Door.Mode.LOCKED:
@@ -283,10 +293,14 @@ func _room_checks() -> void:
 	var deep := _combat_room(again)
 	again.player.global_position = deep.global_position + deep._free_spot(Vector2(320, 200))
 	await _frames(4)
-	var expected := mini(7, deep._enemy_points.size())
-	_check("floor 5 fights are bigger and tougher",
-		deep.enemies.size() >= expected and deep.enemies.size() <= expected + 1 and deep.enemies[0].health.max_hp == 120.0,
-		"%d enemies with %.0f HP" % [deep.enemies.size(), deep.enemies[0].health.max_hp])
+	var deep_spent := _spent(deep)
+	var hp_ok := true
+	for e: Enemy in deep.enemies:
+		if e.health.max_hp != e.stats.max_hp(5) * (Enemy.ELITE_HP if e.elite else 1.0):
+			hp_ok = false
+	_check("floor 5 fights spend a bigger threat budget on level 5 enemies",
+		deep.threat_budget >= 10.0 and deep_spent <= deep.threat_budget + 0.01 and deep_spent >= deep.threat_budget - 2.0 and hp_ok,
+		"%d enemies for %.1f of %.1f threat" % [deep.enemies.size(), deep_spent, deep.threat_budget])
 	await _frames(60)
 	# cost of the whole group thinking and moving, measured by running their frame 200 extra times
 	var began := Time.get_ticks_usec()

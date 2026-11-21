@@ -7,10 +7,20 @@ extends Resource
 @export var frames: SpriteFrames
 ## Size multiplier for the art (the Unity prefabs were scaled the same way).
 @export var sprite_scale := 2.0
+## Extra width on top of the scale, for art that was stretched as furniture.
+@export var sprite_widen := 1.0
+## Colour the art is multiplied with. Several enemies share art and differ by tint.
+@export var tint := Color.WHITE
+## A colour blended into the art; its alpha is how strongly. Shows even on black art.
+@export var glow := Color(0, 0, 0, 0)
 ## How far above the ground the art floats. Bats hover; walkers use 0.
 @export var hover := 0.0
 ## Seconds of fading in, harmless, before the chase starts.
 @export var spawn_time := 0.5
+## Above 0 the enemy starts out still, looking like furniture, and wakes when
+## the player comes this close, when it is hit, or after wake_after seconds.
+@export var wake_radius := 0.0
+@export var wake_after := 6.0
 
 @export_group("Combat")
 ## Hit points before the per-level bonus (Unity: level * 20 + maxHealth).
@@ -36,6 +46,8 @@ extends Resource
 @export var speed := 75.0
 ## Flyers go straight at the player over furniture. Walkers follow the room's path grid.
 @export var flies := false
+## Flyers only: how strongly it swings from side to side on its way (0 = straight).
+@export var weave := 0.0
 ## 1 is a full shove when hit, 0 cannot be pushed at all.
 @export_range(0.0, 1.0) var knockback_taken := 1.0
 ## Whether a hit interrupts what the enemy is doing. Off for bosses.
@@ -47,6 +59,12 @@ extends Resource
 @export var feet_radius := 5.0
 ## Height of the centre of the body above the feet, in pixels.
 @export var body_height := 12.0
+
+@export_group("Spawning")
+## What it costs a room's threat budget. Stronger enemies cost more.
+@export var threat := 1.0
+## How many appear together for that one cost.
+@export var group_size := 1
 
 @export_group("Loot")
 @export_range(0.0, 1.0) var coin_chance := 0.5

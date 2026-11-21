@@ -7,7 +7,7 @@ extends CharacterBody2D
 signal died(enemy: Enemy)
 
 ## SPECIAL belongs to scripts that extend this one (bosses): see _special().
-enum State { SPAWNING, CHASING, WINDING_UP, STUNNED, SPECIAL, DEAD }
+enum State { SPAWNING, CHASING, WINDING_UP, STUNNED, SPECIAL, DORMANT, DEAD }
 
 const FLASH_SHADER := preload("res://actors/hit_flash.gdshader")
 const STUN_TIME := 0.18            # seconds an enemy cannot act after being hit
@@ -17,6 +17,12 @@ const HIT_KNOCKBACK := 150.0       # shove passed along with an attack (the play
 const PERSONAL_SPACE := 16.0       # enemies closer than this push each other apart
 const WAYPOINT_REACHED := 6.0
 const WINDUP_COLOR := Color(1.0, 0.35, 0.3)
+# an elite is a bigger, golden, much tougher copy of a normal enemy
+const ELITE_TINT := Color(1.0, 0.86, 0.35)
+const ELITE_SCALE := 1.25
+const ELITE_HP := 2.5
+const ELITE_DAMAGE := 1.3
+const ELITE_XP := 3
 const ANIMS: Array[StringName] = [&"walk_right", &"walk_down", &"walk_left", &"walk_up"]
 
 @export var stats: EnemyStats
@@ -26,6 +32,7 @@ const ANIMS: Array[StringName] = [&"walk_right", &"walk_down", &"walk_left", &"w
 var room: Room
 var target: Node2D
 var level := 1
+var elite := false
 var state := State.SPAWNING
 
 var _state_time := 0.0             # seconds left in a timed state
@@ -34,6 +41,7 @@ var _repath_in := 0.0
 var _path := PackedVector2Array()
 var _path_index := 0
 var _knock := Vector2.ZERO
+var _weave_time := 0.0
 var _in_reach: Hurtbox             # the target hurtbox while it is inside the attack area
 var _flash: ShaderMaterial
 var _flash_tween: Tween
@@ -55,24 +63,31 @@ func _ready() -> void:
 	status.changed.connect(func() -> void: sprite.self_modulate = status.tint())
 	attack_area.area_entered.connect(_on_attack_area_entered)
 	attack_area.area_exited.connect(_on_attack_area_exited)
-	# fade in; the hurtbox is live from the start so an eager player can strike first
-	modulate.a = 0.0
-	create_tween().tween_property(self, "modulate:a", 1.0, stats.spawn_time)
-	_state_time = stats.spawn_time
+	if stats.wake_radius > 0.0:
+		state = State.DORMANT               # stands there like furniture until woken
+		_state_time = stats.wake_after
+	else:
+		# fade in; the hurtbox is live from the start so an eager player can strike first
+		modulate.a = 0.0
+		create_tween().tween_property(self, "modulate:a", 1.0, stats.spawn_time)
+		_state_time = stats.spawn_time
 	_repath_in = randf() * REPATH_TIME      # spread the path searches of a group over several frames
 	sprite.play(&"walk_down")
 
 
 func _apply_stats() -> void:
 	sprite.sprite_frames = stats.frames
-	sprite.scale = Vector2.ONE * stats.sprite_scale
-	var frame_height := stats.frames.get_frame_texture(&"walk_down", 0).get_height() * stats.sprite_scale
+	var size := stats.sprite_scale * (ELITE_SCALE if elite else 1.0)
+	sprite.scale = Vector2(size * stats.sprite_widen, size)
+	sprite.modulate = ELITE_TINT if elite else stats.tint
+	var frame_height := stats.frames.get_frame_texture(&"walk_down", 0).get_height() * size
 	sprite.position.y = -frame_height / 2.0 - stats.hover
 	_flash = ShaderMaterial.new()           # one material each, or every enemy would flash together
 	_flash.shader = FLASH_SHADER
+	_flash.set_shader_parameter(&"glow_color", stats.glow)
 	sprite.material = _flash
 
-	health.max_hp = stats.max_hp(level)
+	health.max_hp = stats.max_hp(level) * (ELITE_HP if elite else 1.0)
 	health.hp = health.max_hp
 
 	var foot := CircleShape2D.new()
@@ -110,6 +125,11 @@ func _physics_process(delta: float) -> void:
 				_strike()
 		State.SPECIAL:
 			walk = _special(delta)
+		State.DORMANT:
+			_state_time -= delta
+			if _state_time <= 0.0 or (is_instance_valid(target)
+					and global_position.distance_to(target.global_position) < stats.wake_radius):
+				wake()
 
 	velocity = walk + _knock
 	if state == State.CHASING:
@@ -119,6 +139,23 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 	if stats.flies and room:
 		global_position = room.keep_inside(global_position)
+
+
+func is_dormant() -> bool:
+	return state == State.DORMANT
+
+
+## Ends the disguise of an enemy that was standing still as furniture.
+func wake() -> void:
+	if state != State.DORMANT:
+		return
+	state = State.CHASING
+	_cooldown = 0.4                         # a beat between the reveal and the first attack
+	_set_flash(Color.WHITE, 0.9, 0.3)
+
+
+func attack_damage() -> float:
+	return stats.damage(level) * (ELITE_DAMAGE if elite else 1.0)
 
 
 ## What a chasing enemy does this frame; returns the velocity it wants.
@@ -145,7 +182,11 @@ func move_speed() -> float:
 func _chase_direction(delta: float) -> Vector2:
 	var goal := target.global_position
 	if stats.flies or room == null:
-		return global_position.direction_to(goal)
+		var straight := global_position.direction_to(goal)
+		if stats.weave > 0.0:               # swing from side to side around the straight line
+			_weave_time += delta
+			return (straight + straight.orthogonal() * sin(_weave_time * 5.0) * stats.weave).normalized()
+		return straight
 	_repath_in -= delta
 	if _repath_in <= 0.0:
 		_repath_in = REPATH_TIME
@@ -192,7 +233,7 @@ func _strike() -> void:
 	state = State.CHASING
 	_cooldown = stats.attack_cooldown
 	if _in_reach:                           # the player may have stepped away during the wind-up
-		_in_reach.take_hit(stats.damage(level), global_position, HIT_KNOCKBACK,
+		_in_reach.take_hit(attack_damage(), global_position, HIT_KNOCKBACK,
 			stats.inflicts, stats.inflict_time, stats.inflict_strength + level)
 
 
@@ -220,6 +261,7 @@ func _on_hit(_damage: float, from: Vector2, knockback: float) -> void:
 	Sfx.play(&"enemy_hit")
 	var body_centre := global_position + Vector2(0.0, -stats.body_height)
 	_knock = from.direction_to(body_centre) * knockback * stats.knockback_taken
+	wake()                                  # hitting a disguised enemy gives it away
 	if stats.stun_on_hit and (state == State.CHASING or state == State.WINDING_UP):
 		state = State.STUNNED               # being hit interrupts a wind-up
 		_state_time = STUN_TIME
@@ -231,7 +273,7 @@ func _on_died() -> void:
 	collision_layer = 0
 	hurtbox.set_deferred("monitorable", false)
 	attack_area.set_deferred("monitoring", false)
-	Run.add_xp(stats.xp_for(level))
+	Run.add_xp(stats.xp_for(level) * (ELITE_XP if elite else 1))
 	died.emit(self)
 	Events.enemy_died.emit(self)
 	var fade := create_tween()

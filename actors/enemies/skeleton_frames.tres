@@ -1,9 +1,9 @@
-[gd_resource type="SpriteFrames" format=3 uid="uid://ynepg6m565sp"]
+[gd_resource type="SpriteFrames" format=3]
 
-[ext_resource type="Texture2D" uid="uid://dto553f83vd4d" path="res://assets/enemies/skeleton_front.png" id="1_5rqdq"]
-[ext_resource type="Texture2D" uid="uid://duef2fgqi34ns" path="res://assets/enemies/skeleton_left.png" id="2_i4byx"]
-[ext_resource type="Texture2D" uid="uid://bedbcry3631qh" path="res://assets/enemies/skeleton_right.png" id="3_wi3at"]
-[ext_resource type="Texture2D" uid="uid://nt3oe0kp7gyr" path="res://assets/enemies/skeleton_back.png" id="4_vr87w"]
+[ext_resource type="Texture2D" path="res://assets/enemies/skeleton_front.png" id="1_5rqdq"]
+[ext_resource type="Texture2D" path="res://assets/enemies/skeleton_left.png" id="2_i4byx"]
+[ext_resource type="Texture2D" path="res://assets/enemies/skeleton_right.png" id="3_wi3at"]
+[ext_resource type="Texture2D" path="res://assets/enemies/skeleton_back.png" id="4_vr87w"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_6dv6x"]
 atlas = ExtResource("1_5rqdq")

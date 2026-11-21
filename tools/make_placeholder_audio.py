@@ -137,6 +137,7 @@ def make_sfx(folder):
     s["prop_break"] = mix(noise(0.22, volume=0.8, hold=7), tone("square", 180, 70, 0.12, volume=0.4), (0.06, noise(0.12, volume=0.4, hold=3)))
     s["relic"] = chain(*[tone("tri", hz(n), hz(n), 0.08, decay=0.25, volume=0.6) for n in ("E5", "G#5", "B5", "E6")],
                        mix(tone("tri", hz("G#6"), hz("G#6"), 0.6, volume=0.5, vibrato=0.008), tone("sine", hz("E5"), hz("E5"), 0.6, volume=0.4)))
+    s["throw"] = mix(noise(0.09, attack=0.01, volume=0.35, hold=2), tone("tri", 700, 380, 0.1, volume=0.4))
     for name, samples in s.items():
         save(os.path.join(folder, name + ".wav"), samples, 0.7)
 

@@ -1,0 +1,7 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://actors/enemies/enemy.tscn" id="1"]
+[ext_resource type="Resource" path="res://actors/enemies/wisp.tres" id="2"]
+
+[node name="Wisp" instance=ExtResource("1")]
+stats = ExtResource("2")

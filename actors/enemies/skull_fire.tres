@@ -19,3 +19,4 @@ body_height = 17.0
 inflicts = 1
 inflict_time = 3.0
 inflict_strength = 3.0
+threat = 2.0

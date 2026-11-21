@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="EnemyStats" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://actors/enemies/enemy_stats.gd" id="1"]
+[ext_resource type="SpriteFrames" path="res://actors/enemies/golem_frames.tres" id="2"]
+
+[resource]
+script = ExtResource("1")
+display_name = "Golemling"
+frames = ExtResource("2")
+sprite_scale = 1.5
+base_hp = 70.0
+base_damage = 20.0
+attack_reach = 20.0
+attack_windup = 0.5
+xp = 30
+speed = 50.0
+knockback_taken = 0.25
+hurt_radius = 15.0
+feet_radius = 8.0
+body_height = 20.0
+threat = 3.0
+coin_chance = 0.8
+coins_min = 2
+coins_max = 5

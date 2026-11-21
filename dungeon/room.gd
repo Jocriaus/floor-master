@@ -11,9 +11,14 @@ const SIZE := Vector2(640, 360)
 const CELL := 20                       # path grid cell size in pixels: 32 x 18 cells
 const GRID := Vector2i(32, 18)
 const FLOOR_RECT := Rect2(22, 66, 596, 268)   # the walkable floor inside the walls, in room pixels
-## Enemies per fight: this many plus one per floor, plus 0 or 1 at random,
-## never more than the template has spawn points.
-const BASE_ENEMIES := 2
+## A fight's threat budget: this much, plus some per floor, plus a random
+## extra. The room spends it on enemies from the floor's pool (EnemyPools).
+const BASE_THREAT := 2.5
+const THREAT_PER_FLOOR := 1.5
+const THREAT_SPREAD := 1.5
+## Chance per floor number that a single enemy comes as an elite, at twice the cost.
+const ELITE_CHANCE_PER_FLOOR := 0.04
+const ELITE_COST := 2.0
 const SAFE_SPAWN_DISTANCE := 110.0    # enemies prefer spawn points at least this far from the player
 const COIN := preload("res://objects/pickups/coin.tscn")
 const HEALTH_POTION := preload("res://objects/pickups/health_potion.tscn")
@@ -43,6 +48,8 @@ var state := State.UNVISITED
 var astar := AStarGrid2D.new()
 ## The enemies still alive in this room. Enemies read it to keep apart.
 var enemies: Array[Enemy] = []
+## What the last fight in this room was allowed to cost. The checks read it.
+var threat_budget := 0.0
 ## The boss of a boss room. Set by the builder before the room enters the tree.
 var boss_scene: PackedScene
 ## A room with a secret hides a hatch to the basement under a crate.
@@ -239,15 +246,28 @@ func start_fight(player: Player) -> void:
 func _spawn_enemies(player: Player) -> void:
 	if _enemy_points.is_empty():
 		return
-	var count := mini(BASE_ENEMIES + Run.floor_num + rng.randi_range(0, 1), _enemy_points.size())
-	for point in _pick_spawn_points(count, player.global_position):
-		spawn_enemy(point.pick(rng), _free_spot(point.position))
+	threat_budget = BASE_THREAT + Run.floor_num * THREAT_PER_FLOOR + rng.randf() * THREAT_SPREAD
+	var left := threat_budget
+	var pool := EnemyPools.for_floor(Run.floor_num)
+	for point in _pick_spawn_points(_enemy_points.size(), player.global_position):
+		var scene := EnemyPools.pick(pool, left, rng)
+		if scene == null:
+			break                           # nothing affordable is left
+		var stats := EnemyPools.stats_of(scene)
+		var as_elite := stats.group_size == 1 and stats.threat * ELITE_COST <= left \
+			and rng.randf() < ELITE_CHANCE_PER_FLOOR * Run.floor_num
+		left -= stats.threat * (ELITE_COST if as_elite else 1.0)
+		for i in stats.group_size:
+			# a group stands in a small ring around its spawn point
+			var offset := Vector2.ZERO if stats.group_size == 1 else Vector2.from_angle(TAU * i / stats.group_size) * 14.0
+			spawn_enemy(scene, _free_spot(point.position + offset), as_elite)
 
 
 ## Adds one enemy to the fight, at a position in room pixels. Bosses use this
 ## to call for help; the room stays locked until those are dead too.
-func spawn_enemy(scene: PackedScene, local_pos: Vector2) -> Enemy:
+func spawn_enemy(scene: PackedScene, local_pos: Vector2, as_elite := false) -> Enemy:
 	var enemy: Enemy = scene.instantiate()
+	enemy.elite = as_elite
 	enemy.room = self
 	enemy.target = _player
 	enemy.level = Run.floor_num
@@ -294,7 +314,8 @@ func _free_spot(local_pos: Vector2) -> Vector2:
 
 func _on_enemy_died(enemy: Enemy) -> void:
 	enemies.erase(enemy)
-	_drop_loot.call_deferred(enemy.position, enemy.stats)
+	_drop_loot.call_deferred(enemy.position, enemy.stats, enemy.elite)
+	_wake_the_last_ones()
 	if enemy == _boss:
 		var relic_id := Run.next_relic(rng)     # every boss leaves a relic
 		if relic_id != &"":
@@ -303,12 +324,25 @@ func _on_enemy_died(enemy: Enemy) -> void:
 		mark_cleared()
 
 
-func _drop_loot(at: Vector2, stats: EnemyStats) -> void:
-	if rng.randf() < stats.coin_chance:
-		_add_pickup(COIN, at, roundi(rng.randi_range(stats.coins_min, stats.coins_max) * Run.mod(&"coins")))
-	if rng.randf() < stats.health_potion_chance:
+## If only disguised enemies are left, they give up the disguise: the player
+## must never be locked in with something they cannot find.
+func _wake_the_last_ones() -> void:
+	for enemy in enemies:
+		if not enemy.is_dormant():
+			return
+	for enemy in enemies:
+		enemy.wake()
+
+
+## An elite always drops coins, twice as many, and potions three times as often.
+func _drop_loot(at: Vector2, stats: EnemyStats, from_elite := false) -> void:
+	var rich := 3.0 if from_elite else 1.0
+	if from_elite or rng.randf() < stats.coin_chance:
+		var coins := rng.randi_range(stats.coins_min, stats.coins_max) * (2 if from_elite else 1)
+		_add_pickup(COIN, at, roundi(coins * Run.mod(&"coins")))
+	if rng.randf() < stats.health_potion_chance * rich:
 		_add_pickup(HEALTH_POTION, at + Vector2(-10, 4), 1)
-	elif rng.randf() < stats.mana_potion_chance:
+	elif rng.randf() < stats.mana_potion_chance * rich:
 		_add_pickup(MANA_POTION, at + Vector2(10, 4), 1)
 
 

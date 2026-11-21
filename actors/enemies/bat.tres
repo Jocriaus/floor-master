@@ -16,3 +16,4 @@ xp = 10
 flies = true
 hurt_radius = 9.0
 body_height = 20.0
+threat = 1.0

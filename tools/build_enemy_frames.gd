@@ -14,7 +14,23 @@ const FRAME_COUNT := 3
 const FPS := 10.0          # Unity sample rate
 
 
+# enemies that pose as furniture use one still image for every direction
+const STILL := {
+	"haunted_armour": "res://assets/props/knight.png",
+	"mimic": "res://assets/props/chest.png",
+}
+
+
 func _init() -> void:
+	for enemy: String in STILL:
+		var frames := SpriteFrames.new()
+		frames.remove_animation("default")
+		for anim: String in SHEETS:
+			frames.add_animation(anim)
+			frames.set_animation_loop(anim, true)
+			frames.add_frame(anim, load(STILL[enemy]))
+		var still_path := "res://actors/enemies/%s_frames.tres" % enemy
+		print(still_path, "  ", error_string(ResourceSaver.save(frames, still_path)))
 	for enemy: String in ENEMIES:
 		var size: Vector2i = ENEMIES[enemy]
 		var frames := SpriteFrames.new()

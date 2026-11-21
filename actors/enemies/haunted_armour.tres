@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="EnemyStats" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://actors/enemies/enemy_stats.gd" id="1"]
+[ext_resource type="SpriteFrames" path="res://actors/enemies/haunted_armour_frames.tres" id="2"]
+
+[resource]
+script = ExtResource("1")
+display_name = "Haunted Armour"
+frames = ExtResource("2")
+sprite_scale = 1.5
+sprite_widen = 1.1667
+spawn_time = 0.0
+wake_radius = 70.0
+base_hp = 90.0
+base_damage = 30.0
+attack_reach = 18.0
+attack_windup = 0.45
+xp = 40
+speed = 55.0
+knockback_taken = 0.2
+hurt_radius = 13.0
+feet_radius = 8.0
+body_height = 24.0
+threat = 3.5
+coin_chance = 0.9
+coins_min = 3
+coins_max = 6

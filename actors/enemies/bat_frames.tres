@@ -1,9 +1,9 @@
-[gd_resource type="SpriteFrames" format=3 uid="uid://bhwrsmg18v844"]
+[gd_resource type="SpriteFrames" format=3]
 
-[ext_resource type="Texture2D" uid="uid://bmvdlf7racl1y" path="res://assets/enemies/bat_front.png" id="1_nh7ev"]
-[ext_resource type="Texture2D" uid="uid://dimvu7f1fiy4g" path="res://assets/enemies/bat_left.png" id="2_00bv6"]
-[ext_resource type="Texture2D" uid="uid://cfma6rf3ka20s" path="res://assets/enemies/bat_right.png" id="3_tvu07"]
-[ext_resource type="Texture2D" uid="uid://bcwgc4og7pjyu" path="res://assets/enemies/bat_back.png" id="4_08bgd"]
+[ext_resource type="Texture2D" path="res://assets/enemies/bat_front.png" id="1_nh7ev"]
+[ext_resource type="Texture2D" path="res://assets/enemies/bat_left.png" id="2_00bv6"]
+[ext_resource type="Texture2D" path="res://assets/enemies/bat_right.png" id="3_tvu07"]
+[ext_resource type="Texture2D" path="res://assets/enemies/bat_back.png" id="4_08bgd"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_cnajy"]
 atlas = ExtResource("1_nh7ev")

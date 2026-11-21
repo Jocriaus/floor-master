@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="EnemyStats" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://actors/enemies/enemy_stats.gd" id="1"]
+[ext_resource type="SpriteFrames" path="res://actors/enemies/skull_fire_frames.tres" id="2"]
+
+[resource]
+script = ExtResource("1")
+display_name = "Wisp"
+frames = ExtResource("2")
+sprite_scale = 1.0
+hover = 4.0
+tint = Color(0.5, 0.9, 1, 1)
+base_hp = 0.0
+base_damage = 5.0
+attack_reach = 13.0
+xp = 16
+inflicts = 2
+inflict_time = 2.5
+speed = 95.0
+flies = true
+weave = 0.9
+hurt_radius = 8.0
+body_height = 21.0
+threat = 1.5
