@@ -1,5 +1,6 @@
 @@chapter overview | Start here | Overview
 <p class="lede">This is a manual for learning Godot by taking apart one finished game: Floor Master, a roguelite dungeon crawler built in Godot 4 from the art and numbers of a small Unity prototype. Every chapter takes one part of the game, names the Godot feature behind it, shows the real code, and says what else could have been used and why it wasn't.</p>
+:::shot fight A fight on floor 1: locked doors, a golden elite, a mimic posing as a chest, coins, and the greataxe coming down.
 
 :::note
 <p><b>Every code listing is the game's own code.</b> Listings titled with a file path are copied out of the project when this page is built, so they match what runs. The few short snippets without a path are illustrations and say so.</p>
@@ -30,7 +31,7 @@
     <tr><td>Screen-by-screen camera, minimap</td><td>`Camera2D`, `Tween`, `_draw()`</td><td><a href="#generator">The map generator</a></td></tr>
     <tr><td>Enemies that walk around furniture</td><td>`AStarGrid2D`</td><td><a href="#enemies">Enemies</a></td></tr>
     <tr><td>Ten enemies from two scripts</td><td>Custom `Resource`, enums and `match`, inherited scenes</td><td><a href="#enemies">Enemies</a></td></tr>
-    <tr><td>Hit flash, glow, recolouring</td><td>A canvas item shader</td><td><a href="#enemies">Enemies</a>, <a href="#art-feel">Art and game feel</a></td></tr>
+    <tr><td>Hit flash, death dissolve, torchlight, shine, the wipe between floors</td><td>Canvas item shaders, `ShaderMaterial`</td><td><a href="#shaders">Shaders</a></td></tr>
     <tr><td>Health bars, coins, messages</td><td>`CanvasLayer`, `Control` nodes, `Theme`, a signal bus</td><td><a href="#hud">HUD, items and shops</a></td></tr>
     <tr><td>Bosses with warned attacks</td><td>Inheritance, virtual functions, custom drawing</td><td><a href="#bosses">Bosses and floors</a></td></tr>
     <tr><td>Title, pause, settings, key remapping</td><td>Scene changes, `process_mode`, `InputMap` at runtime</td><td><a href="#menus">Menus and saving</a></td></tr>

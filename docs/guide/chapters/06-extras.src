@@ -1,0 +1,241 @@
+@@chapter mechanics | Build the game | Extra mechanics
+<p class="lede">After the original plan was done, the game gained a dash, relics, breakable props, a hidden basement and a daily run. None needed new engine features. Each is a small use of things already built, which is the point of this chapter: once the parts compose, new mechanics get cheap.</p>
+:::uses Data tables (const Dictionary) | static func | CPUParticles2D | hash() | Time | composition
+:::shot basement The secret basement: darker than any other room, with a relic and a hatch back up.
+
+<h2>Dash</h2>
+:::src actors/player/player.gd#_start_dash,_end_dash
+<p>A dash is three things for 0.18 seconds: a fixed velocity, a flag on the hurtbox (`dodging`) that refuses every hit, and a half-transparent sprite. The physics step returns early while dashing, so nothing else can happen during it. All the numbers are in `player_stats.tres`.</p>
+:::gamer
+<p>The dash is what turns warnings into gameplay. A boss lane or a slam circle is only fair if there is a reliable way out, and "untouchable for a moment, but on a cooldown" is the standard answer. Thrown bones pass straight through a dashing player because the hurtbox says no and the projectile keeps flying.</p>
+:::
+
+<h2>Relics: effects as data</h2>
+:::src items/relics.gd
+:::src autoload/run.gd#add_relic,mod,bonus,next_relic
+<p>A relic is a row in a table: a name, a description, a colour, and one or two named numbers. Code never asks "does the player hold the Whetstone". It asks `Run.mod(&"slash_damage")`, which multiplies together that number from every held relic. A new relic that changes an existing number is one new row and no new code.</p>
+:::src actors/player/player.gd#_apply_relics
+<p>The player reads all modifiers once, when the relics change, into plain variables. The physics step then uses those variables; it never walks the relic list.</p>
+:::backend
+<p>Relics are feature flags with values, resolved into a cached config whenever the set changes. The alternative, one class per relic with hooks (`on_hit`, `on_kill`), is more flexible and what larger games do; it is also far more code. A table was enough for effects that are all "change a number" or "add an effect to a hit".</p>
+:::
+<table>
+  <thead><tr><th>Where to keep such data</th><th>Fits</th><th>Notes</th></tr></thead>
+  <tbody>
+    <tr class="chosen"><td>A `const` Dictionary in a script (relics, weapons)</td><td>Small tables you read as a whole and edit as text</td><td>One file, easy to diff, no Inspector</td></tr>
+    <tr class="chosen"><td>One `Resource` file per item (enemy stats)</td><td>Items with many fields, edited one at a time in the Inspector</td><td>Typed, with tooltips and groups; many small files</td></tr>
+    <tr><td>JSON or CSV loaded at start</td><td>Data produced by designers or other tools</td><td>No types until you check them yourself</td></tr>
+  </tbody>
+</table>
+
+<h2>Breakable props</h2>
+:::src objects/breakable.gd
+<p>`Breakable` extends `Prop` and adds a hurtbox on the enemy layer, built in code from the prop's own collision rectangle. Whatever hurts enemies now breaks barrels and crates, with no change to the weapon. When one breaks, the room rebuilds its path grid so enemies can walk through the gap. The debris is a `CPUParticles2D`: a node that throws many small squares with a velocity, a spread and gravity.</p>
+
+<h2>The secret basement</h2>
+<p>One combat room per floor hides a hatch under a crate. Break the crate, step on the hatch, and you are in a dark room holding a relic and a hatch back up.</p>
+:::src dungeon/dungeon_builder.gd#_pick_secret_cell,_build_basement
+:::src dungeon/room.gd#_hide_a_hatch
+<ul>
+  <li>The room is chosen by its own seeded generator, `hash([run_seed, floor_num, "secret"])`, so it is the same room for the same seed and independent of everything else that is random.</li>
+  <li>The basement is an ordinary `Room` placed at grid cell (60, 60), far outside any floor. It is not in the layout, so the minimap never shows it.</li>
+  <li>A hatch is the same `Stairs` scene as the boss stairs with `travel_to` set. Instead of ending the floor it emits `hatch_taken(target)` and the game moves the player there behind a wipe.</li>
+  <li>The crate is the same `Breakable` as any other, with one extra connection: `crate.broken.connect(... hatch.reveal())`.</li>
+</ul>
+:::src game.gd#_on_hatch_taken
+:::gamer
+<p>The hatch image was in the Unity art as decoration, scattered through rooms. Giving it one meaning (a way down: to the basement, and to the next floor after a boss) made it readable. An object that sometimes does something and sometimes is wallpaper teaches the player to ignore it.</p>
+:::
+
+<h2>The daily run</h2>
+:::src autoload/run.gd#daily_seed
+<p>The seed is a hash of today's date in UTC, so everyone playing on the same day gets the same dungeon. The best result of the day is kept locally (`Save._record_daily`): a win beats any loss, a faster win beats a slower one, and among losses the deeper floor counts. There is no online leaderboard; that would need a server.</p>
+:::try
+<p>Add a relic. In `items/relics.gd` add a row `&"giant_strength": {"title": "Giant Strength", "text": "The power slash reaches further", "color": Color(0.9, 0.6, 0.3), "mul": {"power_radius": 1.5}}`. Then in `player.gd`, where `_power_slash` uses `stats.power_radius`, multiply it by `Run.mod(&"power_radius")`. Give it to yourself with `Run.add_relic(&"giant_strength")` from any `_ready`.</p>
+:::
+
+@@chapter art-feel | Build the game | Art and game feel
+<p class="lede">The same mechanics can feel flat or satisfying depending on what the player sees and when. This chapter covers weapons with their own attack animations, the Aseprite workflow behind them, and four small effects that make hits feel like hits: floating numbers, screen shake, a split-second pause, and a low-health warning.</p>
+:::uses Sprite sheets | draw_texture_rect_region() | Aseprite batch mode | object pooling | Camera2D.offset | Engine.time_scale | Tween
+
+<h2>Weapons as data</h2>
+:::src items/weapons.gd
+<p>A weapon changes how the same `SlashHitbox` behaves: how big the circle is, how far in front, how hard and how often it hits, and how long after the button press the hit lands. The greataxe's 0.14-second `delay` is what makes it feel heavy: it is raised first, and misses if the enemy has moved.</p>
+<table>
+  <thead><tr><th>Weapon</th><th>Attack</th><th>Per hit</th><th>Per second</th><th>Reach</th></tr></thead>
+  <tbody>
+    <tr><td>Sword</td><td>Slash</td><td class="num">10</td><td class="num">2.0</td><td class="num">45 px</td></tr>
+    <tr><td>Dagger</td><td>Stab</td><td class="num">6.5</td><td class="num">3.6</td><td class="num">35 px</td></tr>
+    <tr><td>Spear</td><td>Thrust</td><td class="num">11</td><td class="num">1.8</td><td class="num">53 px, narrow</td></tr>
+    <tr><td>Greataxe</td><td>Chop</td><td class="num">19</td><td class="num">1.2</td><td class="num">54 px, wide, delayed</td></tr>
+  </tbody>
+</table>
+
+<h2>Drawing an animation without an animation node</h2>
+:::src actors/player/slash_fx.gd
+<p>Each weapon's attack is one image with its poses side by side. This node shows the right 112 × 112 slice for the time elapsed, with `draw_texture_rect_region`. Rotating the node turns the whole animation to face the attack; a negative `scale.y` mirrors it when facing left, so a chop still comes downward.</p>
+:::why
+<p><b>Why not `AnimatedSprite2D`?</b> It would work. This is 60 lines with no resource to build per weapon, and the frame count and timing sit in the weapons table beside the numbers they must match. For a character with many named animations (the player, the enemies) `AnimatedSprite2D` and `SpriteFrames` are the better tool.</p>
+:::
+
+<h2>Making the art with Aseprite</h2>
+<p>Aseprite has a batch mode: `Aseprite.exe -b` runs without a window, `--script file.lua` runs a Lua script, and `--sheet out.png` exports all frames of a file as one sheet. Three scripts in `tools/aseprite/` use it. Their output goes to `art/` as `.aseprite` files, which you can open and redraw by hand, and from there to the PNG sheets the game loads.</p>
+:::src tools/aseprite/make_attacks.lua
+<p>The script places each weapon's 16 × 16 icon into every frame at a given angle and distance from the hand. Rotating pixel art cleanly is done backwards: for every pixel of the <i>frame</i>, work out which pixel of the <i>icon</i> lands there, and copy it. Going forwards (icon pixel to frame position) leaves holes.</p>
+<table>
+  <thead><tr><th>Script</th><th>What it made</th></tr></thead>
+  <tbody>
+    <tr><td>`make_attacks.lua`</td><td>The four weapon attack animations</td></tr>
+    <tr><td>`make_idles.lua`</td><td>Standing animations for facing left, right and up, from the first frame of each walk sheet, breathing by one pixel</td></tr>
+    <tr><td>`remove_swoosh.lua`</td><td>Cleaned the white swoosh out of the character's original attack frames</td></tr>
+  </tbody>
+</table>
+:::note
+<p>`remove_swoosh.lua` shows a useful trick for cleaning art by rule. The swoosh was drawn in two whites that appear nowhere on the character. The script collects every colour used in the matching walk sheet, then clears any near-white pixel of the attack sheet whose colour is not in that set. A second pass removes leftover specks: groups of fewer than 20 connected pixels.</p>
+:::
+:::backend
+<p>Treat art like generated code. The `.aseprite` files are the source, the PNG sheets are build output, and `tools/aseprite/build_art.bat` is the build. Once someone edits a file by hand it stops being generated: the batch file has an `export-only` mode for exactly that, which re-exports without redrawing.</p>
+:::
+
+<h2>Damage numbers: a pool</h2>
+:::src ui/damage_numbers.gd
+<p>Twenty-four labels are created at start and reused in turn. Showing a number sets a label's text and colour, moves it, and starts a tween that floats it up and fades it. Creating and freeing a node per hit would work too, but in a room where a power slash hits six enemies that is a burst of allocations for something purely cosmetic.</p>
+
+<h2>Screen shake and hit-pause</h2>
+:::src game.gd#_process,shake,_on_damage_dealt
+<ul>
+  <li><b>Shake</b> moves `camera.offset` by a random amount each frame while a strength value decays to zero. The camera's real position is untouched, so nothing else is affected.</li>
+  <li><b>Hit-pause</b> sets `Engine.time_scale` to 0.05 for a few hundredths of a second when a blow lands. The timer that ends it is created with "ignore time scale" on, or it would itself be slowed 20 times.</li>
+  <li>Both are behind one settings switch, for players who find them uncomfortable.</li>
+</ul>
+:::gamer
+<p>These two are most of what "weight" means in an action game. A 35-millisecond freeze on a hit is too short to notice as a pause, but its absence is felt as mushiness. Try the game with Impact switched off in settings and then on.</p>
+:::
+
+<h2>Low-health warning</h2>
+:::src ui/hud.gd#_warn_low_health
+<p>Below 30% health the number turns red and a red glow pulses at the screen edges. The glow is a full-screen rectangle with a small shader; a looping tween moves the shader's `strength` up and down.</p>
+:::try
+<p>Open `art/weapons/sword_attack.aseprite` in Aseprite and redraw a frame, then run `tools\aseprite\build_art.bat "path\to\Aseprite.exe" export-only` and see it in the game. Or stay in code: in `items/weapons.gd` set the sword's `radius` to 50 and watch the animation grow to match.</p>
+:::
+
+@@chapter shaders | Build the game | Shaders
+<p class="lede">A shader is a small program that runs on the graphics card, once for every pixel a node draws. It receives a position and a texture and must answer one question: what colour is this pixel? Eight shaders in this game answer it in different ways, for the characters, the pickups, the dungeon's lighting and the UI.</p>
+:::uses Shader | ShaderMaterial | uniforms | TIME | UV, SCREEN_UV, FRAGCOORD | discard | set_shader_parameter()
+:::shot wipe The wipe between floors, half way: a diamond grows in every cell, starting from the top left.
+
+<h2>The model</h2>
+<p>Any node that draws (a sprite, a label, a `ColorRect`) has a `material` slot. Put a `ShaderMaterial` there, give it a shader, and that shader decides the node's pixels. A 2D shader starts with `shader_type canvas_item;` and usually has one function, `fragment()`, which runs per pixel and writes `COLOR`.</p>
+```glsl The smallest useful shader: draw the texture in greyscale
+shader_type canvas_item;
+
+void fragment() {
+	vec4 tex = texture(TEXTURE, UV);          // this pixel of the node's own image
+	float grey = dot(tex.rgb, vec3(0.299, 0.587, 0.114));
+	COLOR = vec4(vec3(grey), tex.a);
+}
+```
+<table>
+  <thead><tr><th>Built-in</th><th>What it is</th><th>Used here for</th></tr></thead>
+  <tbody>
+    <tr><td>`UV`</td><td>Where this pixel is on the node's texture, 0 to 1 in each direction</td><td>Reading the texture; sweeping a shine across a sprite</td></tr>
+    <tr><td>`TEXTURE`</td><td>The node's own image</td><td>Everything that keeps the art and changes it</td></tr>
+    <tr><td>`COLOR`</td><td>In: the node's tint (modulate). Out: the final pixel</td><td>Keeping fades and tints working</td></tr>
+    <tr><td>`TIME`</td><td>Seconds since start</td><td>Anything that moves by itself: flicker, shine, fog</td></tr>
+    <tr><td>`SCREEN_UV`, `FRAGCOORD`</td><td>Where this pixel is on the screen, as 0 to 1 or in pixels</td><td>Effects tied to the screen: the logo's streak, the wipe's cells</td></tr>
+    <tr><td>`TEXTURE_PIXEL_SIZE`</td><td>The size of one texture pixel in UV</td><td>Finding "which art pixel is this"</td></tr>
+    <tr><td>`discard`</td><td>Draw nothing for this pixel</td><td>Dissolving</td></tr>
+  </tbody>
+</table>
+<p>A <b>uniform</b> is a value handed in from outside, the shader's parameters. GDScript sets one with `material.set_shader_parameter(&"name", value)`; a tween can animate one through the property path `"shader_parameter/name"`.</p>
+:::backend
+<p>A fragment shader is a pure function `(position, inputs) → colour` that the GPU maps over every pixel in parallel. It has no state, no loops over other pixels' results, and no `randf()`: any randomness must be computed from the position, which is why shaders use hash functions like `fract(sin(dot(p, k)) * big)`. The language is GLSL with Godot's built-ins.</p>
+:::
+:::note
+<p>Shaders run on the small 640 × 360 picture, before it is scaled to the window. A smooth gradient computed per pixel therefore comes out as visible steps, which suits pixel art. Several shaders here go further and round values into a few flat bands on purpose.</p>
+:::
+
+<h2>The character shader: five effects in one</h2>
+:::src actors/hit_flash.gdshader
+<p>One shader is on every character. Each effect is switched by its own uniform and costs nothing visible at its default:</p>
+<table>
+  <thead><tr><th>Effect</th><th>Uniform</th><th>How it works</th><th>Driven by</th></tr></thead>
+  <tbody>
+    <tr><td>Recolour</td><td>`hue_shift`, `saturation`</td><td>Rotates the colour around the grey axis of the colour cube, then blends toward grey</td><td>The hero page's colour schemes</td></tr>
+    <tr><td>Glow</td><td>`glow_color`</td><td>`mix` toward a colour by its alpha</td><td>An enemy's stats (the ember bat)</td></tr>
+    <tr><td>Shimmer</td><td>`shimmer`</td><td>A `sin` of position minus time is a row of moving bands; `smoothstep(0.9, 1.0, …)` keeps only their crests</td><td>Elites</td></tr>
+    <tr><td>Flash</td><td>`amount`, `flash_color`</td><td>`mix` toward a flat colour</td><td>A tween on every hit and wind-up</td></tr>
+    <tr><td>Dissolve</td><td>`dissolve`</td><td>Each art pixel gets a fixed random number; pixels whose number is below `dissolve` are discarded, those just above glow</td><td>A tween from 0 to 1 on death</td></tr>
+  </tbody>
+</table>
+<p>`mix(a, b, t)` blends from `a` to `b` as `t` goes 0 to 1. `smoothstep(lo, hi, x)` is 0 below `lo`, 1 above `hi`, and a smooth ramp between. `step(edge, x)` is the hard version. Nearly every 2D shader is built from these three plus `fract`, `floor`, `sin` and `length`.</p>
+:::why
+<p><b>The `tint` varying.</b> In `vertex()` the shader copies the incoming `COLOR` (the node's modulate) into a varying, and multiplies by it at the end. Without that, a custom `fragment()` that writes `COLOR` from the texture would ignore the node's tint, and fades, the rage tint and the elite's gold would stop working.</p>
+:::
+:::note
+<p>`floor(UV / TEXTURE_PIXEL_SIZE)` gives the art pixel's coordinates. Dissolve and shimmer use it so that whole art pixels vanish or light up. Using screen position instead would make the pattern stay still while the enemy walks through it.</p>
+:::
+
+<h2>Shine: one material for many sprites</h2>
+:::src objects/shine.gdshader
+<p>Coins, potions and shop goods share a single material resource. The shine is a bright band placed along the sprite's diagonal (`(UV.x + UV.y) * 0.5`); its position comes from `TIME`, crossing in the first 30% of each cycle and resting for the remainder. `MODEL_MATRIX[3].xy` is the sprite's position in the world; using it to shift the cycle makes a row of coins glint one after another without giving each its own material.</p>
+
+<h2>Torchlight: a full-screen overlay</h2>
+:::src ui/dungeon_light.gdshader
+:::src game.gd#_on_room_entered
+<p>The lighting is a `ColorRect` covering the screen, on a canvas layer above the dungeon and below the HUD. Its shader outputs a dark colour whose transparency depends on the distance from one point. The game tells it each frame where the player is on the screen (as 0 to 1), and tweens how dark the far corners get when the player enters a room: 0.3 in quiet rooms, 0.42 in fights, 0.62 in the basement. Each floor has its own shade.</p>
+<ul>
+  <li>`from_light` is multiplied by the aspect ratio so the light is a circle, not an ellipse.</li>
+  <li>Two sine waves of different speeds added together give an uneven flicker.</li>
+  <li>The falloff is rounded into six bands. A checkerboard offset before rounding makes neighbouring bands interleave: ordered dithering, the classic way to fake a gradient with few shades.</li>
+</ul>
+<table>
+  <thead><tr><th>Lighting approach</th><th>How</th><th>Trade-off</th></tr></thead>
+  <tbody>
+    <tr class="chosen"><td>Dark overlay with a clear spot (chosen)</td><td>One rectangle, one shader</td><td>Cheap and predictable; one light, no shadows cast by furniture</td></tr>
+    <tr><td>`CanvasModulate` + `PointLight2D`</td><td>Darken everything, add light nodes</td><td>Godot's real 2D lighting: many lights, coloured, optional shadows from `LightOccluder2D`. More to set up and tune per room.</td></tr>
+    <tr><td>Screen-reading shader</td><td>`hint_screen_texture` to read and regrade the picture</td><td>Can change colours, not only darken; costs a copy of the screen</td></tr>
+  </tbody>
+</table>
+:::gamer
+<p>The darkness is mild on purpose and can be switched off (Shadows, in settings). Lighting that hides enemies is a difficulty setting in disguise; here it is atmosphere, and the basement being noticeably darker is a cue that you are somewhere unusual.</p>
+:::
+
+<h2>The wipe between floors</h2>
+:::src ui/transition.gdshader
+:::src game.gd#wipe_progress,_wipe_to
+<p>The rectangle that covers the screen during a floor change is always there; its shader decides how much of it is opaque from one uniform, `progress`. The screen is cut into 20-pixel cells. In each, `abs(x) + abs(y)` from the cell's centre is a diamond-shaped distance; comparing it with a threshold draws a diamond that grows as the threshold rises. Each cell's threshold starts later the further it is along the screen's diagonal, so the black sweeps from the top left.</p>
+
+<h2>UI shaders</h2>
+:::src ui/logo.gdshader
+<p>A `Label` draws each letter as a small textured rectangle, twice when it has a shadow. The shader tells the two apart by the incoming colour (the shadow is black) and leaves the shadow alone. For the letters it uses `SCREEN_UV`, not `UV`: `UV` restarts for every letter, while the gradient and the streak must run across the whole word.</p>
+:::src ui/fog.gdshader
+<p>The fog is value noise: a random number at each corner of a coarse grid, blended smoothly inside each cell, sampled twice at different scales and speeds. The same output colour doubles as a vignette by fading to black, more opaque, toward the edges.</p>
+:::src ui/bar_shine.gdshader
+:::src ui/vignette.gdshader
+
+<h2>Attaching a shader</h2>
+<table>
+  <thead><tr><th>Way</th><th>Used for</th><th>Notes</th></tr></thead>
+  <tbody>
+    <tr><td>In the Inspector: Material → New ShaderMaterial → Shader → load the file</td><td>The low-health glow in `hud.tscn`</td><td>Uniforms appear as editable fields; live preview in the editor</td></tr>
+    <tr><td>A saved material resource (`.tres`) shared by many nodes</td><td>`objects/shine_material.tres` on every pickup</td><td>One set of uniforms for all of them</td></tr>
+    <tr><td>Created in code, one per node</td><td>Characters, HUD bars, the wipe, the lighting</td><td>Needed when each node animates its own uniforms</td></tr>
+  </tbody>
+</table>
+:::note
+<p>Two traps met while building these. First, materials are shared unless you make a new one: an early version flashed every bat when one was hit. Second, in a headless run the graphics card is not there, so a shader's uniforms are not known until set; tweening `"shader_parameter/strength"` failed with "property does not exist" until the code set the parameter once at start. Set every uniform you will animate in `_ready`.</p>
+:::
+<table>
+  <thead><tr><th>Instead of a shader</th><th>When it is enough</th></tr></thead>
+  <tbody>
+    <tr><td>`modulate` / `self_modulate`</td><td>Tinting and fading a whole node. Multiplies, so it can darken or colour but never brighten.</td></tr>
+    <tr><td>A `Tween` on position, scale or rotation</td><td>Bounces, pops, squashes</td></tr>
+    <tr><td>`_draw()` in a script</td><td>Shapes computed on the CPU: the boss warnings, the minimap, relic gems</td></tr>
+    <tr><td>`CPUParticles2D`</td><td>Many small moving pieces: debris</td></tr>
+    <tr><td>More frames in the art</td><td>Anything an artist can draw better than maths can</td></tr>
+  </tbody>
+</table>
+:::try
+<p>Open `ui/dungeon_light.gdshader` in the editor's shader panel while `game.tscn` is the open scene, and change `steps` from 6 to 3, then to 40. Then write your own: put the greyscale shader from the top of this chapter on the player's sprite and tween a `strength` uniform so the hero turns grey as health drops.</p>
+:::

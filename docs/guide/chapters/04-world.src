@@ -1,6 +1,7 @@
 @@chapter rooms | Build the game | Rooms and doors
 <p class="lede">A room is one scene, exactly one screen large. It holds a background image, walls, four doorways, a layer for furniture and actors, and a grid for pathfinding. What goes in the room comes from a template: a list of spots where one of several things appears at random.</p>
 :::uses Scenes inside scenes | Marker2D | PackedScene | y_sort_enabled | z_index | StaticBody2D | Area2D trigger | region_rect | _draw()
+:::shot shop A shop room: one background image, furniture from a template, a doorway on the right made from a strip of the floor.
 
 <h2>The room scene</h2>
 ```text dungeon/room.tscn
@@ -76,6 +77,7 @@ Room        [Node2D]        room.gd; y-sort on
 @@chapter generator | Build the game | The map generator
 <p class="lede">Each floor is a set of rooms on a grid, grown outward from the start. The generator is plain data in, plain data out: it knows nothing about nodes, scenes or art. A second script turns its result into rooms on screen.</p>
 :::uses RandomNumberGenerator | hash() | Dictionary | Vector2i | static func | RefCounted | Camera2D | Tween | _draw()
+:::shot floor A whole generated floor, seen with the camera zoomed out. Every room exists at once, edge to edge; in play the camera shows one at a time.
 
 <h2>What it produces</h2>
 <p>A `Dictionary` from grid cell to room data. A cell is a `Vector2i` (a pair of integers); the start room is at (0, 0).</p>
@@ -101,7 +103,7 @@ Room        [Node2D]        room.gd; y-sort on
 <p>`static func` and no nodes make this a pure function, which is why it could be tested hard: one check generates 1,500 layouts (300 seeds on each of 5 floors) and asserts every rule above in under a second. Keep generation, rules and scoring as plain data and they stay as testable as any backend code.</p>
 :::
 :::why
-<p><b>Bit masks for doors.</b> Four booleans would work. A mask is one integer, compares in one operation (`mask &amp; bit`), and the same constants name directions everywhere: `DungeonGenerator.DIRS[bit]` is the step for that side, `OPPOSITE[bit]` the side facing it.</p>
+<p><b>Bit masks for doors.</b> Four booleans would work. A mask is one integer, compares in one operation (`mask & bit`), and the same constants name directions everywhere: `DungeonGenerator.DIRS[bit]` is the step for that side, `OPPOSITE[bit]` the side facing it.</p>
 :::
 
 <h2>Seeds that survive play order</h2>
@@ -131,12 +133,13 @@ Room        [Node2D]        room.gd; y-sort on
   </tbody>
 </table>
 :::try
-<p>In `_grow`, change `_neighbour_count(rooms, next) &gt; 1` to `&gt; 2` and run `game.tscn` a few times while watching the minimap: floors become blobs with loops. Then run the check, `godot --headless --path . res://tests/phase4_check.tscn`, and read which rule now fails.</p>
+<p>In `_grow`, change `_neighbour_count(rooms, next) > 1` to `> 2` and run `game.tscn` a few times while watching the minimap: floors become blobs with loops. Then run the check, `godot --headless --path . res://tests/phase4_check.tscn`, and read which rule now fails.</p>
 :::
 
 @@chapter enemies | Build the game | Enemies
 <p class="lede">Ten kinds of enemy share one scene and, with one exception, one script. What makes a bat a bat is a data file. This chapter covers that file, the small state machine that drives every enemy, how walkers find their way, and how a room decides what to spawn.</p>
 :::uses Custom Resource | inherited scenes | enum and match | AStarGrid2D | canvas item shader | ShaderMaterial | Tween | virtual functions
+:::shot dissolve Enemies a quarter of a second after dying: their sprites crumble pixel by pixel while coins and damage numbers appear.
 
 <h2>One scene, many stats files</h2>
 ```text actors/enemies/enemy.tscn
@@ -181,7 +184,7 @@ Enemy        [CharacterBody2D]  enemy.gd; on layer "enemy", looks at "world"
     <tr><td>`WINDING_UP`</td><td>Stands still, glows red</td><td>Time runs out: strike</td></tr>
     <tr><td>`STUNNED`</td><td>Slides from knockback</td><td>0.18 s pass</td></tr>
     <tr><td>`SPECIAL`</td><td>Whatever a boss script says</td><td>The boss script decides</td></tr>
-    <tr><td>`DEAD`</td><td>Fades out, then frees itself</td><td>Never</td></tr>
+    <tr><td>`DEAD`</td><td>Crumbles away, then frees itself</td><td>Never</td></tr>
   </tbody>
 </table>
 :::src actors/enemies/enemy.gd#_chase,_start_windup,_strike
@@ -209,8 +212,7 @@ Enemy        [CharacterBody2D]  enemy.gd; on layer "enemy", looks at "world"
 </table>
 
 <h2>Being hit: flash, knockback, death</h2>
-:::src actors/hit_flash.gdshader
-<p>A shader is a small program that runs on the graphics card for every pixel of a sprite. This one blends the texture toward a flat colour by `amount`. Flashing an enemy white is setting `amount` to 1 and tweening it back to 0. The same shader later gained a lasting glow (for the ember bat) and a recolouring step (for the player's colour schemes).</p>
+<p>Every character sprite has a shader on it: a small program that runs on the graphics card for each pixel drawn. Flashing an enemy white is setting the shader's `amount` to 1 and tweening it back to 0. Dying is tweening its `dissolve` from 0 to 1, which removes the sprite's pixels one by one. The <a href="#shaders">shader chapter</a> explains the shader itself; here is the code that drives it.</p>
 :::src actors/enemies/enemy.gd#_set_flash,_on_hit,_on_died
 :::note
 <p>Each enemy creates its <i>own</i> `ShaderMaterial` in code. A material set in the scene file would be shared by every instance, and hitting one bat would flash them all.</p>

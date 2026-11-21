@@ -10,12 +10,14 @@
 //   :::src path/to/file.gd#top                   everything above the first function
 //   :::src path/to/file.gd#L10-40                a range of lines
 //   :::src path/to/file.gd                       the whole file
+//   :::shot name Caption text                    a screenshot, docs/guide/shots/name.png (retake them all with tests/guide_shots.tscn)
 const fs = require('fs');
 const path = require('path');
 const dir = __dirname;
 const root = path.join(dir, '..', '..');
 const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const LABELS = { backend: 'Backend lens', gamer: 'Gamer lens', try: 'Try it', note: 'Note', why: 'Why this way' };
+const shots = new Set();
 const LANGS = { gd: 'gdscript', gdshader: 'glsl', lua: 'lua', py: 'python', tres: 'ini', tscn: 'ini', godot: 'ini', cfg: 'ini', bat: 'bash', js: 'javascript' };
 
 function extractFunc(lines, name, file) {
@@ -61,6 +63,13 @@ function render(src) {
     const label = caption ? caption.trim() : file + (part && part !== 'top' && !/^L\d/.test(part) ? '  ·  ' + part.split(',').map(n => n + '()').join(', ') : '');
     return keep(figure(lang, label, source(spec)));
   });
+  // screenshots, kept beside the page in shots/
+  src = src.replace(/^:::shot[ \t]+(\S+)[ \t]+([^\n]+)$/gm, (m, name, caption) => {
+    if (!fs.existsSync(path.join(dir, 'shots', name + '.png'))) throw new Error('missing screenshot ' + name);
+    shots.add(name);
+    return keep('<figure class="shot"><img src="shots/' + name + '.png" width="640" height="360" loading="lazy" alt="' + esc(caption.trim()).replace(/"/g, '&quot;') +
+      '"><figcaption>' + esc(caption.trim()) + '</figcaption></figure>');
+  });
   // fenced code
   src = src.replace(/^```(\w+)(?:[ \t]+([^\n]+))?\n([\s\S]*?)\n```[ \t]*$/gm, (m, lang, title, code) => keep(figure(lang, title && title.trim(), code)));
   // chips
@@ -97,4 +106,4 @@ for (const m of out.matchAll(/href="#([a-z0-9-]+)"/g)) if (!ids.has(m[1])) throw
 const html = fs.readFileSync(path.join(dir, 'head.html'), 'utf8') + out + fs.readFileSync(path.join(dir, 'tail.html'), 'utf8');
 if (/\u0000/.test(html) || /^:::/m.test(out) || /^```/m.test(out)) throw new Error('unprocessed markup left in output');
 fs.writeFileSync(path.join(dir, 'floor-master-guide.html'), html);
-console.log(count + ' chapters, ' + Math.round(html.length / 1024) + ' KB');
+console.log(count + ' chapters, ' + Math.round(html.length / 1024) + ' KB, ' + shots.size + ' screenshots: ' + [...shots].join(' '));

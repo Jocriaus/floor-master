@@ -90,6 +90,7 @@ var input := Input.get_vector("move_left", "move_right", "move_up", "move_down")
 @@chapter player | Build the game | The player
 <p class="lede">The player is one scene: a body that moves and collides, an animated sprite, and a handful of small helper nodes. Its script reads input, moves, attacks, and plays the right animation.</p>
 :::uses CharacterBody2D | move_and_slide() | AnimatedSprite2D | SpriteFrames | AtlasTexture | @export | @onready | Input
+:::shot start The player in a start room. The HUD is drawn on a separate layer on top.
 
 <h2>The scene</h2>
 ```text actors/player/player.tscn
@@ -168,6 +169,7 @@ Player               [CharacterBody2D]   on layer "player", looks at "world"
 @@chapter combat | Build the game | Combat parts
 <p class="lede">Four tiny scripts handle every hit in the game. The player, all ten enemies, five bosses, barrels and the treasure chest are assembled from the same parts, so "can be hit", "can hit" and "can burn" were each written once.</p>
 :::uses Area2D | area_entered | signals | composition | export NodePath
+:::shot shapes The same room with Debug → Visible Collision Shapes on, caught mid-slash. The circle in front of the player is the weapon's hit shape; the large tinted area is the room's trigger; furniture shows its solid rectangle.
 
 <h2>The four parts</h2>
 <table>

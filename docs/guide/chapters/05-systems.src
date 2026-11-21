@@ -1,0 +1,268 @@
+@@chapter hud | Build the game | HUD, items and shops
+<p class="lede">The HUD shows health, mana, XP, coins, potions, relics and messages. It never asks the game for anything. Gameplay announces what happened on a shared list of signals, and the HUD listens. The same pattern drives sound, music and the minimap.</p>
+:::uses CanvasLayer | Control | TextureProgressBar | Label | Theme | unique names (%) | signals | Tween
+:::shot result The result screen is part of the play scene, shown when the run ends.
+
+<h2>The signal bus</h2>
+<p>`Events` is an autoload that contains nothing but signal declarations (it is listed in full in <a href="#setup">project setup</a>). Anyone can emit one; anyone can connect to one.</p>
+```text Who talks to whom
+Player ──emit──▶ Events.player_hp_changed ──▶ HUD (bar and number)
+Enemy  ──emit──▶ Events.enemy_died ─────────▶ Run (counts kills), Sfx (sound), Player (heal relic), Game (shake)
+Room   ──emit──▶ Events.room_entered ───────▶ Minimap, Game (lighting)
+Run    ──emit──▶ Events.xp_changed ─────────▶ HUD
+```
+:::src ui/hud.gd#_ready,_slide,_on_hp_changed,_on_inventory_changed
+:::backend
+<p>This is publish and subscribe inside one process. The win is the same as with a message bus: adding sound to "enemy died" meant writing a listener, not editing the enemy. The cost is the same too: you can no longer see from the emitter who reacts. The project keeps to one rule to stay sane: <b>direct signals inside a scene, the bus between systems</b>. `Health.died` goes straight to the enemy that owns it; `Events.enemy_died` is for everyone else.</p>
+:::
+:::why
+<p><b>Signals are synchronous.</b> `emit()` runs every connected function before it returns, in the order they connected. There is no queue. That makes them easy to reason about and means a slow listener slows the emitter.</p>
+:::
+
+<h2>The HUD scene</h2>
+<p>UI lives on a `CanvasLayer`, which draws in screen space: it does not move when the camera moves. Inside it everything is a `Control`, positioned by anchors and offsets instead of a plain position.</p>
+<ul>
+  <li><b>Anchors</b> say which edges of the parent a control is attached to. The coin counter is anchored to the bottom left, so it stays there at any screen size.</li>
+  <li><b>`TextureProgressBar`</b> draws one image for the empty bar and reveals a second one from left to right according to `value / max_value`.</li>
+  <li><b>`%Name`</b> in code finds a node marked "Access as Unique Name" anywhere in the same scene. Moving the node in the tree doesn't break the code, unlike a `$Path/To/Node`.</li>
+  <li><b>A `Theme`</b> resource (`ui/theme.tres`) holds the font, colours and button styles once. Every menu and the HUD use it, which is how one change swapped the whole game to a pixel font.</li>
+</ul>
+:::note
+<p>`mouse_filter` matters on full-screen UI. A `Control` that covers the screen swallows mouse clicks unless its filter is set to Ignore. The HUD root, the low-health glow and the lighting rectangle all ignore the mouse; otherwise the left button would never reach the game.</p>
+:::
+
+<h2>Run: the state of one run</h2>
+:::src autoload/run.gd#start_new,xp_needed,add_xp,collect,spend_coins,take_potion
+<p>`Run` holds numbers and emits a signal whenever one changes. `add_xp` loops because one big reward can pay for several levels. `take_potion` uses `match` with a guard (`when`), which reads as "this case, but only if".</p>
+
+<h2>Pickups</h2>
+:::src objects/pickups/pickup.gd
+<p>A pickup is an `Area2D` that looks at the player's layer. It hops out of the dead enemy with a tween and only becomes collectable when it lands. Coins, health potions and mana potions are the same scene with a different `kind` and image.</p>
+
+<h2>The power slash and mana</h2>
+:::src actors/player/player.gd#_power_slash,drink_health_potion,drink_mana_potion
+<p>Mana, the power slash and potions did not exist in the Unity prototype, which only had their art. The numbers (50 mana, 20 per power slash, 2 regained per second) are in `player_stats.tres`.</p>
+
+<h2>Treasure chest and shop</h2>
+:::src objects/treasure_chest.gd
+<p>The chest is a prop with a hurtbox on the enemy layer, so "open the chest" is "hit it with your weapon" and needed no interaction system. It emits `opened`; the room, which owns the random generator, decides the loot.</p>
+:::src objects/shop_item.gd
+<p>Shop goods are bought by walking into them. `Run.spend_coins` returns whether the purchase went through, so the check and the payment are one step.</p>
+<table>
+  <thead><tr><th>HUD update style</th><th>How</th><th>Trade-off</th></tr></thead>
+  <tbody>
+    <tr class="chosen"><td>Signals from a bus (chosen)</td><td>HUD connects once in `_ready`</td><td>HUD and game don't know each other; updates only happen when something changes</td></tr>
+    <tr><td>Poll every frame</td><td>`_process` reads `player.health.hp`</td><td>Simplest to write; the HUD must know the player, and work is done every frame for nothing</td></tr>
+    <tr><td>Game calls HUD</td><td>`hud.set_health(...)` from the player</td><td>Direct, but the player scene no longer runs without a HUD</td></tr>
+  </tbody>
+</table>
+:::try
+<p>Add a kill counter to the HUD without touching any gameplay script: add a `Label` to `ui/hud.tscn`, mark it as a unique name, and in `hud.gd` connect `Events.enemy_died` to a function that sets its text to `Run.kills + 1`.</p>
+:::
+
+@@chapter bosses | Build the game | Bosses and floors
+<p class="lede">Five floors, five bosses. A boss is an enemy with special moves, and every move follows the same rhythm: a warning painted on the floor, the move, a short rest. One base script owns that rhythm; each boss only says which move to use and what it does.</p>
+:::uses Inheritance | virtual functions | super() | _draw() | queue_redraw() | await | Events
+:::shot boss_warning The Ember Skull on floor 4, warning of its next move with a ring on the floor. Patches of floor around the player are already burning.
+:::shot boss A second later: the ring of fireballs spreads out.
+
+<h2>The five</h2>
+<table>
+  <thead><tr><th>Floor</th><th>Boss</th><th>Moves</th><th>Raging (below half health)</th></tr></thead>
+  <tbody>
+    <tr><td class="num">1</td><td>Bone Warden</td><td>Swing up close; a fan of three bones from afar</td><td>Two skeletons join; adds a ring of ten bones</td></tr>
+    <tr><td class="num">2</td><td>Night Mother</td><td>Swoop along a marked lane; call three small bats</td><td>Every swoop is followed at once by a second</td></tr>
+    <tr><td class="num">3</td><td>Golem</td><td>Slam; charge down a lane, then stand worn out</td><td>Faster; two bats join</td></tr>
+    <tr><td class="num">4</td><td>Ember Skull</td><td>Ring of ten fireballs; three patches of burning floor</td><td>Two ember bats; a second ring through the gaps; five patches</td></tr>
+    <tr><td class="num">5</td><td>The Floor Master</td><td>Dash-strike, fan of five blades, ring of twelve, in turn</td><td>Three dashes in a row, double rings; elite guards at two-thirds and one-third health</td></tr>
+  </tbody>
+</table>
+
+<h2>Three layers of script</h2>
+```text Inheritance
+CharacterBody2D          Godot: moves and collides
+└─ Enemy                 chases, winds up, strikes, is hit, dies        (enemy.gd)
+   ├─ RangedEnemy        keeps away and throws                          (ranged_enemy.gd)
+   ├─ Golem              the first boss, written before the base existed (golem.gd)
+   └─ Boss               special moves on a timer, warnings, rage       (boss.gd)
+      ├─ BoneWarden, NightMother, EmberSkull, FloorMaster               (about 30 to 80 lines each)
+```
+<p>`Enemy` has a state called `SPECIAL` that does nothing by itself: it calls `_special()`, which a child script replaces. `Boss` uses that state for everything it adds.</p>
+:::src actors/enemies/boss.gd#top
+:::src actors/enemies/boss.gd#_chase,_special,_begin,_charge
+
+<h2>A whole boss</h2>
+:::src actors/enemies/bone_warden.gd
+<p>That is the entire first boss. `_choose_move` is called when a special move is due; it starts one with `_begin` or returns `false` to keep chasing. `_perform` runs when the warning time is over. Everything else, such as throwing, counting down and resting, is inherited.</p>
+:::src actors/enemies/night_mother.gd#_after_move
+<p>`_after_move` lets a boss chain moves. The Night Mother uses it for her double swoop; the Floor Master for three dashes in a row.</p>
+:::backend
+<p>This is the template method pattern. The base class owns the algorithm and calls hooks (`_choose_move`, `_perform`, `_after_move`, `_on_rage`) that subclasses fill in. GDScript has no `abstract` or `interface`; a "virtual" function is just one the base defines with an empty body. `super()` calls the parent's version.</p>
+:::
+
+<h2>Warnings drawn in code</h2>
+:::src actors/enemies/boss.gd#_draw
+<p>Any node that is a `CanvasItem` can paint itself in `_draw()` with calls such as `draw_circle`, `draw_rect` and `draw_arc`. Godot keeps the result and only calls `_draw()` again after `queue_redraw()`. The warnings are static shapes, so they are redrawn only when a move starts or ends, not every frame. `draw_set_transform` moves and rotates everything drawn after it, which is how one rectangle becomes a lane pointing at the player.</p>
+:::gamer
+<p>The aim of a move is fixed the moment its warning appears. That is the whole basis of dodging: read the lane or the circle, and be somewhere else when it fires. A boss that re-aimed during its wind-up would feel unfair, however slow it was.</p>
+:::
+
+<h2>Projectiles, summons and burning floor</h2>
+:::src actors/enemies/boss.gd#_shoot,_shoot_spread,_shoot_ring,_summon
+:::src objects/fire_patch.gd
+<p>A fire patch is an area that remembers whether the player's hurtbox is inside it and, while burning, hits it every 0.4 seconds. It shows a faint ring for 0.7 seconds first: the same warn-then-hurt rule as every other attack.</p>
+
+<h2>Stairs and the next floor</h2>
+:::src objects/stairs.gd
+:::src game.gd#_on_stairs_taken,start_floor
+<p>The player node is never recreated. `start_floor` frees the old rooms, builds new ones, and moves the same player to the new start, so level, health, coins and relics carry over without any copying. The wipe that covers the change is a shader, covered in <a href="#shaders">its chapter</a>.</p>
+:::note
+<p>The hatch appears where the boss room's centre is. If it appeared under the player's feet and reacted at once, they would be sent down before picking up the relic. So a hatch only arms itself when nobody is standing on it: step off and on again to use it.</p>
+:::
+:::note
+<p>Flying bosses end a charge when the room's edge is ahead. The first version compared two positions with `!=` and swoops ended the instant they began: the "same" point, computed two ways, differed by a rounding error. Positions are floats; compare them with a tolerance (`distance_squared_to(...) > 0.01`) or `is_equal_approx`, never `==`.</p>
+:::
+:::try
+<p>Give the Bone Warden a new move. In `bone_warden.gd`, make `_choose_move` sometimes call `_begin(&"cross", 0.5)`, and in `_perform` handle `&"cross"` with `_shoot_ring(4, 200.0)`. Four bones in a plus shape, in four lines of code.</p>
+:::
+
+@@chapter menus | Build the game | Menus and saving
+<p class="lede">The game opens on a title screen, can be paused, and ends on a result screen. Settings include rebinding every control for keyboard and controller. Settings and records are written to two small text files.</p>
+:::uses change_scene_to_file() | get_tree().paused | process_mode | InputMap | _input() | ConfigFile | user:// | focus
+:::shot title The title screen.
+:::shot settings Settings: switches, three volume sliders, and a table of controls with a column per device.
+
+<h2>Scenes and how the game moves between them</h2>
+```text Flow
+title.tscn ──New run / Daily run──▶ game.tscn ──death or last stairs──▶ result screen (inside game.tscn)
+    ▲                                   │  Esc: pause menu (inside game.tscn)          │
+    └──────────── Quit to title ────────┴──────────── Title ───────────────────────────┘
+```
+<p>`get_tree().change_scene_to_file(path)` frees the current scene and loads another. Autoloads survive, which is how the title screen hands a seed to the game: it sets `Run.next_seed`, changes scene, and the game reads it.</p>
+:::src ui/title.gd#seed_from_text,_on_new_run_pressed,_on_daily_pressed
+
+<h2>Pausing</h2>
+:::shot pause The pause menu, drawn over the frozen game. It lists the seed and any relics held.
+<p>`get_tree().paused = true` stops `_process`, `_physics_process`, timers and tweens on every node, except nodes whose <b>process mode</b> says otherwise. The pause menu's is set to Always, so it keeps running and can un-pause the game.</p>
+:::src ui/pause_menu.gd
+:::backend
+<p>Think of pause as a global maintenance flag that request handlers check, with an allow-list for the admin endpoints. `Sfx`, `Music` and `Save` are also set to Always: buttons must click and music must play while paused.</p>
+:::
+
+<h2>Controller and keyboard in menus</h2>
+<p>Godot's buttons already respond to the built-in actions `ui_up`, `ui_down`, `ui_accept` and `ui_cancel`, which are bound to the arrow keys, Enter, Esc, the D-pad, the left stick, A and B. The only thing a menu must do is give one button the <b>focus</b> when it opens (`grab_focus()`); after that the player can move between buttons on any device.</p>
+
+<h2>Rebinding controls at runtime</h2>
+<p>The Input Map from <a href="#setup">project setup</a> can be changed while the game runs through the `InputMap` singleton. Each action has two slots here: one keyboard-or-mouse input and one controller input.</p>
+:::src autoload/save.gd#set_binding,binding,reset_bindings
+:::src ui/settings.gd#_start_waiting,_input,_capture,_swap_if_taken
+<ul>
+  <li>`_input` receives every input event before buttons and before the game. While waiting for a new binding it marks every event as handled, so pressing Space to bind "dash" does not also press the focused button.</li>
+  <li>The captured event is copied into a fresh one holding only what identifies it (a key's `physical_keycode`, a button index, an axis and its direction).</li>
+  <li>If the input already belongs to another action, that action loses it; if that leaves it with nothing, it gets the input this action gave up. No action can end up unbound.</li>
+</ul>
+:::why
+<p><b>`physical_keycode`, not `keycode`.</b> The physical code is the key's position on the keyboard. W-A-S-D stays a movement cross on a French AZERTY keyboard, where those positions are labelled Z-Q-S-D.</p>
+:::
+
+<h2>Saving</h2>
+<p>`user://` is a folder Godot gives each game for its own files (on Windows under `AppData/Roaming/Godot/app_userdata/Floor Master/`). `ConfigFile` reads and writes INI-style text: sections, keys, values.</p>
+:::src autoload/save.gd#save_settings,_load_settings,event_to_data,event_from_data
+```ini user://settings.cfg, as written by the game
+[display]
+fullscreen=false
+screen_shake=true
+hit_pause=true
+lighting=true
+
+[sound]
+master_volume=1.0
+music_volume=0.7
+sfx_volume=1.0
+
+[hero]
+name="Kiri"
+look=2
+
+[bindings]
+slash=[{"type": "mouse", "button": 1}, {"type": "key", "code": 74}, {"type": "joy_button", "button": 2}]
+```
+:::backend
+<p>Loading treats the file as untrusted input: every value is clamped or type-checked, unknown bindings are skipped, and a broken entry falls back to the default. Input events are stored as plain dictionaries, not as serialized objects, so nothing but data is ever constructed from the file. A save file is user-editable input like any request body.</p>
+:::
+<table>
+  <thead><tr><th>Format</th><th>Fits</th><th>Notes</th></tr></thead>
+  <tbody>
+    <tr class="chosen"><td>`ConfigFile` (chosen)</td><td>Settings and a handful of records</td><td>Readable, typed values, three lines of code</td></tr>
+    <tr><td>JSON via `FileAccess`</td><td>Nested data, files shared with other tools</td><td>No Godot types (a `Vector2` must be converted by hand)</td></tr>
+    <tr><td>A custom `Resource` saved with `ResourceSaver`</td><td>Large structured saves edited in the Inspector</td><td>Loading a resource file can run code; never load one a player could have been sent</td></tr>
+  </tbody>
+</table>
+
+<h2>The hero page</h2>
+:::shot hero The hero page with the Violet colour scheme chosen.
+:::src ui/home.gd#_ready,_choose_look,_show_look
+<p>The preview is an ordinary `AnimatedSprite2D` inside the UI. The six colour schemes are two numbers each (a hue turn and a saturation) handed to the character's shader, which the game then uses for the player too.</p>
+
+<h2>Exporting a build</h2>
+<ol>
+  <li>Editor → Manage Export Templates → Download and Install (once per Godot version).</li>
+  <li>Project → Export → Add → Windows Desktop. The preset is saved in `export_presets.cfg`, which is committed.</li>
+  <li>Export Project, or from a terminal: `godot --headless --path . --export-release "Windows Desktop" build/FloorMaster.exe`.</li>
+</ol>
+<p>The preset excludes `tests/*` and `tools/*` and embeds the data in the executable, so the build is one file of about 105 MB, most of it the engine.</p>
+:::try
+<p>Play once, quit, and open `settings.cfg` and `records.cfg` in a text editor (Project → Open User Data Folder). Change `best_floor` to 99 and look at the hero page. Then put a word where a number should be and confirm the game shrugs it off.</p>
+:::
+
+@@chapter audio | Build the game | Sound and music
+<p class="lede">Two autoloads own all audio. `Sfx` plays short sounds from a small pool of players. `Music` plays one looping track and cross-fades to the next. Both mostly react to the signal bus, so most gameplay code contains no sound calls at all.</p>
+:::uses AudioStreamPlayer | audio buses | AudioServer | linear_to_db() | Tween | node_added
+
+<h2>Buses</h2>
+<p>An audio bus is a channel that sounds are routed through, like a mixing desk. `default_bus_layout.tres` defines two that feed the Master bus: `Music` and `SFX`. Each settings slider sets one bus's volume.</p>
+:::src autoload/save.gd#apply_display_and_sound,_set_bus
+:::why
+<p><b>Decibels.</b> Bus volume is in dB, where 0 is full volume and every -6 halves the loudness; silence is minus infinity. A slider gives 0 to 1, so `linear_to_db` converts, and exactly 0 mutes the bus instead.</p>
+:::
+
+<h2>Sound effects</h2>
+:::src autoload/sfx.gd
+<ul>
+  <li><b>A pool.</b> Twelve `AudioStreamPlayer` nodes are created once and used in turn. Nothing is created or freed when a sound plays, and at most twelve overlap.</li>
+  <li><b>An anti-repeat gap.</b> The same sound within 40 ms is dropped. Five enemies dying to one power slash make one death sound, not five stacked into a crack.</li>
+  <li><b>Pitch variation.</b> Each play is shifted up or down by up to 7%, so a repeated slash doesn't sound like a machine.</li>
+  <li><b>Missing files are fine.</b> A name with no file is skipped silently, so sounds can be added one at a time.</li>
+  <li><b>Buttons wire themselves.</b> `get_tree().node_added` fires for every node entering the tree; any button gets its click and focus sounds there, in one place for the whole game.</li>
+</ul>
+:::backend
+<p>The pool is a fixed-size worker pool with a ring buffer for a scheduler. The gap is a per-key rate limit. Both exist for the same reason they would in a service: an unbounded burst of identical work is worse than dropping some of it.</p>
+:::
+
+<h2>Music</h2>
+:::src autoload/music.gd#play,stop,_fade,_looping
+<p>Two players take turns. To change track, the current one fades to silence and stops while the other starts the new track and fades in: a cross-fade with two tweens. Looping is set on the stream in code, so a music file loops whatever its import settings say.</p>
+<table>
+  <thead><tr><th>Event on the bus</th><th>Music does</th></tr></thead>
+  <tbody>
+    <tr><td>`floor_started`</td><td>Dungeon theme</td></tr>
+    <tr><td>`boss_appeared`</td><td>Boss theme</td></tr>
+    <tr><td>`room_cleared` for a boss room</td><td>Back to the dungeon theme</td></tr>
+    <tr><td>`run_ended`</td><td>Fade to silence; `Sfx` plays the victory or game over jingle</td></tr>
+  </tbody>
+</table>
+
+<h2>Where the sounds came from</h2>
+<p>All 27 effects and the three music loops are placeholders made by `tools/make_placeholder_audio.py`: square, triangle and noise waves with pitch slides and fades, written straight to WAV files with Python's standard library. It is the same kind of synthesis as tools like Bfxr. To replace one, save a `.wav` or `.ogg` with the same name over it.</p>
+<table>
+  <thead><tr><th>Node</th><th>Use for</th></tr></thead>
+  <tbody>
+    <tr class="chosen"><td>`AudioStreamPlayer` (used here)</td><td>Sound with no position: UI, music, and everything in a one-screen room</td></tr>
+    <tr><td>`AudioStreamPlayer2D`</td><td>Sound that pans and fades with distance from the camera; worth it in scrolling levels</td></tr>
+    <tr><td>`AudioStreamRandomizer` (a stream type)</td><td>Picks one of several files and varies pitch for you</td></tr>
+    <tr><td>`AudioStreamInteractive` (a stream type)</td><td>Music that switches between layers or sections on the beat</td></tr>
+  </tbody>
+</table>
+:::try
+<p>Open the Audio panel at the bottom of the editor while the game runs and watch the two buses' meters. Then add an effect to the `Music` bus (try Low Pass Filter) and listen to the title screen: the same trick, switched on while paused, is how many games muffle music in menus.</p>
+:::

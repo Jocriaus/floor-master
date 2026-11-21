@@ -1,0 +1,194 @@
+@@chapter testing | Working practices | Checking the game
+<p class="lede">Every phase of this game was checked by a script before it was called done: 461 checks in 13 scenes, run from the command line with no window. They found real bugs that playing would have taken hours to hit, and they are why later phases could change early code without fear.</p>
+:::uses --headless | --fixed-fps | Input.action_press() | physics_frame | get_tree().quit() | viewport screenshots
+
+<h2>A check is a scene</h2>
+<p>A check scene has one node with a script. The script builds what it needs, drives it, compares, prints PASS or FAIL lines, and quits with an exit code. It runs like this:</p>
+```bash
+godot --headless --fixed-fps 60 --path . res://tests/phase5_check.tscn
+```
+<table>
+  <thead><tr><th>Flag</th><th>Effect</th></tr></thead>
+  <tbody>
+    <tr><td>`--headless`</td><td>No window, no graphics card, no sound device. Game logic and physics run as normal.</td></tr>
+    <tr><td>`--path .`</td><td>Use the project in this folder.</td></tr>
+    <tr><td>`--fixed-fps 60`</td><td>Every frame counts as 1/60 s however long it really took, so the run goes as fast as the machine allows. The boss check simulates minutes of fights in about two seconds.</td></tr>
+  </tbody>
+</table>
+:::src tests/phase5_check.gd#_ready,_check,_frames
+<p>`await get_tree().physics_frame` waits for one physics step. `_frames(30)` is half a second of game time. That is the whole test framework.</p>
+
+<h2>Driving the game</h2>
+<p>Checks play the game the way a player does, through input actions:</p>
+```gdscript
+Input.action_press("move_right")       # hold the action down
+await _frames(60)                      # one second passes
+Input.action_release("move_right")
+_check("moves right at 125 px/s", absf(player.position.x - start.x - 125.0) < 4.0)
+```
+<p>Where simulated play would be slow or random, a check reaches in: it teleports the player, hits an enemy's hurtbox directly, or sets a boss's "next move in" timer to zero. A check may read anything, including private variables; that is a trade of purity for speed that this project took throughout.</p>
+:::src tests/phase4_check.gd#_generator_checks
+:::backend
+<p>The map generator check is a property test: it asserts rules over 1,500 generated layouts instead of comparing one layout to a saved answer. Anything in a game that is plain data in and out deserves this treatment. For the rest, the checks are integration tests: real scenes, real physics, simulated input.</p>
+:::
+
+<h2>What a check cannot see</h2>
+<p>A headless run draws nothing, so whether something <i>looks</i> right is checked separately. Screenshot scenes run with a window, set up a situation, and save the picture:</p>
+:::src tests/guide_shots.gd#_save,_seconds,_until
+<p>`tests/guide_shots.tscn` took every screenshot in this manual. Others were used during development to look at doors, fights, bosses, menus and shader effects. A check proves the right function ran with the right numbers; a screenshot shows the result to a person.</p>
+
+<h2>Bugs the checks found</h2>
+<table>
+  <thead><tr><th>Check that failed</th><th>The bug</th></tr></thead>
+  <tbody>
+    <tr><td>"burn deals 20 over 2 seconds": got 15</td><td>The last tick of every burn was lost to the order of two blocks of code</td></tr>
+    <tr><td>"walls stop a bone"</td><td>An area marked not monitorable never notices static walls</td></tr>
+    <tr><td>"the swoop crosses the room": 0 px</td><td>Two float positions compared with `!=` differed by a rounding error</td></tr>
+    <tr><td>"the Golem reaches the player in every corner"</td><td>The boss was too wide for gaps the path grid considered open, and got stuck on columns</td></tr>
+    <tr><td>"enemies do not stack on one spot" (sometimes)</td><td>Enemies walked into the player's exact position; now they hold their ground once in reach</td></tr>
+    <tr><td>"taking another action's key swaps the two"</td><td>The swap only looked at an action's first binding</td></tr>
+  </tbody>
+</table>
+
+<h2>When a check is wrong</h2>
+<p>About as often as they found bugs, checks failed because the check was wrong: a dummy enemy that stood inside its own attack reach and killed the test player; a slash swallowed by the mercy time from a hit a moment before; a wait of "8 frames" that passed instantly because the engine was catching up after a slow load. Two habits help:</p>
+<ul>
+  <li><b>Print the numbers.</b> Every check here can print a detail string. "0.0 damage, state 1, cooldown 0.57" points at the cause; "FAIL" does not.</li>
+  <li><b>Isolate.</b> When something makes no sense in the full game, build the smallest scene that should show it: one wall and one bone, nothing else.</li>
+</ul>
+:::note
+<p>Real time and game time are different clocks. Anything measured with `Time.get_ticks_msec()` (the sound manager's 40 ms anti-repeat gap) breaks under `--fixed-fps`, where game time runs far ahead of real time. The sound check is the one check that must run at normal speed, and says so in its first lines.</p>
+:::
+
+<h2>Alternatives</h2>
+<table>
+  <thead><tr><th>Tool</th><th>What it adds</th></tr></thead>
+  <tbody>
+    <tr class="chosen"><td>Plain check scenes (chosen)</td><td>Nothing to install; a check is ordinary GDScript you already know how to read</td></tr>
+    <tr><td>GUT (Godot Unit Test), an add-on</td><td>Assertions, setup and teardown, a results panel in the editor, test doubles</td></tr>
+    <tr><td>GdUnit4, an add-on</td><td>Similar, with scene runners and mocking, and C# support</td></tr>
+    <tr><td>A CI job</td><td>Runs the headless commands on every commit; the exit codes are already there for it</td></tr>
+  </tbody>
+</table>
+:::try
+<p>Break something on purpose: in `actors/health.gd` make `damage` subtract `amount * 2`. Run `godot --headless --fixed-fps 60 --path . res://tests/phase2_check.tscn` and read which checks fail and what they print. Undo it and run again.</p>
+:::
+
+@@chapter pitfalls | Working practices | Mistakes worth knowing
+<p class="lede">These are the things that went wrong while this game was built, grouped by what they teach. Each took between a minute and an hour to find. Reading them takes five minutes.</p>
+
+<h2>Physics and areas</h2>
+<table>
+  <thead><tr><th>Symptom</th><th>Cause</th><th>Fix</th></tr></thead>
+  <tbody>
+    <tr><td>Error "can't change this state while flushing queries"</td><td>Adding a body or toggling a shape inside a physics callback such as `body_entered`</td><td>`call_deferred(...)` or `set_deferred("disabled", ...)`</td></tr>
+    <tr><td>Projectiles pass through walls</td><td>`monitorable = false` on the projectile's area</td><td>Leave it monitorable; put it on no layer instead</td></tr>
+    <tr><td>A charge ends the moment it starts</td><td>`a != b` on two float positions</td><td>Compare with a tolerance or `is_equal_approx`</td></tr>
+    <tr><td>The player walks under a table</td><td>A flat object with a collider over only part of its art</td><td>Solid all over for flat things, at the base for upright things</td></tr>
+    <tr><td>A wide boss gets stuck on furniture</td><td>The path grid assumes a small body</td><td>Keep boss rooms open (or build a second, coarser grid)</td></tr>
+  </tbody>
+</table>
+
+<h2>Scenes, scripts and resources</h2>
+<table>
+  <thead><tr><th>Symptom</th><th>Cause</th><th>Fix</th></tr></thead>
+  <tbody>
+    <tr><td>Hitting one enemy flashes all of them</td><td>One material shared by every instance</td><td>Create a material per instance in `_ready`</td></tr>
+    <tr><td>A tool script fails with "identifier not found: Sfx"</td><td>Scripts run with `--script` have no autoloads; anything they load that mentions one cannot compile</td><td>Run the tool as a scene instead</td></tr>
+    <tr><td>"Identifier not declared" for a class right after adding its file</td><td>The list of `class_name` types is rebuilt on import</td><td>Run `godot --headless --path . --import` once (or open the editor)</td></tr>
+    <tr><td>A file edited outside the editor loses changes</td><td>The editor was open and re-saved its own copy over it</td><td>Reload the project in the editor before saving there</td></tr>
+    <tr><td>"The tweened property shader_parameter/x does not exist" in a headless run</td><td>Without a graphics card a shader's uniforms are unknown until set</td><td>Set each uniform once in `_ready`</td></tr>
+    <tr><td>`ConfigFile.get_value` prints an error for a missing key</td><td>A default of `null` counts as no default</td><td>Check `has_section_key` first</td></tr>
+  </tbody>
+</table>
+
+<h2>Game logic</h2>
+<table>
+  <thead><tr><th>Symptom</th><th>Cause</th><th>Fix</th></tr></thead>
+  <tbody>
+    <tr><td>Damage grows without limit (the Unity prototype)</td><td>`damage = damage * level` every frame</td><td>Compute from the base value each time</td></tr>
+    <tr><td>A burn deals one tick too few</td><td>The clock ran out before the tick on the same frame</td><td>Tick first, then count down</td></tr>
+    <tr><td>Locked in a room with an enemy you cannot find</td><td>Disguised enemies plus doors that wait for every death</td><td>Disguises expire, and drop when only disguised enemies remain</td></tr>
+    <tr><td>Stairs send you down before you take the reward</td><td>The hatch appeared under the player and reacted at once</td><td>Arm it only when nobody stands on it</td></tr>
+    <tr><td>Going left first changes what is in the room on the right</td><td>One random generator used in visiting order</td><td>A generator per room, seeded from the run, floor and cell</td></tr>
+    <tr><td>Furniture seals a door</td><td>Templates place props without knowing which doors exist</td><td>Drop any solid prop that overlaps an open doorway</td></tr>
+  </tbody>
+</table>
+
+<h2>Things that surprised a backend developer</h2>
+<ul>
+  <li><b>There is no request.</b> Code runs 60 times a second whether or not anything happened. "Do this once" needs a flag or a state; "do this for half a second" needs a timer.</li>
+  <li><b>Order within a frame matters.</b> Several bugs above were two correct blocks in the wrong order.</li>
+  <li><b>Nodes are not garbage collected.</b> A node lives until `queue_free()`. After that, variables pointing at it are invalid; `is_instance_valid(x)` asks.</li>
+  <li><b>Floats everywhere.</b> Positions, times and health are floats. Never `==` on computed ones.</li>
+  <li><b>Global state is normal.</b> Five autoloads would be a smell in a service. In a game with one player and one run they are the simplest correct design, as long as each has one job.</li>
+  <li><b>"Feels right" is a requirement.</b> A third of a second of warning before a hit, 35 milliseconds of freeze on impact, a shape drawn on the floor: none of it changes what the code computes, and all of it changes the game.</li>
+</ul>
+
+@@chapter next | Working practices | Where to go next
+<p class="lede">You have seen every part of a complete small game. The quickest way to turn that into skill is to change this one, then start your own.</p>
+
+<h2>Change this game</h2>
+<p>In rough order of difficulty. Each uses only what the manual covered.</p>
+<ol>
+  <li><b>Retune.</b> Change numbers in `player_stats.tres`, an enemy's `.tres`, `items/weapons.gd`, the threat constants in `room.gd`. Play. This is most of what balancing is.</li>
+  <li><b>A new relic</b> that changes an existing number (one row in `items/relics.gd`), then one that needs a new number read somewhere.</li>
+  <li><b>A new enemy from data</b>: a stats file, a nine-line scene, an entry in `enemy_pools.gd`.</li>
+  <li><b>A new weapon</b>: a row in `items/weapons.gd`, an icon, and an attack animation drawn in Aseprite or generated by adding it to `make_attacks.lua`.</li>
+  <li><b>A new boss move</b>, then a whole boss: a script of 30 lines extending `Boss`.</li>
+  <li><b>A new room template</b>: duplicate one in `dungeon/templates/`, move the spawn points in the editor, add it to the list on `Dungeon` in `game.tscn`.</li>
+  <li><b>Relics in the shop</b>: a new `ShopItem.Kind`, using `Run.next_relic`.</li>
+  <li><b>Real 2D lights</b>: replace the lighting overlay with `CanvasModulate` and a `PointLight2D` on the player, then give candles their own lights.</li>
+  <li><b>Saving a run in progress</b>: write `Run`'s fields and the player's health to a file on quitting, and offer Continue on the title screen.</li>
+  <li><b>An online leaderboard for the daily run</b>: an `HTTPRequest` node posting a score to a small service you write. This is where your backend skills come back in.</li>
+</ol>
+
+<h2>Things this game does not use</h2>
+<table>
+  <thead><tr><th>Feature</th><th>What it is for</th></tr></thead>
+  <tbody>
+    <tr><td>`TileMapLayer`, `TileSet`</td><td>Levels painted from tiles, with collision and navigation per tile. The first thing to learn for most 2D games.</td></tr>
+    <tr><td>`AnimationPlayer`, `AnimationTree`</td><td>Animating any property of any node on a timeline; blending and state machines for animations</td></tr>
+    <tr><td>`NavigationAgent2D`</td><td>Pathfinding with smooth paths and avoidance</td></tr>
+    <tr><td>`PointLight2D`, `LightOccluder2D`</td><td>Real 2D lighting and shadows</td></tr>
+    <tr><td>`GPUParticles2D`</td><td>Thousands of particles driven by a shader</td></tr>
+    <tr><td>`RigidBody2D`, joints</td><td>Simulated physics</td></tr>
+    <tr><td>`Parallax2D`</td><td>Scrolling backgrounds at different speeds</td></tr>
+    <tr><td>High-level multiplayer</td><td>`MultiplayerSpawner`, `MultiplayerSynchronizer`, RPCs</td></tr>
+    <tr><td>Localisation</td><td>`tr()` and translation files</td></tr>
+    <tr><td>C# and GDExtension</td><td>Other languages, for speed or existing libraries</td></tr>
+  </tbody>
+</table>
+
+<h2>Where to learn more</h2>
+<ul>
+  <li><b>The built-in help.</b> <kbd>F1</kbd> in the editor, or <kbd>Ctrl</kbd>+click any class name in a script. It is complete, offline and matches your version.</li>
+  <li><b>The official documentation</b> at <a href="https://docs.godotengine.org/en/stable/">docs.godotengine.org</a>: "Your first 2D game", the GDScript reference and style guide, and the shading language reference.</li>
+  <li><b>Learn GDScript From Zero</b> (GDQuest): a free interactive course in the browser, at <a href="https://gdquest.github.io/learn-gdscript/">gdquest.github.io/learn-gdscript</a>.</li>
+  <li><b>The Book of Shaders</b> at <a href="https://thebookofshaders.com/">thebookofshaders.com</a>: the ideas behind every shader in this game, with live examples. Its GLSL carries over almost unchanged.</li>
+  <li><b>The official demo projects</b> on GitHub (`godotengine/godot-demo-projects`): small, complete examples of single features.</li>
+</ul>
+
+<h2>Glossary</h2>
+<table>
+  <thead><tr><th>Term</th><th>Meaning</th></tr></thead>
+  <tbody>
+    <tr><td>Node</td><td>One object in the tree, with a type that says what it does</td></tr>
+    <tr><td>Scene</td><td>A saved tree of nodes (`.tscn`), reusable by instancing</td></tr>
+    <tr><td>Inherited scene</td><td>A scene that is another scene plus changes</td></tr>
+    <tr><td>Resource</td><td>A data object saved to a file (`.tres`): stats, textures, themes, materials</td></tr>
+    <tr><td>Signal</td><td>A named event a node emits; functions connect to it</td></tr>
+    <tr><td>Autoload</td><td>A node created at startup and reachable by name from anywhere</td></tr>
+    <tr><td>`@export`</td><td>Makes a variable editable in the Inspector and saved with the scene</td></tr>
+    <tr><td>`@onready`</td><td>Sets a variable when the node enters the tree, when its children exist</td></tr>
+    <tr><td>`delta`</td><td>Seconds since the last frame; multiply per-second amounts by it</td></tr>
+    <tr><td>Layer / mask</td><td>What a physics object is, and what it looks at</td></tr>
+    <tr><td>Hitbox / hurtbox</td><td>The area that deals damage / the area that receives it</td></tr>
+    <tr><td>Tween</td><td>A short animation of a property from its current value to a target</td></tr>
+    <tr><td>Y-sort</td><td>Drawing children in order of their Y position, so lower things overlap higher ones</td></tr>
+    <tr><td>Canvas layer</td><td>A separate drawing layer in screen space; used for UI and overlays</td></tr>
+    <tr><td>Shader / uniform</td><td>A per-pixel program on the graphics card / a parameter passed into it</td></tr>
+    <tr><td>Seed</td><td>The starting value of a random generator; the same seed gives the same sequence</td></tr>
+    <tr><td>Headless</td><td>Running the engine without a window, for tools and checks</td></tr>
+  </tbody>
+</table>

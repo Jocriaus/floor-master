@@ -75,9 +75,9 @@ color = Color(0, 0, 0, 1)
 [node name="DamageNumbers" type="Node2D" parent="." unique_id=1809738882]
 script = ExtResource("20")
 
-[node name="Lighting" type="CanvasLayer" parent="."]
+[node name="Lighting" type="CanvasLayer" parent="." unique_id=1174337187]
 
-[node name="Darkness" type="ColorRect" parent="Lighting"]
+[node name="Darkness" type="ColorRect" parent="Lighting" unique_id=2078224933]
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
