@@ -1,5 +1,5 @@
 @@chapter testing | Working practices | Checking the game
-<p class="lede">Every phase of this game was checked by a script before it was called done: 461 checks in 13 scenes, run from the command line with no window. They found real bugs that playing would have taken hours to hit, and they are why later phases could change early code without fear.</p>
+<p class="lede">Every phase of this game was checked by a script before it was called done: 464 checks in 13 scenes, run from the command line with no window. They found real bugs that playing would have taken hours to hit, and they are why later phases could change early code without fear.</p>
 :::uses --headless | --fixed-fps | Input.action_press() | physics_frame | get_tree().quit() | viewport screenshots
 
 <h2>A check is a scene</h2>

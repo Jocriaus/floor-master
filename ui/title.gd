@@ -40,11 +40,13 @@ func _ready() -> void:
 		hero_button.grab_focus())
 	home.hide()
 	records_label.text = _records_text()
+	%VersionLabel.text = "v" + str(ProjectSettings.get_setting("application/config/version", "1.0.0"))
 	Music.play(&"title")
 	new_run_button.grab_focus()
 
 
-## The two shaders of this screen: fog over the background, gold on the logo.
+## The two shaders of this screen: fog over the moving dungeon behind the menu
+## (ui/title_backdrop.gd), and gold on the logo.
 func _dress_up() -> void:
 	fog = ColorRect.new()
 	fog.set_anchors_preset(Control.PRESET_FULL_RECT)

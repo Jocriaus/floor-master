@@ -129,7 +129,7 @@ CharacterBody2D          Godot: moves and collides
 
 @@chapter menus | Build the game | Menus and saving
 <p class="lede">The game opens on a title screen, can be paused, and ends on a result screen. Settings include rebinding every control for keyboard and controller. Settings and records are written to two small text files.</p>
-:::uses change_scene_to_file() | get_tree().paused | process_mode | InputMap | _input() | ConfigFile | user:// | focus
+:::uses change_scene_to_file() | get_tree().paused | process_mode | InputMap | _input() | ConfigFile | user:// | focus | SubViewport
 :::shot title The title screen.
 :::shot settings Settings: switches, three volume sliders, and a table of controls with a column per device.
 
@@ -141,6 +141,19 @@ title.tscn ──New run / Daily run──▶ game.tscn ──death or last stai
 ```
 <p>`get_tree().change_scene_to_file(path)` frees the current scene and loads another. Autoloads survive, which is how the title screen hands a seed to the game: it sets `Run.next_seed`, changes scene, and the game reads it.</p>
 :::src ui/title.gd#seed_from_text,_on_new_run_pressed,_on_daily_pressed
+
+<h2>The title's moving background</h2>
+<p>Behind the main menu is a real generated floor, with a camera drifting from room to room. The menu must stay still while that world moves, so the dungeon lives in a <b>`SubViewport`</b>: a second screen inside the screen, with its own camera. A `SubViewportContainer` is the control that shows it.</p>
+:::src ui/title_backdrop.gd
+<ul>
+  <li>The script builds everything in code: the inner screen, a `DungeonBuilder` with the room templates, and a camera. It uses the same generator and the same `Room` scenes as the game, with a seed of its own, and never touches `Run`.</li>
+  <li>The camera's route is a depth-first walk: go into a branch as far as it goes, then come back the same way. Every step is to a neighbouring room, so the camera never flies across empty space.</li>
+  <li>A tween glides to the next room and then calls the same function again: an endless loop without `_process`.</li>
+  <li>The whole picture is dimmed with `modulate`, and the fog shader is drawn over it, so the menu text stays readable.</li>
+</ul>
+:::why
+<p><b>Why a SubViewport and not a camera in the title scene?</b> A `Camera2D` moves everything in its canvas, and plain `Control` nodes are in that canvas too: the menu would drift with the dungeon. The two usual answers are to put the UI on a `CanvasLayer` (what the game scene does with its HUD) or to put the world in a `SubViewport` (done here, because the title screen is a UI scene first and the world is its decoration).</p>
+:::
 
 <h2>Pausing</h2>
 :::shot pause The pause menu, drawn over the frozen game. It lists the seed and any relics held.
@@ -213,6 +226,10 @@ slash=[{"type": "mouse", "button": 1}, {"type": "key", "code": 74}, {"type": "jo
   <li>Export Project, or from a terminal: `godot --headless --path . --export-release "Windows Desktop" build/FloorMaster.exe`.</li>
 </ol>
 <p>The preset excludes `tests/*` and `tools/*` and embeds the data in the executable, so the build is one file of about 105 MB, most of it the engine.</p>
+<p>The game's version is one project setting, Application → Config → Version (`1.0.0`). The title screen reads it with `ProjectSettings.get_setting("application/config/version")` and shows it in the corner, so the number on screen can never disagree with the build. The export preset repeats it as the file and product version that Windows shows in the file's properties.</p>
+:::note
+<p>Before exporting a build to keep, run the checks. Every check in `tests/` passed on the build this manual describes; the commands are in <a href="#testing">Checking the game</a>.</p>
+:::
 :::try
 <p>Play once, quit, and open `settings.cfg` and `records.cfg` in a text editor (Project → Open User Data Folder). Change `best_floor` to 99 and look at the hero page. Then put a word where a number should be and confirm the game shrugs it off.</p>
 :::

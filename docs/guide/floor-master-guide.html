@@ -191,6 +191,7 @@ figure.shot.editor .row img { min-width: 0; flex: 0 1 auto; }
     <tr><td>Hit flash, death dissolve, torchlight, shine, the wipe between floors</td><td>Canvas item shaders, <code>ShaderMaterial</code></td><td><a href="#shaders">Shaders</a></td></tr>
     <tr><td>Health bars, coins, messages</td><td><code>CanvasLayer</code>, <code>Control</code> nodes, <code>Theme</code>, a signal bus</td><td><a href="#hud">HUD, items and shops</a></td></tr>
     <tr><td>Bosses with warned attacks</td><td>Inheritance, virtual functions, custom drawing</td><td><a href="#bosses">Bosses and floors</a></td></tr>
+    <tr><td>A generated dungeon drifting behind the main menu</td><td><code>SubViewport</code>, <code>SubViewportContainer</code>, a second <code>Camera2D</code></td><td><a href="#menus">Menus and saving</a></td></tr>
     <tr><td>Title, pause, settings, key remapping</td><td>Scene changes, <code>process_mode</code>, <code>InputMap</code> at runtime</td><td><a href="#menus">Menus and saving</a></td></tr>
     <tr><td>Settings and records on disk</td><td><code>ConfigFile</code>, <code>user://</code></td><td><a href="#menus">Menus and saving</a></td></tr>
     <tr><td>Sound effects and music</td><td><code>AudioStreamPlayer</code>, audio buses, autoloads</td><td><a href="#audio">Sound and music</a></td></tr>
@@ -248,7 +249,8 @@ docs/                  the Unity reference files and this guide</code></pre></fi
 <h2 id="how-to-read--two-ways-through">Two ways through</h2>
 <ul>
   <li><b>Front to back</b>, with the project open. Read a chapter, open the files it names, run the game, do the "Try it". This takes a few evenings and leaves you able to build something similar.</li>
-  <li><b>As a reference.</b> Use the table in the <a href="#overview">overview</a> to jump from a feature you want to the chapter that builds it.</li>
+  <li><b>As a reference.</b> Use the table in the <a href="#overview">overview</a> to jump from a feature you want to the chapter that builds it. Each chapter lists its sections in the sidebar.</li>
+  <li><b>By searching.</b> In the project, open <code>docs/index.html</code> (or double-click <code>docs/open-docs.bat</code>). That page is a library of the project's documents, and its search reads every paragraph and every code listing of this manual: type <code>mercy time</code> or <code>move_and_slide</code> and each result opens the manual at that section with the paragraph or the line of code marked.</li>
 </ul>
 
 <h2 id="how-to-read--running-the-project">Running the project</h2>
@@ -3320,7 +3322,7 @@ func start_floor() -&gt; void:
 <div class="eyebrow">Build the game</div>
 <h1>Menus and saving</h1>
 <p class="lede">The game opens on a title screen, can be paused, and ends on a result screen. Settings include rebinding every control for keyboard and controller. Settings and records are written to two small text files.</p>
-<div class="uses"><b>Godot features used</b><span>change_scene_to_file()</span><span>get_tree().paused</span><span>process_mode</span><span>InputMap</span><span>_input()</span><span>ConfigFile</span><span>user://</span><span>focus</span></div>
+<div class="uses"><b>Godot features used</b><span>change_scene_to_file()</span><span>get_tree().paused</span><span>process_mode</span><span>InputMap</span><span>_input()</span><span>ConfigFile</span><span>user://</span><span>focus</span><span>SubViewport</span></div>
 <figure class="shot"><img src="shots/title.png" width="640" height="360" loading="lazy" alt="The title screen."><figcaption>The title screen.</figcaption></figure>
 <figure class="shot"><img src="shots/settings.png" width="640" height="360" loading="lazy" alt="Settings: switches, three volume sliders, and a table of controls with a column per device."><figcaption>Settings: switches, three volume sliders, and a table of controls with a column per device.</figcaption></figure>
 
@@ -3350,6 +3352,108 @@ func _on_daily_pressed() -&gt; void:
 	Run.next_seed = Run.daily_seed()
 	Run.daily = true
 	get_tree().change_scene_to_file(GAME)</code></pre></figure>
+
+<h2 id="menus--the-title-s-moving-background">The title's moving background</h2>
+<p>Behind the main menu is a real generated floor, with a camera drifting from room to room. The menu must stay still while that world moves, so the dungeon lives in a <b><code>SubViewport</code></b>: a second screen inside the screen, with its own camera. A <code>SubViewportContainer</code> is the control that shows it.</p>
+<figure class="code"><figcaption><span>ui/title_backdrop.gd</span><button class="copy" type="button">Copy</button></figcaption><pre><code class="language-gdscript">extends SubViewportContainer
+## The picture behind the main menu: a freshly generated dungeon floor, seen
+## from a little above, with the camera drifting from room to room. It is the
+## real generator and the real rooms, in a small world of their own, so every
+## visit to the title screen shows a different dungeon.
+##
+## A SubViewport is a second screen inside the screen. Its children are drawn
+## into it and nowhere else, with their own camera, which is how a moving game
+## world can sit behind menu controls that stay still.
+
+const TEMPLATES := "res://dungeon/templates/room_template_%s.tscn"
+const FLOOR_TO_SHOW := 3            # a middle floor: big enough to wander, 13 to 15 rooms
+const ZOOM := 0.8                   # below 1: a room no longer fills the screen, its neighbours peek in
+const SECONDS_PER_ROOM := 5.0       # how long the camera takes from one room to the next
+const DIM := Color(0.42, 0.44, 0.55)   # the menu text must stay easy to read
+
+var layout := {}
+var route: Array[Vector2i] = []     # the rooms the camera visits, in order
+
+var _camera: Camera2D
+var _step := 0
+
+
+func _ready() -&gt; void:
+	stretch = true                           # the inner screen is always as large as this control
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	modulate = DIM
+
+	var screen := SubViewport.new()
+	screen.transparent_bg = true
+	screen.disable_3d = true
+	screen.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST
+	add_child(screen)
+
+	var world := Node2D.new()
+	world.y_sort_enabled = true
+	screen.add_child(world)
+
+	var dungeon := DungeonBuilder.new()
+	dungeon.y_sort_enabled = true
+	dungeon.start_template = load(TEMPLATES % "start")
+	dungeon.boss_template = load(TEMPLATES % "boss")
+	for n: String in ["1", "2", "3", "4", "5"]:
+		dungeon.combat_templates.append(load(TEMPLATES % n))
+	world.add_child(dungeon)
+	# its own seed each time; the run's seed and state are not touched
+	var backdrop_seed := randi()
+	layout = DungeonGenerator.generate(backdrop_seed, FLOOR_TO_SHOW)
+	dungeon.build(layout, backdrop_seed, FLOOR_TO_SHOW)
+
+	_camera = Camera2D.new()
+	_camera.zoom = Vector2(ZOOM, ZOOM)
+	world.add_child(_camera)
+	route = _plan_route()
+	_camera.position = _centre(route[0])
+	_drift()
+
+
+## A walk through every room that only ever steps to a neighbour: go as deep
+## as possible, and step back the same way when a branch ends.
+func _plan_route() -&gt; Array[Vector2i]:
+	var walk: Array[Vector2i] = []
+	var seen := {}
+	_visit(Vector2i.ZERO, seen, walk)
+	# the walk ends back in the start room, where the next lap begins: drop the
+	# repeat, or the camera would stand still for one step of every lap
+	if walk.size() &gt; 1 and walk[-1] == walk[0]:
+		walk.pop_back()
+	return walk
+
+
+func _visit(cell: Vector2i, seen: Dictionary, walk: Array[Vector2i]) -&gt; void:
+	seen[cell] = true
+	walk.append(cell)
+	for bit: int in DungeonGenerator.DIRS:
+		var next: Vector2i = cell + DungeonGenerator.DIRS[bit]
+		if layout.has(next) and not seen.has(next):
+			_visit(next, seen, walk)
+			walk.append(cell)                # back through this room on the way out of the branch
+
+
+func _centre(cell: Vector2i) -&gt; Vector2:
+	return Vector2(cell) * Room.SIZE + Room.SIZE / 2.0
+
+
+## Glides to the next room of the route, then calls itself again, for ever.
+func _drift() -&gt; void:
+	_step = (_step + 1) % route.size()
+	var glide := create_tween()
+	glide.tween_property(_camera, "position", _centre(route[_step]), SECONDS_PER_ROOM) \
+		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	glide.tween_callback(_drift)</code></pre></figure>
+<ul>
+  <li>The script builds everything in code: the inner screen, a <code>DungeonBuilder</code> with the room templates, and a camera. It uses the same generator and the same <code>Room</code> scenes as the game, with a seed of its own, and never touches <code>Run</code>.</li>
+  <li>The camera's route is a depth-first walk: go into a branch as far as it goes, then come back the same way. Every step is to a neighbouring room, so the camera never flies across empty space.</li>
+  <li>A tween glides to the next room and then calls the same function again: an endless loop without <code>_process</code>.</li>
+  <li>The whole picture is dimmed with <code>modulate</code>, and the fog shader is drawn over it, so the menu text stays readable.</li>
+</ul>
+<aside class="lens why"><b>Why this way</b><p><b>Why a SubViewport and not a camera in the title scene?</b> A <code>Camera2D</code> moves everything in its canvas, and plain <code>Control</code> nodes are in that canvas too: the menu would drift with the dungeon. The two usual answers are to put the UI on a <code>CanvasLayer</code> (what the game scene does with its HUD) or to put the world in a <code>SubViewport</code> (done here, because the title screen is a UI scene first and the world is its decoration).</p></aside>
 
 <h2 id="menus--pausing">Pausing</h2>
 <figure class="shot"><img src="shots/pause.png" width="640" height="360" loading="lazy" alt="The pause menu, drawn over the frozen game. It lists the seed and any relics held."><figcaption>The pause menu, drawn over the frozen game. It lists the seed and any relics held.</figcaption></figure>
@@ -3680,6 +3784,8 @@ func _show_look() -&gt; void:
   <li>Export Project, or from a terminal: <code>godot --headless --path . --export-release "Windows Desktop" build/FloorMaster.exe</code>.</li>
 </ol>
 <p>The preset excludes <code>tests/*</code> and <code>tools/*</code> and embeds the data in the executable, so the build is one file of about 105 MB, most of it the engine.</p>
+<p>The game's version is one project setting, Application → Config → Version (<code>1.0.0</code>). The title screen reads it with <code>ProjectSettings.get_setting("application/config/version")</code> and shows it in the corner, so the number on screen can never disagree with the build. The export preset repeats it as the file and product version that Windows shows in the file's properties.</p>
+<aside class="lens note"><b>Note</b><p>Before exporting a build to keep, run the checks. Every check in <code>tests/</code> passed on the build this manual describes; the commands are in <a href="#testing">Checking the game</a>.</p></aside>
 <aside class="lens try"><b>Try it</b><p>Play once, quit, and open <code>settings.cfg</code> and <code>records.cfg</code> in a text editor (Project → Open User Data Folder). Change <code>best_floor</code> to 99 and look at the hero page. Then put a word where a number should be and confirm the game shrugs it off.</p></aside>
 
 
@@ -4867,7 +4973,7 @@ void fragment() {
 <section class="chapter" id="testing" data-part="Working practices" data-title="Checking the game">
 <div class="eyebrow">Working practices</div>
 <h1>Checking the game</h1>
-<p class="lede">Every phase of this game was checked by a script before it was called done: 461 checks in 13 scenes, run from the command line with no window. They found real bugs that playing would have taken hours to hit, and they are why later phases could change early code without fear.</p>
+<p class="lede">Every phase of this game was checked by a script before it was called done: 464 checks in 13 scenes, run from the command line with no window. They found real bugs that playing would have taken hours to hit, and they are why later phases could change early code without fear.</p>
 <div class="uses"><b>Godot features used</b><span>--headless</span><span>--fixed-fps</span><span>Input.action_press()</span><span>physics_frame</span><span>get_tree().quit()</span><span>viewport screenshots</span></div>
 
 <h2 id="testing--a-check-is-a-scene">A check is a scene</h2>

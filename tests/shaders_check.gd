@@ -56,6 +56,24 @@ func _run() -> void:
 	_check("fog lies over the background and under the menu", _shader_path(title.fog) == "res://ui/fog.gdshader"
 		and title.fog.get_index() > title.get_node("Background").get_index() and title.fog.get_index() < title.menu.get_index()
 		and title.fog.mouse_filter == Control.MOUSE_FILTER_IGNORE)
+	# the moving dungeon behind the menu
+	var backdrop: SubViewportContainer = title.get_node("Background")
+	var visited := {}
+	var steps_ok := true
+	for i in backdrop.route.size():
+		visited[backdrop.route[i]] = true
+		var step: Vector2i = backdrop.route[i] - backdrop.route[(i + 1) % backdrop.route.size()]
+		if absi(step.x) + absi(step.y) != 1:
+			steps_ok = false
+	_check("behind the menu is a generated floor, and the camera's route visits every room one neighbour at a time",
+		backdrop.layout.size() >= 13 and visited.size() == backdrop.layout.size() and steps_ok
+		and backdrop.route[0] == Vector2i.ZERO, "%d rooms, %d steps" % [backdrop.layout.size(), backdrop.route.size()])
+	var camera_from: Vector2 = backdrop._camera.position
+	await _frames(40)
+	_check("the camera drifts", backdrop._camera.position.distance_to(camera_from) > 5.0,
+		"%.0f px in 0.7 s" % backdrop._camera.position.distance_to(camera_from))
+	_check("the backdrop cannot take clicks meant for the menu, and leaves the run alone",
+		backdrop.mouse_filter == Control.MOUSE_FILTER_IGNORE and Run.floor_num == 1)
 	title.free()
 
 	# the play scene

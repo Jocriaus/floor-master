@@ -34,6 +34,7 @@
     <tr><td>Hit flash, death dissolve, torchlight, shine, the wipe between floors</td><td>Canvas item shaders, `ShaderMaterial`</td><td><a href="#shaders">Shaders</a></td></tr>
     <tr><td>Health bars, coins, messages</td><td>`CanvasLayer`, `Control` nodes, `Theme`, a signal bus</td><td><a href="#hud">HUD, items and shops</a></td></tr>
     <tr><td>Bosses with warned attacks</td><td>Inheritance, virtual functions, custom drawing</td><td><a href="#bosses">Bosses and floors</a></td></tr>
+    <tr><td>A generated dungeon drifting behind the main menu</td><td>`SubViewport`, `SubViewportContainer`, a second `Camera2D`</td><td><a href="#menus">Menus and saving</a></td></tr>
     <tr><td>Title, pause, settings, key remapping</td><td>Scene changes, `process_mode`, `InputMap` at runtime</td><td><a href="#menus">Menus and saving</a></td></tr>
     <tr><td>Settings and records on disk</td><td>`ConfigFile`, `user://`</td><td><a href="#menus">Menus and saving</a></td></tr>
     <tr><td>Sound effects and music</td><td>`AudioStreamPlayer`, audio buses, autoloads</td><td><a href="#audio">Sound and music</a></td></tr>
@@ -102,7 +103,8 @@ docs/                  the Unity reference files and this guide
 <h2>Two ways through</h2>
 <ul>
   <li><b>Front to back</b>, with the project open. Read a chapter, open the files it names, run the game, do the "Try it". This takes a few evenings and leaves you able to build something similar.</li>
-  <li><b>As a reference.</b> Use the table in the <a href="#overview">overview</a> to jump from a feature you want to the chapter that builds it.</li>
+  <li><b>As a reference.</b> Use the table in the <a href="#overview">overview</a> to jump from a feature you want to the chapter that builds it. Each chapter lists its sections in the sidebar.</li>
+  <li><b>By searching.</b> In the project, open `docs/index.html` (or double-click `docs/open-docs.bat`). That page is a library of the project's documents, and its search reads every paragraph and every code listing of this manual: type `mercy time` or `move_and_slide` and each result opens the manual at that section with the paragraph or the line of code marked.</li>
 </ul>
 
 <h2>Running the project</h2>
