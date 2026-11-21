@@ -10,3 +10,5 @@ signal player_hit(damage: float)
 signal player_died
 signal xp_changed(xp: int, needed: int, level: int)
 signal levelled_up(level: int)
+signal enemy_died(enemy: Enemy)
+signal inventory_changed(coins: int, health_potions: int, mana_potions: int)

@@ -3,11 +3,11 @@
 [ext_resource type="Script" path="res://objects/prop.gd" id="1_abqp2"]
 [ext_resource type="Texture2D" path="res://assets/decor/wine_glass2.png" id="2_bwokv"]
 
-[node name="WineGlass2" type="Node2D" unique_id=1523185509]
+[node name="WineGlass2" type="Node2D" unique_id=1886609001]
 script = ExtResource("1_abqp2")
 base_offset = 12.0
 
-[node name="WineGlass2" type="Sprite2D" parent="." unique_id=403030903]
+[node name="WineGlass2" type="Sprite2D" parent="." unique_id=227726606]
 position = Vector2(0, -12)
 scale = Vector2(0.75, 0.75)
 texture = ExtResource("2_bwokv")

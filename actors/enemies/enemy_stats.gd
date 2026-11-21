@@ -1,0 +1,56 @@
+class_name EnemyStats
+extends Resource
+## The numbers and art for one kind of enemy. One .tres file per enemy type,
+## so balancing never means editing code.
+
+@export var display_name := "Enemy"
+@export var frames: SpriteFrames
+## Size multiplier for the art (the Unity prefabs were scaled the same way).
+@export var sprite_scale := 2.0
+## How far above the ground the art floats. Bats hover; walkers use 0.
+@export var hover := 0.0
+
+@export_group("Combat")
+## Hit points before the per-level bonus (Unity: level * 20 + maxHealth).
+@export var base_hp := 20.0
+## Damage before the per-level bonus (Unity: attackDamage + level * 10).
+@export var base_damage := 10.0
+## Radius around the body in which the attack lands, in pixels.
+@export var attack_reach := 14.0
+## Seconds between attacks (Unity: 2).
+@export var attack_cooldown := 2.0
+## Seconds the enemy stands still, glowing, before the attack lands.
+@export var attack_windup := 0.35
+## XP for the kill, multiplied by the enemy's level.
+@export var xp := 10
+
+@export_group("Movement")
+@export var speed := 75.0
+## Flyers go straight at the player over furniture. Walkers follow the room's path grid.
+@export var flies := false
+## 1 is a full shove when hit, 0 cannot be pushed at all.
+@export_range(0.0, 1.0) var knockback_taken := 1.0
+
+@export_group("Body")
+@export var hurt_radius := 9.0
+## Height of the centre of the body above the feet, in pixels.
+@export var body_height := 12.0
+
+@export_group("Loot")
+@export_range(0.0, 1.0) var coin_chance := 0.5
+@export var coins_min := 1
+@export var coins_max := 3
+@export_range(0.0, 1.0) var health_potion_chance := 0.08
+@export_range(0.0, 1.0) var mana_potion_chance := 0.05
+
+
+func max_hp(level: int) -> float:
+	return base_hp + level * 20.0
+
+
+func damage(level: int) -> float:
+	return base_damage + level * 10.0
+
+
+func xp_for(level: int) -> int:
+	return xp * level

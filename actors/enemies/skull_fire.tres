@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="EnemyStats" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://actors/enemies/enemy_stats.gd" id="1"]
+[ext_resource type="SpriteFrames" path="res://actors/enemies/skull_fire_frames.tres" id="2"]
+
+[resource]
+script = ExtResource("1")
+display_name = "Skull Fire"
+frames = ExtResource("2")
+sprite_scale = 1.0
+hover = 0.0
+base_hp = 20.0
+base_damage = 20.0
+attack_reach = 14.0
+xp = 15
+flies = false
+hurt_radius = 8.0
+body_height = 17.0

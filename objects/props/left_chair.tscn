@@ -6,17 +6,17 @@
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_21isl"]
 size = Vector2(27, 19)
 
-[node name="LeftChair" type="Node2D" unique_id=225540677]
+[node name="LeftChair" type="Node2D" unique_id=301052512]
 script = ExtResource("1_d4rgu")
 base_offset = 16.0
 solid = true
 
-[node name="Chair1" type="Sprite2D" parent="." unique_id=2023639716]
+[node name="Chair1" type="Sprite2D" parent="." unique_id=351857181]
 position = Vector2(0, -16)
 texture = ExtResource("2_n8f21")
 
-[node name="Body" type="StaticBody2D" parent="." unique_id=435446689]
+[node name="Body" type="StaticBody2D" parent="." unique_id=987439135]
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="Body" unique_id=355331301]
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Body" unique_id=1522582775]
 position = Vector2(0, -9.5)
 shape = SubResource("RectangleShape2D_21isl")

@@ -5,6 +5,9 @@ var run_seed := 0
 var floor_num := 1
 var level := 1
 var xp := 0
+var coins := 0
+var health_potions := 0
+var mana_potions := 0
 
 
 func start_new(seed_override := -1) -> void:
@@ -12,7 +15,11 @@ func start_new(seed_override := -1) -> void:
 	floor_num = 1
 	level = 1
 	xp = 0
+	coins = 0
+	health_potions = 0
+	mana_potions = 0
 	Events.xp_changed.emit(xp, xp_needed(), level)
+	Events.inventory_changed.emit(coins, health_potions, mana_potions)
 
 
 ## XP needed to go from the current level to the next (Unity: level * 100).
@@ -28,3 +35,15 @@ func add_xp(amount: int) -> void:
 		level += 1
 		Events.levelled_up.emit(level)
 	Events.xp_changed.emit(xp, xp_needed(), level)
+
+
+## Adds a picked-up item to the run.
+func collect(kind: Pickup.Kind, amount: int) -> void:
+	match kind:
+		Pickup.Kind.COIN:
+			coins += amount
+		Pickup.Kind.HEALTH_POTION:
+			health_potions += amount
+		Pickup.Kind.MANA_POTION:
+			mana_potions += amount
+	Events.inventory_changed.emit(coins, health_potions, mana_potions)

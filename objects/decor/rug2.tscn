@@ -3,11 +3,11 @@
 [ext_resource type="Script" path="res://objects/prop.gd" id="1_soapt"]
 [ext_resource type="Texture2D" path="res://assets/decor/rug2.png" id="2_irtqn"]
 
-[node name="Rug2" type="Node2D" unique_id=1960354985]
+[node name="Rug2" type="Node2D" unique_id=747240753]
 script = ExtResource("1_soapt")
 base_offset = 47.0
 on_floor = true
 
-[node name="Rug2" type="Sprite2D" parent="." unique_id=1606413405]
+[node name="Rug2" type="Sprite2D" parent="." unique_id=998178705]
 position = Vector2(0, -47)
 texture = ExtResource("2_irtqn")

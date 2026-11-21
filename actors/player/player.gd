@@ -6,6 +6,7 @@ const SLASH_COOLDOWN := 0.5     # Unity attackRate: 2 per second
 const SLASH_OFFSET := 20.0      # how far in front of the player the hit circle sits
 const SLASH_ACTIVE_TIME := 0.12 # how long the hit circle exists
 const BASE_DAMAGE := 10.0
+const FLASH_SHADER := preload("res://actors/hit_flash.gdshader")
 const DIR_NAMES := {
 	Vector2.DOWN: "down", Vector2.UP: "up",
 	Vector2.LEFT: "left", Vector2.RIGHT: "right",
@@ -16,6 +17,7 @@ var facing := Vector2.DOWN
 var _cooldown := 0.0
 var _slashing := false
 var _dead := false
+var _flash := ShaderMaterial.new()
 
 @onready var sprite: AnimatedSprite2D = $AnimatedSprite2D
 @onready var health: Health = $Health
@@ -32,6 +34,8 @@ func _ready() -> void:
 	hurtbox.hit.connect(_on_hit)
 	sprite.animation_finished.connect(_on_animation_finished)
 	Events.levelled_up.connect(_on_levelled_up)
+	_flash.shader = FLASH_SHADER
+	sprite.material = _flash
 	sprite.play("idle")
 
 
@@ -87,6 +91,13 @@ func _on_health_changed(hp: float, max_hp: float) -> void:
 
 func _on_hit(damage: float, _from: Vector2, _knockback: float) -> void:
 	Events.player_hit.emit(damage)
+	# white flash, then a blink for as long as the mercy time protects the player
+	_flash.set_shader_parameter(&"amount", 1.0)
+	var flash := create_tween()
+	flash.tween_property(_flash, "shader_parameter/amount", 0.0, 0.15)
+	var blink := create_tween().set_loops(3)
+	blink.tween_property(sprite, "modulate:a", 0.35, hurtbox.mercy_time / 6.0)
+	blink.tween_property(sprite, "modulate:a", 1.0, hurtbox.mercy_time / 6.0)
 
 
 func _on_levelled_up(level: int) -> void:

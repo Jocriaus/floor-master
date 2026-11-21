@@ -3,6 +3,7 @@ extends Node2D
 ## one screen at a time as the player walks between rooms.
 
 const CAMERA_SLIDE_TIME := 0.25
+const RESTART_DELAY := 1.5
 
 var layout := {}
 var current_cell := Vector2i.ZERO
@@ -17,6 +18,7 @@ var _camera_tween: Tween
 func _ready() -> void:
 	var seed_text := OS.get_environment("RUN_SEED")
 	Run.start_new(int(seed_text) if seed_text != "" else -1)
+	Events.player_died.connect(_on_player_died)
 	start_floor()
 
 
@@ -48,3 +50,10 @@ func _slide_camera_to(cell: Vector2i) -> void:
 	_camera_tween = create_tween()
 	_camera_tween.tween_property(camera, "global_position", _camera_target(cell), CAMERA_SLIDE_TIME) \
 		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+
+
+## Until the game over screen exists (Phase 8), dying starts a fresh run.
+func _on_player_died() -> void:
+	await get_tree().create_timer(RESTART_DELAY).timeout
+	if get_tree().current_scene == self:
+		get_tree().reload_current_scene()

@@ -3,10 +3,10 @@
 [ext_resource type="Script" path="res://objects/prop.gd" id="1_mayci"]
 [ext_resource type="Texture2D" path="res://assets/decor/candle1.png" id="2_qpwm3"]
 
-[node name="Candle1" type="Node2D" unique_id=66489727]
+[node name="Candle1" type="Node2D" unique_id=1047205665]
 script = ExtResource("1_mayci")
 base_offset = 16.0
 
-[node name="Candle1" type="Sprite2D" parent="." unique_id=489391556]
+[node name="Candle1" type="Sprite2D" parent="." unique_id=1171892292]
 position = Vector2(0, -16)
 texture = ExtResource("2_qpwm3")

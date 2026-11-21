@@ -8,8 +8,6 @@ enum Kind { PROP, ENEMY }
 @export var kind := Kind.PROP
 ## The scenes to choose from. Listing a scene twice doubles its chance.
 @export var options: Array[PackedScene] = []
-## Enemy names from the Unity template, kept until the enemy scenes exist (Phase 5).
-@export var pending_names: PackedStringArray = []
 
 
 func pick(rng: RandomNumberGenerator) -> PackedScene:

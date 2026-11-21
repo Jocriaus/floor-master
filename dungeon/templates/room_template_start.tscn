@@ -38,70 +38,59 @@
 [ext_resource type="PackedScene" path="res://objects/decor/rug3p.tscn" id="36_2has3"]
 [ext_resource type="PackedScene" path="res://objects/decor/rug4p.tscn" id="37_p1m36"]
 
-[node name="RoomTemplateStart" type="Node2D" unique_id=1709017140]
+[node name="RoomTemplateStart" type="Node2D" unique_id=1497454504]
 
-[node name="Prop01" type="Marker2D" parent="." unique_id=1777281099]
+[node name="Prop01" type="Marker2D" parent="." unique_id=446261482]
 position = Vector2(519, 32)
 script = ExtResource("1_38gu7")
 options = Array[PackedScene]([ExtResource("2_ppt8n"), ExtResource("3_6sqxf"), ExtResource("4_6w4e7"), ExtResource("5_hahg6")])
-pending_names = PackedStringArray()
 
-[node name="Prop02" type="Marker2D" parent="." unique_id=1108266334]
+[node name="Prop02" type="Marker2D" parent="." unique_id=1080874643]
 position = Vector2(260, 240)
 script = ExtResource("1_38gu7")
 options = Array[PackedScene]([ExtResource("6_cn7xg"), ExtResource("7_k2rq5"), ExtResource("8_cm6qe"), ExtResource("9_su8wn"), ExtResource("10_rdxnm"), ExtResource("11_kab6k"), ExtResource("12_8dljx")])
-pending_names = PackedStringArray()
 
-[node name="Prop03" type="Marker2D" parent="." unique_id=1468966397]
+[node name="Prop03" type="Marker2D" parent="." unique_id=341535191]
 position = Vector2(128, 43)
 script = ExtResource("1_38gu7")
 options = Array[PackedScene]([ExtResource("13_eq5j7"), ExtResource("14_aqadf")])
-pending_names = PackedStringArray()
 
-[node name="Prop04" type="Marker2D" parent="." unique_id=2037114309]
+[node name="Prop04" type="Marker2D" parent="." unique_id=1652651708]
 position = Vector2(460, 150)
 script = ExtResource("1_38gu7")
 options = Array[PackedScene]([ExtResource("15_2ol0x"), ExtResource("15_2ol0x")])
-pending_names = PackedStringArray()
 
-[node name="Prop05" type="Marker2D" parent="." unique_id=2121608556]
+[node name="Prop05" type="Marker2D" parent="." unique_id=765524039]
 position = Vector2(150, 216)
 script = ExtResource("1_38gu7")
 options = Array[PackedScene]([ExtResource("16_2n73q"), ExtResource("17_ya588"), ExtResource("18_yv4pk")])
-pending_names = PackedStringArray()
 
-[node name="Prop06" type="Marker2D" parent="." unique_id=644262663]
+[node name="Prop06" type="Marker2D" parent="." unique_id=1384618300]
 position = Vector2(320, 243)
 script = ExtResource("1_38gu7")
 options = Array[PackedScene]([ExtResource("19_a22wr"), ExtResource("20_daw3h"), ExtResource("21_oo5l4")])
-pending_names = PackedStringArray()
 
-[node name="Prop07" type="Marker2D" parent="." unique_id=284027179]
+[node name="Prop07" type="Marker2D" parent="." unique_id=1266134416]
 position = Vector2(435, 247)
 script = ExtResource("1_38gu7")
 options = Array[PackedScene]([ExtResource("22_h1duo"), ExtResource("23_ce2pg")])
-pending_names = PackedStringArray()
 
-[node name="Prop08" type="Marker2D" parent="." unique_id=976040399]
+[node name="Prop08" type="Marker2D" parent="." unique_id=396106336]
 position = Vector2(369, 115)
 script = ExtResource("1_38gu7")
 options = Array[PackedScene]([ExtResource("24_p3pdg")])
-pending_names = PackedStringArray()
 
-[node name="Prop09" type="Marker2D" parent="." unique_id=2025346563]
+[node name="Prop09" type="Marker2D" parent="." unique_id=1538659878]
 position = Vector2(189, 47)
 script = ExtResource("1_38gu7")
 options = Array[PackedScene]([ExtResource("25_hepq3"), ExtResource("26_m1815"), ExtResource("27_7tfqm")])
-pending_names = PackedStringArray()
 
-[node name="Prop10" type="Marker2D" parent="." unique_id=1405402430]
+[node name="Prop10" type="Marker2D" parent="." unique_id=386299226]
 position = Vector2(257, 31)
 script = ExtResource("1_38gu7")
 options = Array[PackedScene]([ExtResource("28_ikcgl"), ExtResource("29_bhefr"), ExtResource("30_nu02p"), ExtResource("31_45uof"), ExtResource("32_d6b36"), ExtResource("33_4pcpb"), ExtResource("34_11d8i")])
-pending_names = PackedStringArray()
 
-[node name="Prop11" type="Marker2D" parent="." unique_id=1719303807]
+[node name="Prop11" type="Marker2D" parent="." unique_id=1281263227]
 position = Vector2(320, 84)
 script = ExtResource("1_38gu7")
 options = Array[PackedScene]([ExtResource("35_wc1kp"), ExtResource("36_2has3"), ExtResource("37_p1m36")])
-pending_names = PackedStringArray()

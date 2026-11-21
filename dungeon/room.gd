@@ -10,6 +10,14 @@ enum State { UNVISITED, ACTIVE, CLEARED }
 const SIZE := Vector2(640, 360)
 const CELL := 20                       # path grid cell size in pixels: 32 x 18 cells
 const GRID := Vector2i(32, 18)
+const FLOOR_RECT := Rect2(22, 66, 596, 268)   # the walkable floor inside the walls, in room pixels
+## Enemies per fight: this many plus one per floor, plus 0 or 1 at random,
+## never more than the template has spawn points.
+const BASE_ENEMIES := 2
+const SAFE_SPAWN_DISTANCE := 110.0    # enemies prefer spawn points at least this far from the player
+const COIN := preload("res://objects/pickups/coin.tscn")
+const HEALTH_POTION := preload("res://objects/pickups/health_potion.tscn")
+const MANA_POTION := preload("res://objects/pickups/mana_potion.tscn")
 
 ## Background variants (the three Closed Room images). One is picked per room.
 @export var backgrounds: Array[Texture2D] = []
@@ -26,6 +34,8 @@ var data := {"type": "combat", "mask": 0, "dist": 0}
 var rng := RandomNumberGenerator.new()
 var state := State.UNVISITED
 var astar := AStarGrid2D.new()
+## The enemies still alive in this room. Enemies read it to keep apart.
+var enemies: Array[Enemy] = []
 
 var _enemy_points: Array[SpawnPoint] = []
 var _front_gap_pieces := {}            # door bit -> the front wall sprite covering that gap
@@ -94,6 +104,94 @@ func to_grid(global_pos: Vector2) -> Vector2i:
 	return Vector2i(clampi(int(local.x / CELL), 0, GRID.x - 1), clampi(int(local.y / CELL), 0, GRID.y - 1))
 
 
+## The nearest point on the floor. Flying enemies pass over furniture, so
+## nothing but this keeps them from drifting through a wall.
+func keep_inside(global_pos: Vector2) -> Vector2:
+	var local := global_pos - global_position
+	return global_position + local.clamp(FLOOR_RECT.position, FLOOR_RECT.end)
+
+
+## Called when the player first steps in: brings the enemies and bars the doors.
+func start_fight(player: Player) -> void:
+	_spawn_enemies(player)
+	if enemies.is_empty():
+		mark_cleared()
+	else:
+		lock_doors()
+
+
+func _spawn_enemies(player: Player) -> void:
+	if _enemy_points.is_empty():
+		return
+	var count := mini(BASE_ENEMIES + Run.floor_num + rng.randi_range(0, 1), _enemy_points.size())
+	for point in _pick_spawn_points(count, player.global_position):
+		var enemy: Enemy = point.pick(rng).instantiate()
+		enemy.room = self
+		enemy.target = player
+		enemy.level = Run.floor_num
+		enemy.position = _free_spot(point.position)
+		enemy.died.connect(_on_enemy_died)
+		enemies.append(enemy)
+		sorted.add_child(enemy)
+
+
+## Shuffles the spawn points with the room's own random source, then takes the
+## ones far from the player first, so nothing appears on top of them.
+func _pick_spawn_points(count: int, player_pos: Vector2) -> Array[SpawnPoint]:
+	var shuffled := _enemy_points.duplicate()
+	for i in range(shuffled.size() - 1, 0, -1):
+		var j := rng.randi_range(0, i)
+		var swap: SpawnPoint = shuffled[i]
+		shuffled[i] = shuffled[j]
+		shuffled[j] = swap
+	var far: Array[SpawnPoint] = []
+	var near: Array[SpawnPoint] = []
+	for point: SpawnPoint in shuffled:
+		if (global_position + point.position).distance_to(player_pos) >= SAFE_SPAWN_DISTANCE:
+			far.append(point)
+		else:
+			near.append(point)
+	far.append_array(near)
+	return far.slice(0, count)
+
+
+## The middle of the nearest path-grid cell that is not wall or furniture.
+func _free_spot(local_pos: Vector2) -> Vector2:
+	var start := Vector2i((local_pos / CELL).floor()).clamp(Vector2i.ZERO, GRID - Vector2i.ONE)
+	if not astar.is_point_solid(start):
+		return local_pos
+	for radius in range(1, 6):
+		for x in range(start.x - radius, start.x + radius + 1):
+			for y in range(start.y - radius, start.y + radius + 1):
+				var cell_pos := Vector2i(x, y)
+				if astar.is_in_boundsv(cell_pos) and not astar.is_point_solid(cell_pos):
+					return (Vector2(cell_pos) + Vector2(0.5, 0.5)) * CELL
+	return local_pos
+
+
+func _on_enemy_died(enemy: Enemy) -> void:
+	enemies.erase(enemy)
+	_drop_loot.call_deferred(enemy.position, enemy.stats)
+	if enemies.is_empty():
+		mark_cleared()
+
+
+func _drop_loot(at: Vector2, stats: EnemyStats) -> void:
+	if rng.randf() < stats.coin_chance:
+		_add_pickup(COIN, at, rng.randi_range(stats.coins_min, stats.coins_max))
+	if rng.randf() < stats.health_potion_chance:
+		_add_pickup(HEALTH_POTION, at + Vector2(-10, 4), 1)
+	elif rng.randf() < stats.mana_potion_chance:
+		_add_pickup(MANA_POTION, at + Vector2(10, 4), 1)
+
+
+func _add_pickup(scene: PackedScene, at: Vector2, amount: int) -> void:
+	var pickup: Pickup = scene.instantiate()
+	pickup.amount = amount
+	pickup.position = at.clamp(FLOOR_RECT.position, FLOOR_RECT.end)
+	sorted.add_child(pickup)
+
+
 func _set_door(d: Door, mode: Door.Mode) -> void:
 	d.mode = mode
 	if _front_gap_pieces.has(d.bit):
@@ -148,6 +246,9 @@ func _fill_from_template() -> void:
 		if prop.solid and _blocks_a_doorway(prop):
 			prop.free()                # furniture must never seal a door
 			continue
+		if not prop.solid and not prop.on_floor and _covers_a_doorway(prop):
+			prop.free()                # nor may a painting hang across one
+			continue
 		if prop.on_floor:
 			_keep_off_the_wall(prop)
 			floor_layer.add_child(prop)
@@ -178,6 +279,19 @@ func _blocks_a_doorway(prop: Prop) -> bool:
 	for d: Door in doors.get_children():
 		if d.mode != Door.Mode.WALL and d.clearance().intersects(rect):
 			return true
+	return false
+
+
+func _covers_a_doorway(prop: Prop) -> bool:
+	for child in prop.get_children():
+		var sprite := child as Sprite2D
+		if sprite == null or sprite.texture == null:
+			continue
+		var size := sprite.texture.get_size() * sprite.scale
+		var rect := Rect2(prop.position + sprite.position - size / 2.0, size)
+		for d: Door in doors.get_children():
+			if d.mode != Door.Mode.WALL and d.gap.intersects(rect):
+				return true
 	return false
 
 
@@ -219,5 +333,5 @@ func _on_trigger_body_entered(body: Node2D) -> void:
 	Events.room_entered.emit(self)
 	if state == State.UNVISITED:
 		state = State.ACTIVE
-		# Phase 5 spawns enemies here and locks the doors. Until then a room is clear at once.
-		mark_cleared()
+		# deferred: a physics callback may not add bodies or switch door colliders on
+		start_fight.call_deferred(body)

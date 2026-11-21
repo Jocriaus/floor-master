@@ -6,17 +6,17 @@
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_kgsxk"]
 size = Vector2(27, 19)
 
-[node name="Chest" type="Node2D" unique_id=755301615]
+[node name="Chest" type="Node2D" unique_id=493813524]
 script = ExtResource("1_i68iu")
 base_offset = 16.0
 solid = true
 
-[node name="Chest" type="Sprite2D" parent="." unique_id=2094105749]
+[node name="Chest" type="Sprite2D" parent="." unique_id=1236099550]
 position = Vector2(0, -16)
 texture = ExtResource("2_mb52u")
 
-[node name="Body" type="StaticBody2D" parent="." unique_id=1874555462]
+[node name="Body" type="StaticBody2D" parent="." unique_id=1520297094]
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="Body" unique_id=1217299651]
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Body" unique_id=99439105]
 position = Vector2(0, -9.5)
 shape = SubResource("RectangleShape2D_kgsxk")

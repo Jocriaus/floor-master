@@ -110,7 +110,10 @@ func _build_template(file_name: String, objects: Array) -> void:
 		var names: Array = o.get("options", [])
 		if o["kind"] == "enemy":
 			point.set("kind", 1)
-			point.set("pending_names", PackedStringArray(names))
+			var enemies: Array[PackedScene] = []
+			for unity_name: String in names:
+				enemies.append(load("res://actors/enemies/%s.tscn" % unity_name.to_lower().replace(" ", "_")))
+			point.set("options", enemies)
 		else:
 			var scenes: Array[PackedScene] = []
 			for unity_name: String in names:

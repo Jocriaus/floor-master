@@ -6,17 +6,17 @@
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_50klf"]
 size = Vector2(27, 19)
 
-[node name="Crate" type="Node2D" unique_id=362112620]
+[node name="Crate" type="Node2D" unique_id=703169186]
 script = ExtResource("1_tyntw")
 base_offset = 16.0
 solid = true
 
-[node name="Crate" type="Sprite2D" parent="." unique_id=1457396118]
+[node name="Crate" type="Sprite2D" parent="." unique_id=429744360]
 position = Vector2(0, -16)
 texture = ExtResource("2_nhmab")
 
-[node name="Body" type="StaticBody2D" parent="." unique_id=377062013]
+[node name="Body" type="StaticBody2D" parent="." unique_id=1544427541]
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="Body" unique_id=1890694858]
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Body" unique_id=948081498]
 position = Vector2(0, -9.5)
 shape = SubResource("RectangleShape2D_50klf")
