@@ -3,10 +3,10 @@
 [ext_resource type="Script" path="res://objects/prop.gd" id="1_vjlp6"]
 [ext_resource type="Texture2D" path="res://assets/decor/flag2.png" id="2_4ql15"]
 
-[node name="Flag2" type="Node2D" unique_id=1225023268]
+[node name="Flag2" type="Node2D" unique_id=1062914684]
 script = ExtResource("1_vjlp6")
 base_offset = 21.0
 
-[node name="Flag2" type="Sprite2D" parent="." unique_id=700300510]
+[node name="Flag2" type="Sprite2D" parent="." unique_id=1616001884]
 position = Vector2(0, -21)
 texture = ExtResource("2_4ql15")

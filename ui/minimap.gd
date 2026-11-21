@@ -31,6 +31,8 @@ func _on_floor_started(_floor_num: int, layout: Dictionary) -> void:
 
 
 func _on_room_entered(room: Room) -> void:
+	if not _layout.has(room.cell):
+		return                              # the basement is not on the map
 	_visited[room.cell] = true
 	_current = room.cell
 	queue_redraw()

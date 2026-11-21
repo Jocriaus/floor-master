@@ -17,6 +17,12 @@ extends Resource
 @export var slash_active_time := 0.12
 @export var slash_knockback := 120.0
 
+@export_group("Dash")
+@export var dash_speed := 380.0
+## Seconds a dash lasts. Nothing can hit the player during it.
+@export var dash_time := 0.18
+@export var dash_cooldown := 0.8
+
 @export_group("Power slash")
 ## A spin that hits everything around the player and costs mana.
 @export var power_damage_multiplier := 2.5
@@ -34,3 +40,7 @@ extends Resource
 @export_group("Potions")
 @export var health_potion_heal := 50.0
 @export var mana_potion_restore := 40.0
+
+@export_group("Effects")
+## Damage per second, per player level, of the fire a burning slash starts.
+@export var burn_dps := 4.0

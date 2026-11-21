@@ -26,6 +26,12 @@ extends Resource
 ## XP for the kill, multiplied by the enemy's level.
 @export var xp := 10
 
+## An effect the attack leaves on the player, and for how long.
+@export var inflicts := Status.Kind.NONE
+@export var inflict_time := 0.0
+## For burn: damage per second, before +1 per level.
+@export var inflict_strength := 0.0
+
 @export_group("Movement")
 @export var speed := 75.0
 ## Flyers go straight at the player over furniture. Walkers follow the room's path grid.

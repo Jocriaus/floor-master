@@ -1,7 +1,8 @@
-extends SceneTree
+extends Node
 ## One-off tool: builds the prop, decoration and room template scenes from the
 ## JSON files that the two unity_*_to_json.js tools wrote.
-## Run: godot --headless --path . --script tools/build_rooms.gd
+## Run: godot --headless --path . res://tools/build_rooms.tscn
+## (as a scene, not with --script: the prop scripts use autoloads, which only exist in a running game)
 ## The generated .tscn files are ordinary scenes; edit them in the editor afterwards.
 
 const ROOM_PPU := 25.0
@@ -18,7 +19,7 @@ const TEMPLATE_NAMES := {
 var _object_paths := {}   # snake name -> scene path
 
 
-func _init() -> void:
+func _ready() -> void:
 	var objects: Dictionary = _read_json("res://docs/unity-reference/objects.json")
 	var templates: Dictionary = _read_json("res://docs/unity-reference/templates.json")
 	for dir: String in ["res://objects/props", "res://objects/decor", "res://dungeon/templates"]:
@@ -27,7 +28,7 @@ func _init() -> void:
 		_build_object(name, objects[name])
 	for unity_name: String in TEMPLATE_NAMES:
 		_build_template(TEMPLATE_NAMES[unity_name], templates[unity_name]["objects"])
-	quit()
+	get_tree().quit()
 
 
 func _read_json(path: String) -> Dictionary:
@@ -45,7 +46,9 @@ func _build_object(name: String, spec: Dictionary) -> void:
 	var folder := "props" if is_prop else "decor"
 	var root := Node2D.new()
 	root.name = name.to_pascal_case()
-	root.set_script(load("res://objects/prop.gd"))
+	# barrels and crates can be smashed; everything else is plain furniture
+	var breaks: bool = name in ["barrel", "crate"]
+	root.set_script(load("res://objects/breakable.gd" if breaks else "res://objects/prop.gd"))
 
 	# work out each sprite's rectangle around the Unity pivot (the centre of the art)
 	var bounds := Rect2()
@@ -118,6 +121,8 @@ func _build_template(file_name: String, objects: Array) -> void:
 			var scenes: Array[PackedScene] = []
 			for unity_name: String in names:
 				var key := unity_name.to_lower().replace(" ", "_").replace("-", "_")
+				if key == "secret_door":
+					continue              # the basement hatch is placed by the room, not as decoration
 				if not _object_paths.has(key):
 					key = "column_1"      # one template points at a prefab that was deleted in Unity
 				scenes.append(load(_object_paths[key]))

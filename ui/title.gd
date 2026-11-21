@@ -6,6 +6,7 @@ const GAME := "res://game.tscn"
 @onready var menu: Control = %Menu
 @onready var seed_edit: LineEdit = %SeedEdit
 @onready var new_run_button: Button = %NewRunButton
+@onready var daily_button: Button = %DailyButton
 @onready var settings_button: Button = %SettingsButton
 @onready var quit_button: Button = %QuitButton
 @onready var records_label: Label = %RecordsLabel
@@ -16,6 +17,8 @@ func _ready() -> void:
 	get_tree().paused = false                   # in case we arrived from the pause menu
 	new_run_button.pressed.connect(_on_new_run_pressed)
 	seed_edit.text_submitted.connect(func(_text: String) -> void: _on_new_run_pressed())
+	daily_button.pressed.connect(_on_daily_pressed)
+	daily_button.tooltip_text = "The same dungeon for everyone today"
 	settings_button.pressed.connect(_on_settings_pressed)
 	quit_button.pressed.connect(get_tree().quit)
 	settings.closed.connect(_on_settings_closed)
@@ -46,8 +49,15 @@ func _records_text() -> String:
 	return text
 
 
+func _on_daily_pressed() -> void:
+	Run.next_seed = Run.daily_seed()
+	Run.daily = true
+	get_tree().change_scene_to_file(GAME)
+
+
 func _on_new_run_pressed() -> void:
 	Run.next_seed = seed_from_text(seed_edit.text)
+	Run.daily = false
 	get_tree().change_scene_to_file(GAME)
 
 

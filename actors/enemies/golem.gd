@@ -48,7 +48,7 @@ func _ready() -> void:
 
 
 func move_speed() -> float:
-	return stats.speed * (rage_speed if raging else 1.0)
+	return super() * (rage_speed if raging else 1.0)
 
 
 func _chase(delta: float) -> Vector2:

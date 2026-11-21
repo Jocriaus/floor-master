@@ -3,10 +3,10 @@
 [ext_resource type="Script" path="res://objects/prop.gd" id="1_8ftyk"]
 [ext_resource type="Texture2D" path="res://assets/decor/paintin_6.png" id="2_2cxqr"]
 
-[node name="Paintin6" type="Node2D" unique_id=1540751505]
+[node name="Paintin6" type="Node2D" unique_id=1369196662]
 script = ExtResource("1_8ftyk")
 base_offset = 18.0
 
-[node name="Paintin6" type="Sprite2D" parent="." unique_id=1650196575]
+[node name="Paintin6" type="Sprite2D" parent="." unique_id=2140225548]
 position = Vector2(0, -18)
 texture = ExtResource("2_2cxqr")

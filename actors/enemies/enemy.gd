@@ -41,6 +41,7 @@ var _flash_tween: Tween
 @onready var sprite: AnimatedSprite2D = $AnimatedSprite2D
 @onready var feet: CollisionShape2D = $CollisionShape2D
 @onready var health: Health = $Health
+@onready var status: Status = $Status
 @onready var hurtbox: Hurtbox = $Hurtbox
 @onready var hurt_shape: CollisionShape2D = $Hurtbox/CollisionShape2D
 @onready var attack_area: Area2D = $AttackArea
@@ -51,6 +52,7 @@ func _ready() -> void:
 	_apply_stats()
 	hurtbox.hit.connect(_on_hit)
 	health.died.connect(_on_died)
+	status.changed.connect(func() -> void: sprite.self_modulate = status.tint())
 	attack_area.area_entered.connect(_on_attack_area_entered)
 	attack_area.area_exited.connect(_on_attack_area_exited)
 	# fade in; the hurtbox is live from the start so an eager player can strike first
@@ -136,7 +138,7 @@ func _special(_delta: float) -> Vector2:
 
 
 func move_speed() -> float:
-	return stats.speed
+	return stats.speed * status.speed_multiplier()
 
 
 ## Unit vector towards the target: straight for flyers, along the path grid for walkers.
@@ -190,7 +192,8 @@ func _strike() -> void:
 	state = State.CHASING
 	_cooldown = stats.attack_cooldown
 	if _in_reach:                           # the player may have stepped away during the wind-up
-		_in_reach.take_hit(stats.damage(level), global_position, HIT_KNOCKBACK)
+		_in_reach.take_hit(stats.damage(level), global_position, HIT_KNOCKBACK,
+			stats.inflicts, stats.inflict_time, stats.inflict_strength + level)
 
 
 func _set_flash(color: Color, amount: float, fade_time: float) -> void:
@@ -224,6 +227,7 @@ func _on_hit(_damage: float, from: Vector2, knockback: float) -> void:
 
 func _on_died() -> void:
 	state = State.DEAD
+	status.clear()
 	collision_layer = 0
 	hurtbox.set_deferred("monitorable", false)
 	attack_area.set_deferred("monitoring", false)

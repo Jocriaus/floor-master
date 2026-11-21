@@ -27,6 +27,7 @@ func _ready() -> void:
 	Run.start_new(int(seed_text) if seed_text != "" else Run.next_seed)
 	Events.player_died.connect(_on_player_died)
 	Events.stairs_taken.connect(_on_stairs_taken)
+	Events.hatch_taken.connect(_on_hatch_taken)
 	start_floor()
 
 
@@ -96,6 +97,26 @@ func _on_stairs_taken() -> void:
 	await create_tween().tween_property(fade, "modulate:a", 1.0, FADE_TIME).finished
 	Run.floor_num += 1
 	start_floor()
+	player.set_physics_process(true)
+	await create_tween().tween_property(fade, "modulate:a", 0.0, FADE_TIME).finished
+	_changing_floor = false
+	pause_menu.allowed = true
+
+
+## A hatch to or from the basement: fade out, move, fade in. The camera jumps
+## instead of sliding, since the basement is nowhere near the floor.
+func _on_hatch_taken(target: Vector2) -> void:
+	if _changing_floor or run_over:
+		return
+	_changing_floor = true
+	pause_menu.allowed = false
+	player.set_physics_process(false)
+	await create_tween().tween_property(fade, "modulate:a", 1.0, FADE_TIME).finished
+	player.global_position = target
+	current_cell = DungeonBuilder.cell_at(target)
+	if _camera_tween:
+		_camera_tween.kill()
+	camera.global_position = _camera_target(current_cell)
 	player.set_physics_process(true)
 	await create_tween().tween_property(fade, "modulate:a", 0.0, FADE_TIME).finished
 	_changing_floor = false

@@ -4,6 +4,7 @@ extends CharacterBody2D
 const FLASH_SHADER := preload("res://actors/hit_flash.gdshader")
 const HEAL_COLOR := Color(0.45, 1.0, 0.5)
 const MANA_COLOR := Color(0.45, 0.65, 1.0)
+const DASH_ALPHA := 0.55            # how see-through the player is while dashing
 const DIR_NAMES := {
 	Vector2.DOWN: "down", Vector2.UP: "up",
 	Vector2.LEFT: "left", Vector2.RIGHT: "right",
@@ -18,12 +19,22 @@ var max_mana := 0.0
 var _cooldown := 0.0
 var _slashing := false
 var _dead := false
+var _dash_left := 0.0               # seconds of the current dash still to go
+var _dash_cooldown := 0.0
+var _dash_dir := Vector2.DOWN
 var _flash := ShaderMaterial.new()
 var _flash_tween: Tween
 var _mana_shown := -1               # the whole number of mana last announced
+# relic effects, worked out once whenever the relics change instead of every frame
+var _speed_mod := 1.0
+var _damage_mod := 1.0
+var _regen_mod := 1.0
+var _dash_cooldown_mod := 1.0
+var _heal_on_kill := 0.0
 
 @onready var sprite: AnimatedSprite2D = $AnimatedSprite2D
 @onready var health: Health = $Health
+@onready var status: Status = $Status
 @onready var hurtbox: Hurtbox = $Hurtbox
 @onready var slash_hitbox: Hitbox = $SlashHitbox
 @onready var slash_shape: CollisionShape2D = $SlashHitbox/CollisionShape2D
@@ -46,33 +57,56 @@ func _ready() -> void:
 	health.changed.connect(_on_health_changed)
 	health.died.connect(_on_died)
 	hurtbox.hit.connect(_on_hit)
+	status.changed.connect(_on_status_changed)
 	sprite.animation_finished.connect(_on_animation_finished)
 	Events.levelled_up.connect(_on_levelled_up)
+	Events.relics_changed.connect(_apply_relics)
+	Events.relic_gained.connect(_on_relic_gained)
+	Events.enemy_died.connect(_on_enemy_died)
 	_flash.shader = FLASH_SHADER
 	sprite.material = _flash
 	sprite.play("idle")
+	_apply_relics()
 
 
 ## Tells listeners (the HUD) the current health and mana. Called when a floor starts.
 func announce() -> void:
 	Events.player_hp_changed.emit(health.hp, health.max_hp)
 	_announce_mana()
+	Events.player_status_changed.emit(status)
+
+
+func is_dashing() -> bool:
+	return _dash_left > 0.0
 
 
 func _physics_process(delta: float) -> void:
 	if _dead:
 		return
+	_cooldown = maxf(_cooldown - delta, 0.0)
+	_dash_cooldown = maxf(_dash_cooldown - delta, 0.0)
+	if mana < max_mana:
+		mana = minf(mana + stats.mana_regen * _regen_mod * delta, max_mana)
+		if int(mana) != _mana_shown:          # the HUD shows whole numbers; no need to tell it every frame
+			_announce_mana()
+
+	if is_dashing():
+		_dash_left -= delta
+		velocity = _dash_dir * stats.dash_speed
+		move_and_slide()
+		if _dash_left <= 0.0:
+			_end_dash()
+		return
+
 	var input := Input.get_vector("move_left", "move_right", "move_up", "move_down")
 	if input != Vector2.ZERO and not _slashing:
 		facing = _snap_to_4(input)
-	velocity = input * stats.speed
+	if Input.is_action_just_pressed("dash") and _dash_cooldown == 0.0:
+		_start_dash(input)
+		return
+	velocity = input * stats.speed * _speed_mod * status.speed_multiplier()
 	move_and_slide()
 
-	_cooldown = maxf(_cooldown - delta, 0.0)
-	if mana < max_mana:
-		mana = minf(mana + stats.mana_regen * delta, max_mana)
-		if int(mana) != _mana_shown:          # the HUD shows whole numbers; no need to tell it every frame
-			_announce_mana()
 	if _cooldown == 0.0:
 		if Input.is_action_pressed("power_slash") and mana >= stats.power_mana_cost:
 			_power_slash()
@@ -85,10 +119,28 @@ func _physics_process(delta: float) -> void:
 	_update_animation(input)
 
 
+## A short burst of speed during which nothing can hit the player.
+## Goes where the stick points, or the way the player faces when it is at rest.
+func _start_dash(input: Vector2) -> void:
+	_dash_dir = input.normalized() if input != Vector2.ZERO else facing
+	_dash_left = stats.dash_time
+	_dash_cooldown = stats.dash_cooldown * _dash_cooldown_mod
+	hurtbox.dodging = true
+	sprite.modulate.a = DASH_ALPHA
+	Sfx.play(&"dash")
+
+
+func _end_dash() -> void:
+	_dash_left = 0.0
+	hurtbox.dodging = false
+	sprite.modulate.a = 1.0
+
+
 func _slash() -> void:
 	_cooldown = stats.slash_cooldown
 	_slashing = true
-	slash_hitbox.damage = stats.slash_damage * Run.level     # from the base every time, never from itself
+	slash_hitbox.damage = stats.slash_damage * Run.level * _damage_mod   # from the base every time, never from itself
+	slash_hitbox.inflict_strength = stats.burn_dps * Run.level
 	slash_hitbox.position = Vector2(0, -12) + facing * stats.slash_offset
 	sprite.play("slash_" + DIR_NAMES[facing])
 	sprite.frame = 0                                   # restart if the same slash was still playing
@@ -101,7 +153,7 @@ func _power_slash() -> void:
 	_slashing = true
 	mana -= stats.power_mana_cost
 	_announce_mana()
-	power_hitbox.damage = stats.slash_damage * Run.level * stats.power_damage_multiplier
+	power_hitbox.damage = stats.slash_damage * Run.level * _damage_mod * stats.power_damage_multiplier
 	sprite.play("slash_idle")
 	sprite.frame = 0
 	power_ring.play(stats.power_radius)
@@ -136,7 +188,7 @@ func drink_mana_potion() -> bool:
 	return true
 
 
-## Permanent upgrades, bought in shops.
+## Permanent upgrades, from shops and relics.
 func raise_max_hp(amount: float) -> void:
 	health.set_max(health.max_hp + amount)
 	health.heal(amount)
@@ -146,6 +198,33 @@ func raise_max_mana(amount: float) -> void:
 	max_mana += amount
 	mana = minf(mana + amount, max_mana)
 	_announce_mana()
+
+
+## Reads what the held relics change, once, into plain variables.
+func _apply_relics() -> void:
+	_speed_mod = Run.mod(&"speed")
+	_damage_mod = Run.mod(&"slash_damage")
+	_regen_mod = Run.mod(&"mana_regen")
+	_dash_cooldown_mod = Run.mod(&"dash_cooldown")
+	_heal_on_kill = Run.bonus(&"heal_on_kill")
+	hurtbox.damage_scale = Run.mod(&"damage_taken")
+	var burn_time := Run.bonus(&"slash_burn_time")
+	slash_hitbox.inflicts = Status.Kind.BURN if burn_time > 0.0 else Status.Kind.NONE
+	slash_hitbox.inflict_time = burn_time
+	var slow_time := Run.bonus(&"power_slow_time")
+	power_hitbox.inflicts = Status.Kind.SLOW if slow_time > 0.0 else Status.Kind.NONE
+	power_hitbox.inflict_time = slow_time
+
+
+func _on_relic_gained(id: StringName) -> void:
+	var extra_hp: float = Relics.ALL[id].get("add", {}).get("max_hp", 0.0)
+	if extra_hp > 0.0:
+		raise_max_hp(extra_hp)
+
+
+func _on_enemy_died(_enemy: Enemy) -> void:
+	if _heal_on_kill > 0.0 and not _dead:
+		health.heal(_heal_on_kill)
 
 
 func _announce_mana() -> void:
@@ -185,6 +264,11 @@ func _on_health_changed(hp: float, max_hp: float) -> void:
 	Events.player_hp_changed.emit(hp, max_hp)
 
 
+func _on_status_changed() -> void:
+	sprite.self_modulate = status.tint()
+	Events.player_status_changed.emit(status)
+
+
 func _on_hit(damage: float, _from: Vector2, _knockback: float) -> void:
 	Events.player_hit.emit(damage)
 	# white flash, then a blink for as long as the mercy time protects the player
@@ -205,4 +289,5 @@ func _on_died() -> void:
 	_dead = true
 	velocity = Vector2.ZERO
 	hurtbox.invulnerable = true
+	status.clear()
 	Events.player_died.emit()

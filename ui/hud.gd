@@ -3,6 +3,8 @@ extends Control
 ## It only listens to the Events bus. Nothing in the game calls the HUD.
 
 const BAR_TIME := 0.15               # seconds a bar takes to slide to its new value
+const TOAST_TIME := 3.0              # seconds a message stays up
+const RELIC_ICON := preload("res://ui/relic_icon.gd")
 
 @onready var health_bar: TextureProgressBar = %HealthBar
 @onready var health_label: Label = %HealthLabel
@@ -17,6 +19,11 @@ const BAR_TIME := 0.15               # seconds a bar takes to slide to its new v
 @onready var health_potion_key: Label = %HealthPotionKey
 @onready var mana_potion_key: Label = %ManaPotionKey
 @onready var boss_name: Label = %BossName
+@onready var status_label: Label = %StatusLabel
+@onready var relic_row: HBoxContainer = %RelicRow
+@onready var toast: Label = %Toast
+
+var _toast_tween: Tween
 @onready var boss_bar: TextureProgressBar = %BossBar
 
 
@@ -28,6 +35,10 @@ func _ready() -> void:
 	Events.floor_started.connect(_on_floor_started)
 	Events.boss_appeared.connect(_on_boss_appeared)
 	Events.bindings_changed.connect(_show_key_hints)
+	Events.player_status_changed.connect(_on_status_changed)
+	Events.relics_changed.connect(_show_relics)
+	Events.relic_gained.connect(_on_relic_gained)
+	_show_relics()
 	_show_key_hints()
 	_on_xp_changed(Run.xp, Run.xp_needed(), Run.level)
 	_on_inventory_changed(Run.coins, Run.health_potions, Run.mana_potions)
@@ -86,3 +97,40 @@ func _show_boss(shown: bool) -> void:
 func _show_key_hints() -> void:
 	health_potion_key.text = Save.binding_text(&"use_health_potion", Save.last_device)
 	mana_potion_key.text = Save.binding_text(&"use_mana_potion", Save.last_device)
+
+
+func _on_status_changed(status: Status) -> void:
+	if status.has(Status.Kind.BURN):
+		status_label.text = "BURNING"
+		status_label.modulate = Status.BURN_TINT
+	elif status.has(Status.Kind.SLOW):
+		status_label.text = "SLOWED"
+		status_label.modulate = Status.SLOW_TINT
+	else:
+		status_label.text = ""
+
+
+## One small gem per held relic, in the order they were found.
+func _show_relics() -> void:
+	for icon in relic_row.get_children():
+		icon.queue_free()
+	for id in Run.relics:
+		var icon := Control.new()
+		icon.set_script(RELIC_ICON)
+		icon.set("relic_id", id)
+		relic_row.add_child(icon)
+
+
+func _on_relic_gained(id: StringName) -> void:
+	show_toast("%s\n%s" % [Relics.title(id), Relics.text(id)])
+
+
+## A message that fades in below the floor name and out again.
+func show_toast(text: String) -> void:
+	toast.text = text
+	if _toast_tween:
+		_toast_tween.kill()
+	_toast_tween = create_tween()
+	_toast_tween.tween_property(toast, "modulate:a", 1.0, 0.2)
+	_toast_tween.tween_interval(TOAST_TIME)
+	_toast_tween.tween_property(toast, "modulate:a", 0.0, 0.5)

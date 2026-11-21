@@ -1,22 +1,22 @@
 [gd_scene format=3]
 
-[ext_resource type="Script" path="res://objects/prop.gd" id="1_tj6ol"]
+[ext_resource type="Script" path="res://objects/breakable.gd" id="1_tj6ol"]
 [ext_resource type="Texture2D" path="res://assets/props/barrel.png" id="2_6vrdj"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_xesee"]
 size = Vector2(27, 19)
 
-[node name="Barrel" type="Node2D" unique_id=1448959712]
+[node name="Barrel" type="Node2D" unique_id=1011199521]
 script = ExtResource("1_tj6ol")
 base_offset = 16.0
 solid = true
 
-[node name="Barrel" type="Sprite2D" parent="." unique_id=1526428775]
+[node name="Barrel" type="Sprite2D" parent="." unique_id=862452477]
 position = Vector2(0, -16)
 texture = ExtResource("2_6vrdj")
 
-[node name="Body" type="StaticBody2D" parent="." unique_id=399865950]
+[node name="Body" type="StaticBody2D" parent="." unique_id=925459669]
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="Body" unique_id=1247916782]
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Body" unique_id=1519822]
 position = Vector2(0, -9.5)
 shape = SubResource("RectangleShape2D_xesee")

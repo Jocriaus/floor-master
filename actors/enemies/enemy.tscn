@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://actors/enemies/enemy.gd" id="1"]
 [ext_resource type="Script" path="res://actors/health.gd" id="2"]
 [ext_resource type="Script" path="res://actors/hurtbox.gd" id="3"]
+[ext_resource type="Script" path="res://actors/status.gd" id="4"]
 
 [sub_resource type="CircleShape2D" id="feet"]
 radius = 5.0
@@ -22,12 +23,17 @@ shape = SubResource("feet")
 [node name="Health" type="Node" parent="."]
 script = ExtResource("2")
 
-[node name="Hurtbox" type="Area2D" parent="." node_paths=PackedStringArray("health")]
+[node name="Status" type="Node" parent="." node_paths=PackedStringArray("health")]
+script = ExtResource("4")
+health = NodePath("../Health")
+
+[node name="Hurtbox" type="Area2D" parent="." node_paths=PackedStringArray("health", "status")]
 collision_layer = 16
 collision_mask = 0
 monitoring = false
 script = ExtResource("3")
 health = NodePath("../Health")
+status = NodePath("../Status")
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Hurtbox"]
 

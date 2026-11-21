@@ -3,11 +3,11 @@
 [ext_resource type="Script" path="res://objects/prop.gd" id="1_v15lw"]
 [ext_resource type="Texture2D" path="res://assets/decor/plates2.png" id="2_bjh2k"]
 
-[node name="Plates2" type="Node2D" unique_id=690542168]
+[node name="Plates2" type="Node2D" unique_id=2019092103]
 script = ExtResource("1_v15lw")
 base_offset = 12.0
 
-[node name="Plates2" type="Sprite2D" parent="." unique_id=320562938]
+[node name="Plates2" type="Sprite2D" parent="." unique_id=475252151]
 position = Vector2(0, -12)
 scale = Vector2(0.75, 0.75)
 texture = ExtResource("2_bjh2k")

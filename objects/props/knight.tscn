@@ -6,18 +6,18 @@
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_xim7r"]
 size = Vector2(46, 41)
 
-[node name="Knight" type="Node2D" unique_id=2101639332]
+[node name="Knight" type="Node2D" unique_id=921471094]
 script = ExtResource("1_tb23g")
 base_offset = 35.0
 solid = true
 
-[node name="Knight" type="Sprite2D" parent="." unique_id=85163244]
+[node name="Knight" type="Sprite2D" parent="." unique_id=1935726815]
 position = Vector2(0, -35)
 scale = Vector2(1.75, 1.5)
 texture = ExtResource("2_a08xp")
 
-[node name="Body" type="StaticBody2D" parent="." unique_id=1280403785]
+[node name="Body" type="StaticBody2D" parent="." unique_id=1413218321]
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="Body" unique_id=1795868949]
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Body" unique_id=1054021400]
 position = Vector2(0, -20.5)
 shape = SubResource("RectangleShape2D_xim7r")

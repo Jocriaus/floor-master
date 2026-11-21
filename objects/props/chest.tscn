@@ -3,20 +3,20 @@
 [ext_resource type="Script" path="res://objects/prop.gd" id="1_i68iu"]
 [ext_resource type="Texture2D" path="res://assets/props/chest.png" id="2_mb52u"]
 
-[sub_resource type="RectangleShape2D" id="RectangleShape2D_kgsxk"]
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_i68iu"]
 size = Vector2(27, 19)
 
-[node name="Chest" type="Node2D" unique_id=493813524]
+[node name="Chest" type="Node2D" unique_id=663605104]
 script = ExtResource("1_i68iu")
 base_offset = 16.0
 solid = true
 
-[node name="Chest" type="Sprite2D" parent="." unique_id=1236099550]
+[node name="Chest" type="Sprite2D" parent="." unique_id=2091036710]
 position = Vector2(0, -16)
 texture = ExtResource("2_mb52u")
 
-[node name="Body" type="StaticBody2D" parent="." unique_id=1520297094]
+[node name="Body" type="StaticBody2D" parent="." unique_id=1760762192]
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="Body" unique_id=99439105]
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Body" unique_id=1900153005]
 position = Vector2(0, -9.5)
-shape = SubResource("RectangleShape2D_kgsxk")
+shape = SubResource("RectangleShape2D_i68iu")

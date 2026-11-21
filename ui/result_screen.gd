@@ -16,7 +16,9 @@ const LOST_COLOR := Color(0.9, 0.33, 0.29)
 
 func _ready() -> void:
 	hide()
-	new_run_button.pressed.connect(_start.bind(-1))
+	new_run_button.pressed.connect(func() -> void:
+		Run.daily = false
+		_start(-1))
 	same_seed_button.pressed.connect(func() -> void: _start(Run.run_seed))
 	title_button.pressed.connect(func() -> void: get_tree().change_scene_to_file(TITLE))
 
@@ -30,7 +32,7 @@ func open(won: bool, new_best: bool) -> void:
 		"Enemies beaten   %d" % Run.kills,
 		"Coins   %d" % Run.coins,
 		"Time   %s" % Save.time_text(Run.time),
-		"Seed   %d" % Run.run_seed,
+		"Seed   %d%s" % [Run.run_seed, "   (daily run)" if Run.daily else ""],
 	])
 	stats_label.text = "\n".join(lines)
 	show()

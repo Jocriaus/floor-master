@@ -17,4 +17,8 @@ signal stairs_taken
 signal run_won
 signal run_ended(won: bool)
 signal bindings_changed
+signal player_status_changed(status: Status)
+signal relic_gained(id: StringName)
+signal relics_changed
+signal hatch_taken(target: Vector2)
 signal inventory_changed(coins: int, health_potions: int, mana_potions: int)

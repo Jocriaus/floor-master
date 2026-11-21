@@ -21,6 +21,9 @@ const MANA_POTION := preload("res://objects/pickups/mana_potion.tscn")
 const TREASURE_CHEST := preload("res://objects/treasure_chest.tscn")
 const SHOP_ITEM := preload("res://objects/shop_item.tscn")
 const STAIRS := preload("res://objects/stairs.tscn")
+const RELIC := preload("res://objects/relic_pickup.tscn")
+const CRATE := preload("res://objects/props/crate.tscn")
+const BASEMENT_TINT := Color(0.55, 0.55, 0.72)
 const SHOP_SPOTS: Array[Vector2] = [Vector2(250, 200), Vector2(320, 200), Vector2(390, 200)]
 
 ## Background variants (the three Closed Room images). One is picked per room.
@@ -42,8 +45,15 @@ var astar := AStarGrid2D.new()
 var enemies: Array[Enemy] = []
 ## The boss of a boss room. Set by the builder before the room enters the tree.
 var boss_scene: PackedScene
+## A room with a secret hides a hatch to the basement under a crate.
+## Both are set by the builder before the room enters the tree.
+var has_secret := false
+var basement_arrival := Vector2.ZERO
+## The hidden hatch of a secret room, and the way back up in a basement.
+var hatch: Stairs
 
 var _player: Player
+var _boss: Enemy
 
 var _enemy_points: Array[SpawnPoint] = []
 var _front_gap_pieces := {}            # door bit -> the front wall sprite covering that gap
@@ -123,7 +133,18 @@ func to_grid(global_pos: Vector2) -> Vector2i:
 
 ## What makes a treasure room or a shop more than a quiet room.
 func _add_special_contents() -> void:
+	if has_secret:
+		_hide_a_hatch()
 	match data["type"]:
+		"basement":
+			background.modulate = BASEMENT_TINT
+			front_walls.modulate = BASEMENT_TINT
+			var relic_id := Run.next_relic(rng)
+			if relic_id != &"":
+				_add_relic(relic_id, Vector2(320, 170))
+			hatch = STAIRS.instantiate()
+			hatch.position = Vector2(320, 270)
+			floor_layer.add_child(hatch)
 		"treasure":
 			var chest: TreasureChest = TREASURE_CHEST.instantiate()
 			chest.position = _free_spot(Vector2(320, 190))
@@ -138,6 +159,48 @@ func _add_special_contents() -> void:
 				item.kind = kinds[i]
 				item.position = _free_spot(SHOP_SPOTS[i])
 				sorted.add_child(item)
+
+
+## The hatch lies somewhere in the middle of the room with a crate on top.
+## Breaking the crate uncovers it.
+func _hide_a_hatch() -> void:
+	var spot := _free_spot(Vector2(rng.randf_range(140, 500), rng.randf_range(130, 280)))
+	hatch = STAIRS.instantiate()
+	hatch.sealed = true
+	hatch.travel_to = basement_arrival
+	hatch.position = spot
+	floor_layer.add_child(hatch)
+	var crate := add_breakable(CRATE, spot + Vector2(0, 12))
+	crate.coin_chance = 0.0                 # what it hides is reward enough
+	crate.potion_chance = 0.0
+	crate.broken.connect(func(_prop: Breakable) -> void: hatch.reveal())
+
+
+## Puts a barrel or crate into the room after it was built, at a position in
+## room pixels, and tells the path grid about it.
+func add_breakable(scene: PackedScene, local_pos: Vector2) -> Breakable:
+	var prop: Breakable = scene.instantiate()
+	prop.position = local_pos
+	prop.broken.connect(_on_prop_broken)
+	sorted.add_child(prop)
+	_build_path_grid()
+	return prop
+
+
+func _add_relic(id: StringName, at: Vector2) -> void:
+	var relic: RelicPickup = RELIC.instantiate()
+	relic.relic_id = id
+	relic.position = at
+	sorted.add_child(relic)
+
+
+## A smashed barrel or crate may drop something, and enemies can now walk there.
+func _on_prop_broken(prop: Breakable) -> void:
+	if rng.randf() < prop.coin_chance:
+		_add_pickup.call_deferred(COIN, prop.position, 1)
+	elif rng.randf() < prop.potion_chance:
+		_add_pickup.call_deferred(HEALTH_POTION, prop.position, 1)
+	_build_path_grid()
 
 
 func _on_chest_opened(chest: TreasureChest) -> void:
@@ -163,7 +226,8 @@ func keep_inside(global_pos: Vector2) -> Vector2:
 func start_fight(player: Player) -> void:
 	_player = player
 	if data["type"] == "boss" and boss_scene:
-		Events.boss_appeared.emit(spawn_enemy(boss_scene, _free_spot(Vector2(320, 170))))
+		_boss = spawn_enemy(boss_scene, _free_spot(Vector2(320, 170)))
+		Events.boss_appeared.emit(_boss)
 	_spawn_enemies(player)
 	if enemies.is_empty():
 		mark_cleared()
@@ -231,13 +295,17 @@ func _free_spot(local_pos: Vector2) -> Vector2:
 func _on_enemy_died(enemy: Enemy) -> void:
 	enemies.erase(enemy)
 	_drop_loot.call_deferred(enemy.position, enemy.stats)
+	if enemy == _boss:
+		var relic_id := Run.next_relic(rng)     # every boss leaves a relic
+		if relic_id != &"":
+			_add_relic.call_deferred(relic_id, enemy.position.clamp(FLOOR_RECT.position, FLOOR_RECT.end) + Vector2(0, 24))
 	if enemies.is_empty():
 		mark_cleared()
 
 
 func _drop_loot(at: Vector2, stats: EnemyStats) -> void:
 	if rng.randf() < stats.coin_chance:
-		_add_pickup(COIN, at, rng.randi_range(stats.coins_min, stats.coins_max))
+		_add_pickup(COIN, at, roundi(rng.randi_range(stats.coins_min, stats.coins_max) * Run.mod(&"coins")))
 	if rng.randf() < stats.health_potion_chance:
 		_add_pickup(HEALTH_POTION, at + Vector2(-10, 4), 1)
 	elif rng.randf() < stats.mana_potion_chance:
@@ -310,6 +378,8 @@ func _fill_from_template() -> void:
 		if not prop.solid and not prop.on_floor and _covers_a_doorway(prop):
 			prop.free()                # nor may a painting hang across one
 			continue
+		if prop is Breakable:
+			(prop as Breakable).broken.connect(_on_prop_broken)
 		if prop.on_floor:
 			_keep_off_the_wall(prop)
 			floor_layer.add_child(prop)
@@ -372,6 +442,7 @@ func _build_path_grid() -> void:
 	astar.offset = Vector2(CELL, CELL) / 2.0          # paths run through cell centres
 	astar.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	astar.update()
+	astar.fill_solid_region(astar.region, false)   # start clean: this runs again when a prop breaks
 	for x in GRID.x:
 		for y in GRID.y:
 			if x == 0 or x == GRID.x - 1 or y < 3 or y == GRID.y - 1:

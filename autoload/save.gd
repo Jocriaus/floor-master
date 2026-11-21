@@ -11,11 +11,11 @@ static var records_path := "user://records.cfg"
 ## The actions the player may rebind, in the order the settings screen lists them.
 const REMAPPABLE: Array[StringName] = [
 	&"move_up", &"move_down", &"move_left", &"move_right",
-	&"slash", &"power_slash", &"use_health_potion", &"use_mana_potion", &"pause",
+	&"slash", &"power_slash", &"dash", &"use_health_potion", &"use_mana_potion", &"pause",
 ]
 const ACTION_NAMES := {
 	&"move_up": "Move up", &"move_down": "Move down", &"move_left": "Move left", &"move_right": "Move right",
-	&"slash": "Slash", &"power_slash": "Power slash",
+	&"slash": "Slash", &"power_slash": "Power slash", &"dash": "Dash",
 	&"use_health_potion": "Health potion", &"use_mana_potion": "Mana potion", &"pause": "Pause",
 }
 const JOY_BUTTON_NAMES := {
@@ -202,7 +202,9 @@ func _load_settings() -> void:
 	music_volume = clampf(float(file.get_value("sound", "music_volume", 0.7)), 0.0, 1.0)
 	sfx_volume = clampf(float(file.get_value("sound", "sfx_volume", 1.0)), 0.0, 1.0)
 	for action in REMAPPABLE:
-		var stored: Variant = file.get_value("bindings", action, null)
+		if not file.has_section_key("bindings", action):
+			continue                        # an action added after this file was written
+		var stored: Variant = file.get_value("bindings", action)
 		if not stored is Array:
 			continue
 		var events: Array[InputEvent] = []

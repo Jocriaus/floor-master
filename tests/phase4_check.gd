@@ -170,7 +170,7 @@ func _run() -> void:
 	game.start_floor()
 	await _frames(3)
 	_check("starting floor 2 rebuilds the dungeon", dungeon.rooms.size() == DungeonGenerator.generate(12, 2).size()
-		and dungeon.get_child_count() == dungeon.rooms.size(), "%d rooms, %d children" % [dungeon.rooms.size(), dungeon.get_child_count()])
+		and dungeon.get_child_count() == dungeon.rooms.size() + 1, "%d rooms, %d children (one is the basement)" % [dungeon.rooms.size(), dungeon.get_child_count()])
 
 	print("\n%d failure(s)" % _failures)
 	get_tree().quit(1 if _failures > 0 else 0)

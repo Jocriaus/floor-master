@@ -5,7 +5,8 @@ extends Node
 const ROOM := preload("res://dungeon/room.tscn")
 const PLAYER := preload("res://actors/player/player.tscn")
 const TEMPLATES := ["start", "1", "2", "3", "4", "5", "boss"]
-const EXPECTED_PROPS := {"start": 11, "1": 32, "2": 37, "3": 28, "4": 20, "5": 19, "boss": 6}
+# spawn points that held only the basement hatch as decoration now yield nothing
+const EXPECTED_PROPS := {"start": 10, "1": 31, "2": 35, "3": 26, "4": 19, "5": 18, "boss": 6}
 const EXPECTED_ENEMY_POINTS := {"start": 0, "1": 6, "2": 7, "3": 9, "4": 10, "5": 10, "boss": 0}
 
 var _failures := 0
