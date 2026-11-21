@@ -10,6 +10,9 @@
 //   :::src path/to/file.gd#top                   everything above the first function
 //   :::src path/to/file.gd#L10-40                a range of lines
 //   :::src path/to/file.gd                       the whole file
+//   :::editor name Caption text                  a picture of the Godot editor, docs/guide/editor/name.png
+//   :::editors a,b,c Caption text                several of them side by side under one caption
+//                                                (taken by tools/editor_shots/plugin.gd, numbered by annotate.py)
 //   :::shot name Caption text                    a screenshot, docs/guide/shots/name.png (retake them all with tests/guide_shots.tscn)
 const fs = require('fs');
 const path = require('path');
@@ -18,6 +21,7 @@ const root = path.join(dir, '..', '..');
 const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const LABELS = { backend: 'Backend lens', gamer: 'Gamer lens', try: 'Try it', note: 'Note', why: 'Why this way' };
 const shots = new Set();
+const editorShots = new Set();
 const LANGS = { gd: 'gdscript', gdshader: 'glsl', lua: 'lua', py: 'python', tres: 'ini', tscn: 'ini', godot: 'ini', cfg: 'ini', bat: 'bash', js: 'javascript' };
 
 function extractFunc(lines, name, file) {
@@ -70,6 +74,22 @@ function render(src) {
     return keep('<figure class="shot"><img src="shots/' + name + '.png" width="640" height="360" loading="lazy" alt="' + esc(caption.trim()).replace(/"/g, '&quot;') +
       '"><figcaption>' + esc(caption.trim()) + '</figcaption></figure>');
   });
+  // pictures of the Godot editor, kept beside the page in editor/
+  const picture = name => {
+    const file = path.join(dir, 'editor', name + '.png');
+    if (!fs.existsSync(file)) throw new Error('missing editor picture ' + name);
+    const head = fs.readFileSync(file).subarray(16, 24);         // a PNG stores its width and height here
+    editorShots.add(name);
+    return { name, width: head.readUInt32BE(0), height: head.readUInt32BE(4) };
+  };
+  // shown at two thirds of their pixel size: the editor was at 150% scale when they were taken
+  const img = (pic, alt) => '<img src="editor/' + pic.name + '.png" width="' + pic.width + '" height="' + pic.height +
+    '" style="max-width:min(100%,' + Math.round(pic.width / 1.5) + 'px)" loading="lazy" alt="' + esc(alt).replace(/"/g, '&quot;') + '">';
+  src = src.replace(/^:::editor[ \t]+(\S+)[ \t]+([^\n]+)$/gm, (m, name, caption) =>
+    keep('<figure class="shot editor">' + img(picture(name), caption.trim()) + '<figcaption>' + esc(caption.trim()) + '</figcaption></figure>'));
+  src = src.replace(/^:::editors[ \t]+(\S+)[ \t]+([^\n]+)$/gm, (m, names, caption) =>
+    keep('<figure class="shot editor"><div class="row">' + names.split(',').map(n => img(picture(n), caption.trim())).join('') +
+      '</div><figcaption>' + esc(caption.trim()) + '</figcaption></figure>'));
   // fenced code
   src = src.replace(/^```(\w+)(?:[ \t]+([^\n]+))?\n([\s\S]*?)\n```[ \t]*$/gm, (m, lang, title, code) => keep(figure(lang, title && title.trim(), code)));
   // chips
@@ -106,4 +126,4 @@ for (const m of out.matchAll(/href="#([a-z0-9-]+)"/g)) if (!ids.has(m[1])) throw
 const html = fs.readFileSync(path.join(dir, 'head.html'), 'utf8') + out + fs.readFileSync(path.join(dir, 'tail.html'), 'utf8');
 if (/\u0000/.test(html) || /^:::/m.test(out) || /^```/m.test(out)) throw new Error('unprocessed markup left in output');
 fs.writeFileSync(path.join(dir, 'floor-master-guide.html'), html);
-console.log(count + ' chapters, ' + Math.round(html.length / 1024) + ' KB, ' + shots.size + ' screenshots: ' + [...shots].join(' '));
+console.log(count + ' chapters, ' + Math.round(html.length / 1024) + ' KB, ' + shots.size + ' screenshots: ' + [...shots].join(' ') + '\n' + editorShots.size + ' editor pictures: ' + [...editorShots].join(' '));

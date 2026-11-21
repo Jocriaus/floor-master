@@ -105,6 +105,8 @@ func _ready() -> void:
 @@chapter editor | Foundations | The editor
 <p class="lede">Godot is one download of about 100 MB with no installer and no account. This chapter gets it running and names the panels the rest of the manual refers to.</p>
 
+<p>This chapter is the short version. <a href="#editor-steps">The editor, step by step</a> follows it with pictures of every panel and dialog and the exact clicks for each everyday job.</p>
+
 <h2>Install</h2>
 <ol>
   <li>Download the current stable Godot 4 (this game was built with 4.7) from <a href="https://godotengine.org/download">godotengine.org/download</a>. Take the standard build. The ".NET" build is only for C#.</li>
@@ -182,6 +184,269 @@ func _ready() -> void:
 :::backend
 <p>Scenes are text, so they diff and merge. A `.tscn` file reads like an INI file listing nodes and their non-default properties. Reviewing a scene change in a pull request is possible, and reading one is a good way to see what the editor did when you clicked something.</p>
 :::
+
+@@chapter editor-steps | Foundations | The editor, step by step
+<p class="lede">This chapter shows where everything is and how each everyday job is done, with pictures of this project open in Godot 4.7. Later chapters say things like "set the mask in the Inspector" or "add it to the Input Map"; this is where to look up what that means on screen.</p>
+:::note
+<p>The pictures were taken from the real project by a script, with the editor at 150% display scale and its default dark theme. Your panels may be arranged or sized differently; the names are the same. Numbered boxes on a picture match the numbered list under it.</p>
+:::
+
+<h2>1. The window</h2>
+:::editor tour The player scene open in the editor.
+<ol>
+  <li><b>Scene dock.</b> The node tree of the scene you are editing. This is where you add, rename, reorder and delete nodes.</li>
+  <li><b>FileSystem dock.</b> The project folder, `res://`. Double-click a scene or script to open it; drag files from here into the Scene dock, the viewport or an Inspector field.</li>
+  <li><b>Viewport.</b> The scene itself. Here the player's sprite is surrounded by the shapes of its body, hurtbox and two hitboxes. Scroll to zoom, drag with the middle mouse button to pan.</li>
+  <li><b>Inspector.</b> Every property of the selected node or resource. The <b>Signals</b> tab beside it lists what the node can emit.</li>
+  <li><b>Workspaces.</b> Switch the centre of the window between the 2D view, the 3D view, the script editor, the running game and the asset library.</li>
+  <li><b>Run buttons.</b> Run the project (<kbd>F5</kbd>), pause, stop (<kbd>F8</kbd>), and run only the scene you are editing (<kbd>F6</kbd>).</li>
+  <li><b>Scene tabs.</b> One per open scene. The <b>+</b> starts a new one.</li>
+  <li><b>Bottom panel.</b> Output (prints and errors), Debugger, Audio (the buses), Animation and the Shader Editor. Other panels appear here when you select something that needs them, such as SpriteFrames or Theme.</li>
+</ol>
+
+<h2>2. Open the project and run it</h2>
+<ol class="steps">
+  <li>Start Godot. The Project Manager lists your projects. Click <b>Import</b>, browse to the project's `project.godot`, and open it.</li>
+  <li>The first time, Godot imports every image and sound. A progress bar shows; it takes a few seconds.</li>
+  <li>Press <kbd>F5</kbd> (or the first run button). The main scene starts: the title screen.</li>
+  <li>Press <kbd>F8</kbd> to stop.</li>
+  <li>To run one scene alone, open it (double-click `game.tscn` in the FileSystem dock) and press <kbd>F6</kbd>. This is how most of the work is done: build a scene, run it alone, fix it, repeat.</li>
+</ol>
+:::backend
+<p>Which scene is "main" is a project setting: Project → Project Settings → Application → Run → Main Scene. Here it is `res://ui/title.tscn`.</p>
+:::
+
+<h2>3. Make a scene and add nodes</h2>
+:::editors scene_dock,dialog_add_node The Scene dock, and the dialog its + button opens.
+<ol class="steps">
+  <li>Click the <b>+</b> at the right of the scene tabs for an empty scene. The Scene dock offers quick choices for the root (2D Scene, User Interface, Other Node).</li>
+  <li>To add a child, select the parent and click the <b>+</b> at the top left of the Scene dock, or press <kbd>Ctrl</kbd>+<kbd>A</kbd>. The <b>Create New Node</b> dialog opens.</li>
+  <li>Type part of a class name in <b>Search</b> (`area`, `sprite`, `collision`). The list filters as you type, and the description at the bottom explains the highlighted class. Press <kbd>Enter</kbd> to add it.</li>
+  <li>Double-click a node, or press <kbd>F2</kbd>, to rename it. Names matter: scripts find children by name (`$Hurtbox`).</li>
+  <li>Drag nodes to reorder them or to give them a new parent.</li>
+  <li><kbd>Ctrl</kbd>+<kbd>S</kbd> saves. The first save asks where; this project keeps a scene beside its script (`actors/player/player.tscn` and `player.gd`).</li>
+</ol>
+<p>Reading the Scene dock in the picture:</p>
+<ul>
+  <li>The icon before a name is its type: the blue figure is a `CharacterBody2D`, the square outline a `CollisionShape2D`, the plain circle a `Node`, the dotted square an `Area2D`.</li>
+  <li>The scroll icon after a name means a script is attached. Click it to open the script.</li>
+  <li>The eye toggles visibility in the editor and in the game.</li>
+  <li>Indentation is parenthood: `Hurtbox` owns the `CollisionShape2D` under it.</li>
+  <li>Right-clicking a node gives the jobs you will use most: <b>Attach Script</b>, <b>Change Type</b>, <b>Save Branch as Scene</b> (turn part of a scene into its own file), and <b>Access as Unique Name</b> (so code can find it with `%Name`).</li>
+</ul>
+:::try
+<p>Open `actors/player/player.tscn`, select `Player`, press <kbd>Ctrl</kbd>+<kbd>A</kbd>, add a `Sprite2D`, and drag `icon.svg` from the FileSystem dock onto its <b>Texture</b> field in the Inspector. Then close the scene without saving.</p>
+:::
+
+<h2>4. The Inspector</h2>
+:::editors inspector_player,inspector_stats The Inspector showing the Player node (left) and an enemy stats file (right).
+<p>The Inspector shows whatever you last clicked: a node in the Scene dock, or a resource file in the FileSystem dock.</p>
+<ul>
+  <li><b>Sections follow the class chain.</b> For the player, top to bottom: <b>Player</b> (the script's own `@export` variables: here `Stats`), then `CharacterBody2D`, `CollisionObject2D`, `Node2D`, `CanvasItem`, `Node`. A property lives under the class that defines it, so "where is Position?" is answered by "which class has it?": `Node2D`, under <b>Transform</b>.</li>
+  <li><b>The round arrow</b> beside a value means it differs from the default. Click it to reset. A quick way to see what a scene changed is to look for these arrows.</li>
+  <li><b>Filter Properties</b> at the top searches by name. Typing `mask` is faster than opening sections.</li>
+  <li><b>A resource value</b> (like `Stats`) shows as a slot. Click it to expand the resource in place, or use the arrow at its right for Load, Clear, Make Unique and Save.</li>
+  <li><b>Groups in a resource</b> come from `@export_group` in its script. In the stats file, <b>Combat</b>, <b>Movement</b>, <b>Body</b>, <b>Spawning</b> and <b>Loot</b> are folded sections; "(5 changes)" counts values that differ from the script's defaults.</li>
+  <li><b>The arrows at the top right</b> go back and forward through what you inspected, like a browser.</li>
+</ul>
+:::backend
+<p>The Inspector is a generated admin form for your classes. `@export var speed := 75.0` in a script is all it takes to get a typed, validated field, saved into the scene or resource file. Ranges, groups and tooltips come from annotations: `@export_range(0.0, 1.0)`, `@export_group("Combat")`, and a `##` comment above the variable.</p>
+:::
+
+<h2>5. Attach a script and use the script editor</h2>
+:::editor dialog_attach_script Right-click a node → Attach Script.
+<ol class="steps">
+  <li>Right-click a node → <b>Attach Script</b> (or select it and click the scroll icon with a plus at the top of the Scene dock).</li>
+  <li><b>Inherits</b> is filled in from the node's type. A script must extend the type of the node it sits on, or a parent of that type.</li>
+  <li><b>Template</b> offers a starting point; untick it for an empty script.</li>
+  <li><b>Path</b> is where the file goes. Keep it beside the scene.</li>
+  <li><b>Create</b>. The Script workspace opens with the new file.</li>
+</ol>
+:::editor script_editor The Script workspace with player.gd open.
+<ol>
+  <li><b>Open scripts.</b> Click to switch. Below it, the list of functions in the current script; click one to jump to it.</li>
+  <li><b>The code.</b> Useful here: <kbd>Ctrl</kbd>+click any name to jump to its definition or its documentation; <kbd>Ctrl</kbd>+<kbd>Space</kbd> for completion; <kbd>Ctrl</kbd>+<kbd>K</kbd> to comment lines; click left of a line number to set a breakpoint. Errors are underlined as you type and described at the bottom.</li>
+  <li><b>Workspaces.</b> Click 2D to return to the scene; <kbd>Ctrl</kbd>+<kbd>F1</kbd> and <kbd>Ctrl</kbd>+<kbd>F3</kbd> also switch between 2D and Script.</li>
+</ol>
+<p>The arrow icons in the left margin of the picture mark functions that override one from a parent class (`_physics_process`). A green connection icon there would mark a function connected to a signal in the editor.</p>
+:::note
+<p><kbd>F1</kbd>, or Help → Search Help, opens the built-in class reference. It is complete, offline, and matches your Godot version exactly. Looking up a class there (its properties, methods, signals and a description) is the single most useful habit in Godot.</p>
+:::
+
+<h2>6. Collision layers and masks</h2>
+:::editors settings_2d_physics,inspector_layers Naming the layers in Project Settings (left); ticking them on the player's Hurtbox in the Inspector (right).
+<ol class="steps">
+  <li>Project → Project Settings → General → Layer Names → 2D Physics. Type a name beside each layer you use. This project names six.</li>
+  <li>Select a physics node (a body or an area). In the Inspector, find <b>Collision</b> under `CollisionObject2D`.</li>
+  <li><b>Layer</b>: the squares this node is <i>on</i>. <b>Mask</b>: the squares it <i>looks at</i>. Click a square to toggle it; hover to see the name you gave it. The three dots open a list with names.</li>
+  <li>The Hurtbox in the picture is on layer 4 (`player_hurtbox`) and looks at nothing: it only needs to be found by enemy attacks.</li>
+</ol>
+:::note
+<p>A shape with no collision at all is the most common beginner bug, and it is nearly always one of three things: the node has no `CollisionShape2D` child (the editor shows a yellow warning triangle beside it), the shape has no <b>Shape</b> resource assigned, or layer and mask don't match on both sides. Debug → Visible Collision Shapes shows the first two at a glance.</p>
+:::
+
+<h2>7. Signals</h2>
+:::editor signals_dock The Signals tab for the player's Hurtbox. Its own signal, hit, is listed first, then those it inherits.
+<p>The Signals tab beside the Inspector lists every signal the selected node can emit, grouped by the class that defines it. A script's own `signal` lines appear at the top.</p>
+<ol class="steps">
+  <li>Select a node and open the <b>Signals</b> tab.</li>
+  <li>Double-click a signal (or select it and click <b>Connect...</b>).</li>
+  <li>In the dialog, pick the node whose script should receive it. Godot proposes a function name such as `_on_hurtbox_hit` and creates the function if it doesn't exist.</li>
+  <li>A connection made this way is saved in the scene file and shown with a green icon beside the signal and beside the function in the script.</li>
+</ol>
+<p>This project connects almost every signal in code instead, in `_ready`:</p>
+```gdscript
+hurtbox.hit.connect(_on_hit)
+```
+<table>
+  <thead><tr><th>Connect in</th><th>Good for</th><th>Trade-off</th></tr></thead>
+  <tbody>
+    <tr><td>The editor</td><td>Buttons and one-off wiring inside a scene</td><td>Visible in the Signals tab; easy to miss when reading the script</td></tr>
+    <tr class="chosen"><td>Code (used here)</td><td>Nodes created at runtime, the `Events` bus, anything you want to read in one place</td><td>All in the script; nothing shows in the Signals tab until the game runs</td></tr>
+  </tbody>
+</table>
+
+<h2>8. Bring in art and sound</h2>
+:::editors filesystem_dock_file,import_dock A PNG selected in the FileSystem dock (left) and its settings in the Import tab (right).
+<ol class="steps">
+  <li>Copy files into the project folder with your file manager, or drag them onto the FileSystem dock. Godot notices and imports them.</li>
+  <li>Select a file in the FileSystem dock and open the <b>Import</b> tab (beside the Scene tab).</li>
+  <li>Change a setting, such as a sound's loop mode or a font's antialiasing, and click <b>Reimport</b> at the bottom.</li>
+  <li>Each file's settings are saved beside it as `name.png.import`. Commit those files.</li>
+</ol>
+:::editor settings_textures The project-wide default filter, under Rendering → Textures. Nearest keeps pixel art sharp.
+<p>For pixel art you rarely touch per-file settings. One project setting, shown above, makes every texture use the Nearest filter.</p>
+
+<h2>9. Animations from a sprite sheet</h2>
+:::editor spriteframes Selecting an AnimatedSprite2D opens the SpriteFrames panel at the bottom.
+<ol>
+  <li><b>The sprite node</b> selected in the Scene dock.</li>
+  <li><b>The SpriteFrames panel.</b> Animations are listed on the left (`idle`, `idle_left`, `slash_down`, ...); the frames of the selected one on the right.</li>
+  <li><b>The Inspector</b>: the `Sprite Frames` property holds the resource, and `Animation` chooses which one shows in the editor.</li>
+</ol>
+<p>To build an animation by hand:</p>
+<ol class="steps">
+  <li>Add an `AnimatedSprite2D`. In the Inspector, click the empty <b>Sprite Frames</b> slot → New SpriteFrames, then click it again to open the panel.</li>
+  <li>Use the first button above the animation list to add an animation; double-click its name to rename it.</li>
+  <li>Click the grid icon above the frames (<b>Add frames from sprite sheet</b>), choose the PNG, set how many columns and rows it has, click the frames you want in order, and add them.</li>
+  <li>Set the speed (FPS) beside the animation list, and toggle looping with the loop button next to it.</li>
+  <li>Press the play button in the panel to preview.</li>
+</ol>
+<p>This project's `player_frames.tres` was built by a script instead (see <a href="#player">the player chapter</a>), because ten sheets with the same layout are quicker to describe in a table than to click through. The result is the same resource and opens in this panel.</p>
+
+<h2>10. Scenes inside scenes, and inherited scenes</h2>
+:::editor inherited_scene bat.tscn, a scene inherited from enemy.tscn.
+<ol>
+  <li><b>Inherited nodes</b> are shown in a different colour: they belong to `enemy.tscn`. You can change their properties here but not delete or rename them.</li>
+  <li><b>What this scene adds</b> is one value: `Stats` points at `bat.tres`.</li>
+</ol>
+<p>Two ways to reuse a scene:</p>
+<ul>
+  <li><b>Instance it as a child.</b> Drag a `.tscn` from the FileSystem dock into the Scene dock, or use the chain-link button beside the <b>+</b> (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>A</kbd>). `game.tscn` holds the player, the HUD and the pause menu this way. Right-click an instance → <b>Editable Children</b> to reach inside it.</li>
+  <li><b>Inherit from it.</b> Scene → New Inherited Scene, and pick the base. The new scene is "the base, plus changes". All ten enemies are made this way from `enemy.tscn`.</li>
+</ul>
+:::editors scene_dock_game,inspector_dungeon game.tscn: the Dungeon node (left) and its exported lists of room templates and bosses in the Inspector (right).
+<p>An `@export var combat_templates: Array[PackedScene]` shows up as a list you can open and drag scene files into. Adding a room layout or a boss to the game is done here, without touching code.</p>
+
+<h2>11. Room templates and the room scene</h2>
+:::editor template A room template: nothing but spawn points.
+<ol>
+  <li><b>Spawn points</b>, named Enemy or Prop by the tool that generated them.</li>
+  <li><b>Where they are</b> in the room. Select one and drag it with the Move tool (<kbd>W</kbd>) to change the layout.</li>
+  <li><b>Kind and Options.</b> Click the array to list the scenes this point picks from; drag more in from the FileSystem dock.</li>
+</ol>
+:::editor room_scene room.tscn with the Walls node selected.
+<ol>
+  <li><b>The room's nodes</b>: Background, Floor, Walls with eight shapes, Doors, Sorted, FrontWalls, Trigger.</li>
+  <li><b>The shapes</b> drawn over the room image. The tinted area is the Trigger; the outlined rectangles at the edges are the wall segments, with a gap in the middle of each side where a door can be.</li>
+</ol>
+<p>To edit a collision shape: select the `CollisionShape2D`, then drag the round handles in the viewport, or type a size in the Inspector under <b>Shape</b>.</p>
+
+<h2>12. UI scenes and the theme</h2>
+:::editor hud_scene hud.tscn with the health bar selected.
+<ol>
+  <li><b>Control nodes</b> have green icons. All UI is made of these.</li>
+  <li><b>The purple outline</b> is the game's 640 × 360 screen. The bars sit at its top left, the coin and potion counters at the bottom left.</li>
+  <li><b>The Inspector</b> for a `TextureProgressBar`: the textures for the empty and filled bar, the value range, and further down the <b>Layout</b> section with anchors and offsets.</li>
+</ol>
+<p>With a Control selected, the toolbar above the viewport gains an <b>anchor preset</b> button: choose Top Left, Bottom Right, Full Rect and so on, and Godot sets the anchors for you. A control anchored to the bottom left keeps its distance from that corner at any screen size.</p>
+:::editor theme_editor Double-clicking ui/theme.tres opens the Theme panel.
+<ol>
+  <li><b>The Theme panel.</b> The left shows a live preview of standard controls drawn with this theme; the right lists the colours, fonts and style boxes for the type chosen at the top (here `Button`).</li>
+</ol>
+<p>Assign a theme to the top node of a UI scene (Inspector → Theme) and every control under it uses it.</p>
+
+<h2>13. Project settings you will use</h2>
+:::editor settings_window Project → Project Settings → General → Display → Window: the game's resolution.
+<p>The General tab is a tree of categories on the left and their settings on the right. <b>Filter Settings</b> at the top searches all of them; <b>Advanced Settings</b> reveals the less common ones (the stretch settings are among those).</p>
+:::editor settings_input_map The Input Map tab: actions, and the inputs bound to each.
+<ol class="steps">
+  <li>Project → Project Settings → <b>Input Map</b>.</li>
+  <li>Type a name in <b>Add New Action</b> and press <kbd>Enter</kbd>.</li>
+  <li>Click the <b>+</b> at the right of the action. A dialog listens: press the key, click the mouse button, or press the controller button you want. Confirm.</li>
+  <li>Repeat for every device. `move_up` here has W, the up arrow, the left stick and the D-pad.</li>
+  <li>The number beside the action is its deadzone, for analogue sticks.</li>
+</ol>
+:::editor settings_autoload The Globals tab → Autoload: the five scripts loaded at startup.
+<ol class="steps">
+  <li>Project → Project Settings → <b>Globals</b> → Autoload.</li>
+  <li>Click the folder icon, choose the script (or scene), give it a name, and add it.</li>
+  <li>The name becomes a global: `Events`, `Run`, `Save`, `Sfx`, `Music`. Order matters when one uses another at start; the arrows at the right reorder them.</li>
+</ol>
+
+<h2>14. Shaders and audio buses</h2>
+:::editor shader_editor Double-clicking a .gdshader file opens it in the Shader Editor at the bottom.
+<ol class="steps">
+  <li>Right-click a folder in the FileSystem dock → Create New → Resource → <b>Shader</b>. Choose mode <b>Canvas Item</b> for 2D.</li>
+  <li>Select the node that should use it. In the Inspector, under `CanvasItem` → <b>Material</b>, click the empty slot → New ShaderMaterial.</li>
+  <li>Click the new material to expand it, and drag the shader file onto its <b>Shader</b> slot.</li>
+  <li>The shader's uniforms appear under <b>Shader Parameters</b>. Change one and the viewport updates at once, even for effects that use `TIME`.</li>
+</ol>
+:::editor audio_buses The Audio panel.
+<ol>
+  <li><b>One strip per bus.</b> Master, and the two this project adds: Music and SFX. Each has a volume slider, Solo/Mute/Bypass buttons, a list of effects, and at the bottom the bus it sends to.</li>
+</ol>
+<p><b>Add Bus</b> creates one; double-click its name to rename it. The layout is saved to `default_bus_layout.tres`. While the game runs, the meters move, which is the quickest way to see whether a sound is playing and on which bus.</p>
+
+<h2>15. Debugging a running game</h2>
+:::editor menu_debug The Debug menu.
+<ul>
+  <li><b>Visible Collision Shapes</b> draws every body and area while the game runs. Turn it on whenever a hit or a wall misbehaves.</li>
+  <li><b>The Remote tab.</b> While the game runs, the Scene dock gains Local and Remote tabs. Remote shows the live tree: click any node to see its current values in the Inspector, and change them while playing.</li>
+  <li><b>Output</b> (bottom panel) shows `print()` and errors. An error line names the script and line; click it to go there.</li>
+  <li><b>Breakpoints.</b> Click left of a line number in the script editor. The game pauses there; the <b>Debugger</b> panel shows the call stack and every local variable, with buttons to step line by line.</li>
+  <li><b>Debugger → Errors</b> collects warnings and errors that scrolled past in Output. <b>Debugger → Monitors</b> graphs frame time, physics time and object counts.</li>
+  <li><b>Synchronize Scene Changes</b> and <b>Synchronize Script Changes</b> (ticked in the picture) push edits into the running game, so many changes need no restart.</li>
+</ul>
+
+<h2>16. Export a build</h2>
+:::editor dialog_export Project → Export, with this project's Windows preset.
+<ol class="steps">
+  <li>Once per Godot version: Editor → Manage Export Templates → Download and Install.</li>
+  <li>Project → <b>Export</b> → Add... → choose a platform. A preset appears in the list on the left.</li>
+  <li><b>Export Path</b> is where the build goes. <b>Embed PCK</b> packs the game's data into the executable, for a single file.</li>
+  <li>The <b>Resources</b> tab chooses what is included. This project exports everything except `tests/*` and `tools/*`.</li>
+  <li><b>Export Project...</b> writes the build. The presets are saved in `export_presets.cfg`.</li>
+</ol>
+
+<h2>Keys worth learning</h2>
+<table>
+  <thead><tr><th>Key</th><th>Does</th></tr></thead>
+  <tbody>
+    <tr><td><kbd>F5</kbd> / <kbd>F6</kbd> / <kbd>F8</kbd></td><td>Run project / run this scene / stop</td></tr>
+    <tr><td><kbd>Ctrl</kbd>+<kbd>A</kbd></td><td>Add a child node</td></tr>
+    <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>A</kbd></td><td>Instance a scene as a child</td></tr>
+    <tr><td><kbd>Ctrl</kbd>+<kbd>D</kbd></td><td>Duplicate the selected node</td></tr>
+    <tr><td><kbd>F2</kbd></td><td>Rename</td></tr>
+    <tr><td><kbd>Q</kbd> <kbd>W</kbd> <kbd>E</kbd> <kbd>S</kbd></td><td>Select, move, rotate, scale tools in the 2D view</td></tr>
+    <tr><td><kbd>F</kbd></td><td>Centre the 2D view on the selection</td></tr>
+    <tr><td><kbd>Ctrl</kbd>+<kbd>S</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Alt</kbd>+<kbd>S</kbd></td><td>Save scene / save all scenes</td></tr>
+    <tr><td><kbd>Ctrl</kbd>+click</td><td>In code: go to definition or documentation</td></tr>
+    <tr><td><kbd>F1</kbd></td><td>Search the built-in help</td></tr>
+    <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd></td><td>Search in all files</td></tr>
+    <tr><td><kbd>Ctrl</kbd>+<kbd>P</kbd></td><td>Quick-open any file by name</td></tr>
+  </tbody>
+</table>
 
 @@chapter gdscript | Foundations | Learning GDScript
 <p class="lede">GDScript is Godot's own language. It looks like Python, has optional static types like TypeScript, and is built around nodes and signals. A working programmer can read it in an hour and write it comfortably in a week.</p>

@@ -118,6 +118,10 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
 figure.shot { margin: 0; max-width: 640px; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: var(--surface); }
 figure.shot img { display: block; width: 100%; height: auto; image-rendering: pixelated; }
 figure.shot figcaption { font-size: .85rem; color: var(--muted); padding: .45rem .8rem; border-top: 1px solid var(--line); }
+figure.shot.editor { max-width: 100%; width: fit-content; background: var(--sunken); }
+figure.shot.editor img { image-rendering: auto; width: auto; height: auto; }
+figure.shot.editor .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: flex-start; }
+figure.shot.editor .row img { min-width: 0; flex: 0 1 auto; }
 .tree { font-family: var(--font-mono); font-size: .8rem; line-height: 1.45; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: .85rem 1rem; overflow-x: auto; white-space: pre; margin: 0; }
 .steps { counter-reset: step; list-style: none; padding-left: 0; }
 .steps > li { counter-increment: step; padding-left: 2.1rem; position: relative; }

@@ -215,6 +215,7 @@ void fragment() {
 :::src ui/vignette.gdshader
 
 <h2>Attaching a shader</h2>
+:::editor shader_editor The torchlight shader open in the Shader Editor.
 <table>
   <thead><tr><th>Way</th><th>Used for</th><th>Notes</th></tr></thead>
   <tbody>

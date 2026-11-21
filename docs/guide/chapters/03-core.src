@@ -3,6 +3,7 @@
 :::uses Project Settings | stretch mode | texture filter | Input Map | collision layers | autoloads
 
 <h2>Screen: a small picture, scaled up</h2>
+:::editor settings_window Where these settings live: Project → Project Settings → General → Display → Window.
 <p>The art was drawn for one room filling a 640 × 360 screen. The game renders at exactly that size and lets Godot enlarge the finished picture to the window.</p>
 <table>
   <thead><tr><th>Setting</th><th>Value</th><th>Effect</th></tr></thead>
@@ -28,6 +29,7 @@
 :::
 
 <h2>Input Map: name the action, not the key</h2>
+:::editor settings_input_map The Input Map tab of Project Settings, with the bindings of the first two actions.
 <p>Code never asks "is W pressed". It asks "is `move_up` pressed", and the Input Map says which keys, mouse buttons, controller buttons and stick directions count as `move_up`.</p>
 <table>
   <thead><tr><th>Action</th><th>Keyboard and mouse</th><th>Controller</th></tr></thead>
@@ -49,6 +51,7 @@ var input := Input.get_vector("move_left", "move_right", "move_up", "move_down")
 :::
 
 <h2>Collision layers: who can touch whom</h2>
+:::editor settings_2d_physics The six layer names, under General → Layer Names → 2D Physics.
 <p>Every physics object is <i>on</i> some layers and <i>looks at</i> others (its mask). A pair interacts when one's mask includes a layer the other is on. Naming the layers in Project Settings makes the checkboxes in the Inspector readable.</p>
 <table>
   <thead><tr><th>Layer</th><th>Name</th><th>On it</th><th>Looked at by</th></tr></thead>
@@ -69,6 +72,7 @@ var input := Input.get_vector("move_left", "move_right", "move_up", "move_down")
 :::
 
 <h2>Autoloads: the five globals</h2>
+:::editor settings_autoload The Autoload list, under the Globals tab.
 <p>Listed under Project Settings → Globals. Godot creates each at startup, before any scene, in this order:</p>
 <table>
   <thead><tr><th>Name</th><th>Job</th><th>Chapter</th></tr></thead>
@@ -136,6 +140,7 @@ Player               [CharacterBody2D]   on layer "player", looks at "world"
 :::
 
 <h2>Animation: sprite sheets to named animations</h2>
+:::editor spriteframes The player's animations in the editor's SpriteFrames panel. See the editor chapter for what the numbers mark.
 <p>Each PNG in `assets/player/` is a strip of 64 × 64 frames. An `AnimatedSprite2D` plays animations from a `SpriteFrames` resource, which is a set of named lists of frames. Each frame is an `AtlasTexture`: a rectangle cut out of a larger image.</p>
 <p>You can build a `SpriteFrames` by hand in the editor's SpriteFrames panel. Here a short tool script does it, so adding a sheet is one line in a table:</p>
 :::src tools/build_player_frames.gd
@@ -172,6 +177,7 @@ Player               [CharacterBody2D]   on layer "player", looks at "world"
 :::shot shapes The same room with Debug → Visible Collision Shapes on, caught mid-slash. The circle in front of the player is the weapon's hit shape; the large tinted area is the room's trigger; furniture shows its solid rectangle.
 
 <h2>The four parts</h2>
+:::editors inspector_hurtbox,signals_dock The player's Hurtbox in the Inspector: its exported Health, Status and Mercy Time (left). Its signals, with hit at the top (right).
 <table>
   <thead><tr><th>Node</th><th>Type</th><th>Job</th></tr></thead>
   <tbody>

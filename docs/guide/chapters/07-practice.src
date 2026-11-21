@@ -33,6 +33,7 @@ _check("moves right at 125 px/s", absf(player.position.x - start.x - 125.0) < 4.
 :::
 
 <h2>What a check cannot see</h2>
+:::editor menu_debug When a check points at a collision problem, the Debug menu's Visible Collision Shapes shows it.
 <p>A headless run draws nothing, so whether something <i>looks</i> right is checked separately. Screenshot scenes run with a window, set up a situation, and save the picture:</p>
 :::src tests/guide_shots.gd#_save,_seconds,_until
 <p>`tests/guide_shots.tscn` took every screenshot in this manual. Others were used during development to look at doors, fights, bosses, menus and shader effects. A check proves the right function ran with the right numbers; a screenshot shows the result to a person.</p>

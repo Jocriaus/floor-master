@@ -4,6 +4,7 @@
 :::shot shop A shop room: one background image, furniture from a template, a doorway on the right made from a strip of the floor.
 
 <h2>The room scene</h2>
+:::editor room_scene The room scene in the editor, with the wall shapes selected.
 ```text dungeon/room.tscn
 Room        [Node2D]        room.gd; y-sort on
 ├─ Background [Sprite2D]    the room image, z -10
@@ -16,6 +17,7 @@ Room        [Node2D]        room.gd; y-sort on
 ```
 
 <h2>Templates: where things may appear</h2>
+:::editor template A template in the editor: only spawn points. The selected one is a Prop point with its list of options in the Inspector.
 <p>The Unity prototype had seven room layouts. Each was a list of spawners: an empty object at a position, with a list of prefabs to choose from at random. Two Node.js scripts in `tools/` read those Unity files and wrote the positions and option lists to JSON; `tools/build_rooms.gd` then built Godot scenes from the JSON. So the layouts are the original ones, converted, not retyped.</p>
 <p>In Godot a spawner is a `Marker2D` (a node that is only a position) with this script:</p>
 :::src dungeon/spawn_point.gd
@@ -142,6 +144,7 @@ Room        [Node2D]        room.gd; y-sort on
 :::shot dissolve Enemies a quarter of a second after dying: their sprites crumble pixel by pixel while coins and damage numbers appear.
 
 <h2>One scene, many stats files</h2>
+:::editor inherited_scene bat.tscn in the editor. The greyed nodes come from enemy.tscn; the only thing set here is Stats.
 ```text actors/enemies/enemy.tscn
 Enemy        [CharacterBody2D]  enemy.gd; on layer "enemy", looks at "world"
 ├─ AnimatedSprite2D

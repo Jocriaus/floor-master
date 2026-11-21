@@ -20,6 +20,7 @@ Run    ──emit──▶ Events.xp_changed ─────────▶ HUD
 :::
 
 <h2>The HUD scene</h2>
+:::editor hud_scene The HUD scene in the editor with the health bar selected.
 <p>UI lives on a `CanvasLayer`, which draws in screen space: it does not move when the camera moves. Inside it everything is a `Control`, positioned by anchors and offsets instead of a plain position.</p>
 <ul>
   <li><b>Anchors</b> say which edges of the parent a control is attached to. The coin counter is anchored to the bottom left, so it stays there at any screen size.</li>
@@ -205,6 +206,7 @@ slash=[{"type": "mouse", "button": 1}, {"type": "key", "code": 74}, {"type": "jo
 <p>The preview is an ordinary `AnimatedSprite2D` inside the UI. The six colour schemes are two numbers each (a hue turn and a saturation) handed to the character's shader, which the game then uses for the player too.</p>
 
 <h2>Exporting a build</h2>
+:::editor dialog_export The export dialog with this project's Windows preset.
 <ol>
   <li>Editor → Manage Export Templates → Download and Install (once per Godot version).</li>
   <li>Project → Export → Add → Windows Desktop. The preset is saved in `export_presets.cfg`, which is committed.</li>
@@ -220,6 +222,7 @@ slash=[{"type": "mouse", "button": 1}, {"type": "key", "code": 74}, {"type": "jo
 :::uses AudioStreamPlayer | audio buses | AudioServer | linear_to_db() | Tween | node_added
 
 <h2>Buses</h2>
+:::editor audio_buses The three buses in the editor's Audio panel.
 <p>An audio bus is a channel that sounds are routed through, like a mixing desk. `default_bus_layout.tres` defines two that feed the Master bus: `Music` and `SFX`. Each settings slider sets one bus's volume.</p>
 :::src autoload/save.gd#apply_display_and_sound,_set_bus
 :::why

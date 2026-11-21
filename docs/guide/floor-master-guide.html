@@ -118,6 +118,10 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
 figure.shot { margin: 0; max-width: 640px; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: var(--surface); }
 figure.shot img { display: block; width: 100%; height: auto; image-rendering: pixelated; }
 figure.shot figcaption { font-size: .85rem; color: var(--muted); padding: .45rem .8rem; border-top: 1px solid var(--line); }
+figure.shot.editor { max-width: 100%; width: fit-content; background: var(--sunken); }
+figure.shot.editor img { image-rendering: auto; width: auto; height: auto; }
+figure.shot.editor .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: flex-start; }
+figure.shot.editor .row img { min-width: 0; flex: 0 1 auto; }
 .tree { font-family: var(--font-mono); font-size: .8rem; line-height: 1.45; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: .85rem 1rem; overflow-x: auto; white-space: pre; margin: 0; }
 .steps { counter-reset: step; list-style: none; padding-left: 0; }
 .steps > li { counter-increment: step; padding-left: 2.1rem; position: relative; }
@@ -377,6 +381,8 @@ extends Resource
 <h1>The editor</h1>
 <p class="lede">Godot is one download of about 100 MB with no installer and no account. This chapter gets it running and names the panels the rest of the manual refers to.</p>
 
+<p>This chapter is the short version. <a href="#editor-steps">The editor, step by step</a> follows it with pictures of every panel and dialog and the exact clicks for each everyday job.</p>
+
 <h2>Install</h2>
 <ol>
   <li>Download the current stable Godot 4 (this game was built with 4.7) from <a href="https://godotengine.org/download">godotengine.org/download</a>. Take the standard build. The ".NET" build is only for C#.</li>
@@ -446,6 +452,260 @@ extends Resource
 /android/
 /build/</code></pre></figure>
 <aside class="lens backend"><b>Backend lens</b><p>Scenes are text, so they diff and merge. A <code>.tscn</code> file reads like an INI file listing nodes and their non-default properties. Reviewing a scene change in a pull request is possible, and reading one is a good way to see what the editor did when you clicked something.</p></aside>
+
+
+</section>
+
+<section class="chapter" id="editor-steps" data-part="Foundations" data-title="The editor, step by step">
+<div class="eyebrow">Foundations</div>
+<h1>The editor, step by step</h1>
+<p class="lede">This chapter shows where everything is and how each everyday job is done, with pictures of this project open in Godot 4.7. Later chapters say things like "set the mask in the Inspector" or "add it to the Input Map"; this is where to look up what that means on screen.</p>
+<aside class="lens note"><b>Note</b><p>The pictures were taken from the real project by a script, with the editor at 150% display scale and its default dark theme. Your panels may be arranged or sized differently; the names are the same. Numbered boxes on a picture match the numbered list under it.</p></aside>
+
+<h2>1. The window</h2>
+<figure class="shot editor"><img src="editor/tour.png" width="1600" height="839" style="max-width:min(100%,1067px)" loading="lazy" alt="The player scene open in the editor."><figcaption>The player scene open in the editor.</figcaption></figure>
+<ol>
+  <li><b>Scene dock.</b> The node tree of the scene you are editing. This is where you add, rename, reorder and delete nodes.</li>
+  <li><b>FileSystem dock.</b> The project folder, <code>res://</code>. Double-click a scene or script to open it; drag files from here into the Scene dock, the viewport or an Inspector field.</li>
+  <li><b>Viewport.</b> The scene itself. Here the player's sprite is surrounded by the shapes of its body, hurtbox and two hitboxes. Scroll to zoom, drag with the middle mouse button to pan.</li>
+  <li><b>Inspector.</b> Every property of the selected node or resource. The <b>Signals</b> tab beside it lists what the node can emit.</li>
+  <li><b>Workspaces.</b> Switch the centre of the window between the 2D view, the 3D view, the script editor, the running game and the asset library.</li>
+  <li><b>Run buttons.</b> Run the project (<kbd>F5</kbd>), pause, stop (<kbd>F8</kbd>), and run only the scene you are editing (<kbd>F6</kbd>).</li>
+  <li><b>Scene tabs.</b> One per open scene. The <b>+</b> starts a new one.</li>
+  <li><b>Bottom panel.</b> Output (prints and errors), Debugger, Audio (the buses), Animation and the Shader Editor. Other panels appear here when you select something that needs them, such as SpriteFrames or Theme.</li>
+</ol>
+
+<h2>2. Open the project and run it</h2>
+<ol class="steps">
+  <li>Start Godot. The Project Manager lists your projects. Click <b>Import</b>, browse to the project's <code>project.godot</code>, and open it.</li>
+  <li>The first time, Godot imports every image and sound. A progress bar shows; it takes a few seconds.</li>
+  <li>Press <kbd>F5</kbd> (or the first run button). The main scene starts: the title screen.</li>
+  <li>Press <kbd>F8</kbd> to stop.</li>
+  <li>To run one scene alone, open it (double-click <code>game.tscn</code> in the FileSystem dock) and press <kbd>F6</kbd>. This is how most of the work is done: build a scene, run it alone, fix it, repeat.</li>
+</ol>
+<aside class="lens backend"><b>Backend lens</b><p>Which scene is "main" is a project setting: Project → Project Settings → Application → Run → Main Scene. Here it is <code>res://ui/title.tscn</code>.</p></aside>
+
+<h2>3. Make a scene and add nodes</h2>
+<figure class="shot editor"><div class="row"><img src="editor/scene_dock.png" width="410" height="552" style="max-width:min(100%,273px)" loading="lazy" alt="The Scene dock, and the dialog its + button opens."><img src="editor/dialog_add_node.png" width="1217" height="490" style="max-width:min(100%,811px)" loading="lazy" alt="The Scene dock, and the dialog its + button opens."></div><figcaption>The Scene dock, and the dialog its + button opens.</figcaption></figure>
+<ol class="steps">
+  <li>Click the <b>+</b> at the right of the scene tabs for an empty scene. The Scene dock offers quick choices for the root (2D Scene, User Interface, Other Node).</li>
+  <li>To add a child, select the parent and click the <b>+</b> at the top left of the Scene dock, or press <kbd>Ctrl</kbd>+<kbd>A</kbd>. The <b>Create New Node</b> dialog opens.</li>
+  <li>Type part of a class name in <b>Search</b> (<code>area</code>, <code>sprite</code>, <code>collision</code>). The list filters as you type, and the description at the bottom explains the highlighted class. Press <kbd>Enter</kbd> to add it.</li>
+  <li>Double-click a node, or press <kbd>F2</kbd>, to rename it. Names matter: scripts find children by name (<code>$Hurtbox</code>).</li>
+  <li>Drag nodes to reorder them or to give them a new parent.</li>
+  <li><kbd>Ctrl</kbd>+<kbd>S</kbd> saves. The first save asks where; this project keeps a scene beside its script (<code>actors/player/player.tscn</code> and <code>player.gd</code>).</li>
+</ol>
+<p>Reading the Scene dock in the picture:</p>
+<ul>
+  <li>The icon before a name is its type: the blue figure is a <code>CharacterBody2D</code>, the square outline a <code>CollisionShape2D</code>, the plain circle a <code>Node</code>, the dotted square an <code>Area2D</code>.</li>
+  <li>The scroll icon after a name means a script is attached. Click it to open the script.</li>
+  <li>The eye toggles visibility in the editor and in the game.</li>
+  <li>Indentation is parenthood: <code>Hurtbox</code> owns the <code>CollisionShape2D</code> under it.</li>
+  <li>Right-clicking a node gives the jobs you will use most: <b>Attach Script</b>, <b>Change Type</b>, <b>Save Branch as Scene</b> (turn part of a scene into its own file), and <b>Access as Unique Name</b> (so code can find it with <code>%Name</code>).</li>
+</ul>
+<aside class="lens try"><b>Try it</b><p>Open <code>actors/player/player.tscn</code>, select <code>Player</code>, press <kbd>Ctrl</kbd>+<kbd>A</kbd>, add a <code>Sprite2D</code>, and drag <code>icon.svg</code> from the FileSystem dock onto its <b>Texture</b> field in the Inspector. Then close the scene without saving.</p></aside>
+
+<h2>4. The Inspector</h2>
+<figure class="shot editor"><div class="row"><img src="editor/inspector_player.png" width="410" height="1168" style="max-width:min(100%,273px)" loading="lazy" alt="The Inspector showing the Player node (left) and an enemy stats file (right)."><img src="editor/inspector_stats.png" width="410" height="1168" style="max-width:min(100%,273px)" loading="lazy" alt="The Inspector showing the Player node (left) and an enemy stats file (right)."></div><figcaption>The Inspector showing the Player node (left) and an enemy stats file (right).</figcaption></figure>
+<p>The Inspector shows whatever you last clicked: a node in the Scene dock, or a resource file in the FileSystem dock.</p>
+<ul>
+  <li><b>Sections follow the class chain.</b> For the player, top to bottom: <b>Player</b> (the script's own <code>@export</code> variables: here <code>Stats</code>), then <code>CharacterBody2D</code>, <code>CollisionObject2D</code>, <code>Node2D</code>, <code>CanvasItem</code>, <code>Node</code>. A property lives under the class that defines it, so "where is Position?" is answered by "which class has it?": <code>Node2D</code>, under <b>Transform</b>.</li>
+  <li><b>The round arrow</b> beside a value means it differs from the default. Click it to reset. A quick way to see what a scene changed is to look for these arrows.</li>
+  <li><b>Filter Properties</b> at the top searches by name. Typing <code>mask</code> is faster than opening sections.</li>
+  <li><b>A resource value</b> (like <code>Stats</code>) shows as a slot. Click it to expand the resource in place, or use the arrow at its right for Load, Clear, Make Unique and Save.</li>
+  <li><b>Groups in a resource</b> come from <code>@export_group</code> in its script. In the stats file, <b>Combat</b>, <b>Movement</b>, <b>Body</b>, <b>Spawning</b> and <b>Loot</b> are folded sections; "(5 changes)" counts values that differ from the script's defaults.</li>
+  <li><b>The arrows at the top right</b> go back and forward through what you inspected, like a browser.</li>
+</ul>
+<aside class="lens backend"><b>Backend lens</b><p>The Inspector is a generated admin form for your classes. <code>@export var speed := 75.0</code> in a script is all it takes to get a typed, validated field, saved into the scene or resource file. Ranges, groups and tooltips come from annotations: <code>@export_range(0.0, 1.0)</code>, <code>@export_group("Combat")</code>, and a <code>##</code> comment above the variable.</p></aside>
+
+<h2>5. Attach a script and use the script editor</h2>
+<figure class="shot editor"><img src="editor/dialog_attach_script.png" width="748" height="658" style="max-width:min(100%,499px)" loading="lazy" alt="Right-click a node → Attach Script."><figcaption>Right-click a node → Attach Script.</figcaption></figure>
+<ol class="steps">
+  <li>Right-click a node → <b>Attach Script</b> (or select it and click the scroll icon with a plus at the top of the Scene dock).</li>
+  <li><b>Inherits</b> is filled in from the node's type. A script must extend the type of the node it sits on, or a parent of that type.</li>
+  <li><b>Template</b> offers a starting point; untick it for an empty script.</li>
+  <li><b>Path</b> is where the file goes. Keep it beside the scene.</li>
+  <li><b>Create</b>. The Script workspace opens with the new file.</li>
+</ol>
+<figure class="shot editor"><img src="editor/script_editor.png" width="1600" height="839" style="max-width:min(100%,1067px)" loading="lazy" alt="The Script workspace with player.gd open."><figcaption>The Script workspace with player.gd open.</figcaption></figure>
+<ol>
+  <li><b>Open scripts.</b> Click to switch. Below it, the list of functions in the current script; click one to jump to it.</li>
+  <li><b>The code.</b> Useful here: <kbd>Ctrl</kbd>+click any name to jump to its definition or its documentation; <kbd>Ctrl</kbd>+<kbd>Space</kbd> for completion; <kbd>Ctrl</kbd>+<kbd>K</kbd> to comment lines; click left of a line number to set a breakpoint. Errors are underlined as you type and described at the bottom.</li>
+  <li><b>Workspaces.</b> Click 2D to return to the scene; <kbd>Ctrl</kbd>+<kbd>F1</kbd> and <kbd>Ctrl</kbd>+<kbd>F3</kbd> also switch between 2D and Script.</li>
+</ol>
+<p>The arrow icons in the left margin of the picture mark functions that override one from a parent class (<code>_physics_process</code>). A green connection icon there would mark a function connected to a signal in the editor.</p>
+<aside class="lens note"><b>Note</b><p><kbd>F1</kbd>, or Help → Search Help, opens the built-in class reference. It is complete, offline, and matches your Godot version exactly. Looking up a class there (its properties, methods, signals and a description) is the single most useful habit in Godot.</p></aside>
+
+<h2>6. Collision layers and masks</h2>
+<figure class="shot editor"><div class="row"><img src="editor/settings_2d_physics.png" width="1062" height="660" style="max-width:min(100%,708px)" loading="lazy" alt="Naming the layers in Project Settings (left); ticking them on the player's Hurtbox in the Inspector (right)."><img src="editor/inspector_layers.png" width="410" height="1168" style="max-width:min(100%,273px)" loading="lazy" alt="Naming the layers in Project Settings (left); ticking them on the player's Hurtbox in the Inspector (right)."></div><figcaption>Naming the layers in Project Settings (left); ticking them on the player's Hurtbox in the Inspector (right).</figcaption></figure>
+<ol class="steps">
+  <li>Project → Project Settings → General → Layer Names → 2D Physics. Type a name beside each layer you use. This project names six.</li>
+  <li>Select a physics node (a body or an area). In the Inspector, find <b>Collision</b> under <code>CollisionObject2D</code>.</li>
+  <li><b>Layer</b>: the squares this node is <i>on</i>. <b>Mask</b>: the squares it <i>looks at</i>. Click a square to toggle it; hover to see the name you gave it. The three dots open a list with names.</li>
+  <li>The Hurtbox in the picture is on layer 4 (<code>player_hurtbox</code>) and looks at nothing: it only needs to be found by enemy attacks.</li>
+</ol>
+<aside class="lens note"><b>Note</b><p>A shape with no collision at all is the most common beginner bug, and it is nearly always one of three things: the node has no <code>CollisionShape2D</code> child (the editor shows a yellow warning triangle beside it), the shape has no <b>Shape</b> resource assigned, or layer and mask don't match on both sides. Debug → Visible Collision Shapes shows the first two at a glance.</p></aside>
+
+<h2>7. Signals</h2>
+<figure class="shot editor"><img src="editor/signals_dock.png" width="410" height="1168" style="max-width:min(100%,273px)" loading="lazy" alt="The Signals tab for the player's Hurtbox. Its own signal, hit, is listed first, then those it inherits."><figcaption>The Signals tab for the player's Hurtbox. Its own signal, hit, is listed first, then those it inherits.</figcaption></figure>
+<p>The Signals tab beside the Inspector lists every signal the selected node can emit, grouped by the class that defines it. A script's own <code>signal</code> lines appear at the top.</p>
+<ol class="steps">
+  <li>Select a node and open the <b>Signals</b> tab.</li>
+  <li>Double-click a signal (or select it and click <b>Connect...</b>).</li>
+  <li>In the dialog, pick the node whose script should receive it. Godot proposes a function name such as <code>_on_hurtbox_hit</code> and creates the function if it doesn't exist.</li>
+  <li>A connection made this way is saved in the scene file and shown with a green icon beside the signal and beside the function in the script.</li>
+</ol>
+<p>This project connects almost every signal in code instead, in <code>_ready</code>:</p>
+<figure class="code"><figcaption><span>gdscript</span><button class="copy" type="button">Copy</button></figcaption><pre><code class="language-gdscript">hurtbox.hit.connect(_on_hit)</code></pre></figure>
+<div class="table-wrap"><table>
+  <thead><tr><th>Connect in</th><th>Good for</th><th>Trade-off</th></tr></thead>
+  <tbody>
+    <tr><td>The editor</td><td>Buttons and one-off wiring inside a scene</td><td>Visible in the Signals tab; easy to miss when reading the script</td></tr>
+    <tr class="chosen"><td>Code (used here)</td><td>Nodes created at runtime, the <code>Events</code> bus, anything you want to read in one place</td><td>All in the script; nothing shows in the Signals tab until the game runs</td></tr>
+  </tbody>
+</table></div>
+
+<h2>8. Bring in art and sound</h2>
+<figure class="shot editor"><div class="row"><img src="editor/filesystem_dock_file.png" width="410" height="552" style="max-width:min(100%,273px)" loading="lazy" alt="A PNG selected in the FileSystem dock (left) and its settings in the Import tab (right)."><img src="editor/import_dock.png" width="410" height="552" style="max-width:min(100%,273px)" loading="lazy" alt="A PNG selected in the FileSystem dock (left) and its settings in the Import tab (right)."></div><figcaption>A PNG selected in the FileSystem dock (left) and its settings in the Import tab (right).</figcaption></figure>
+<ol class="steps">
+  <li>Copy files into the project folder with your file manager, or drag them onto the FileSystem dock. Godot notices and imports them.</li>
+  <li>Select a file in the FileSystem dock and open the <b>Import</b> tab (beside the Scene tab).</li>
+  <li>Change a setting, such as a sound's loop mode or a font's antialiasing, and click <b>Reimport</b> at the bottom.</li>
+  <li>Each file's settings are saved beside it as <code>name.png.import</code>. Commit those files.</li>
+</ol>
+<figure class="shot editor"><img src="editor/settings_textures.png" width="1062" height="660" style="max-width:min(100%,708px)" loading="lazy" alt="The project-wide default filter, under Rendering → Textures. Nearest keeps pixel art sharp."><figcaption>The project-wide default filter, under Rendering → Textures. Nearest keeps pixel art sharp.</figcaption></figure>
+<p>For pixel art you rarely touch per-file settings. One project setting, shown above, makes every texture use the Nearest filter.</p>
+
+<h2>9. Animations from a sprite sheet</h2>
+<figure class="shot editor"><img src="editor/spriteframes.png" width="1600" height="839" style="max-width:min(100%,1067px)" loading="lazy" alt="Selecting an AnimatedSprite2D opens the SpriteFrames panel at the bottom."><figcaption>Selecting an AnimatedSprite2D opens the SpriteFrames panel at the bottom.</figcaption></figure>
+<ol>
+  <li><b>The sprite node</b> selected in the Scene dock.</li>
+  <li><b>The SpriteFrames panel.</b> Animations are listed on the left (<code>idle</code>, <code>idle_left</code>, <code>slash_down</code>, ...); the frames of the selected one on the right.</li>
+  <li><b>The Inspector</b>: the <code>Sprite Frames</code> property holds the resource, and <code>Animation</code> chooses which one shows in the editor.</li>
+</ol>
+<p>To build an animation by hand:</p>
+<ol class="steps">
+  <li>Add an <code>AnimatedSprite2D</code>. In the Inspector, click the empty <b>Sprite Frames</b> slot → New SpriteFrames, then click it again to open the panel.</li>
+  <li>Use the first button above the animation list to add an animation; double-click its name to rename it.</li>
+  <li>Click the grid icon above the frames (<b>Add frames from sprite sheet</b>), choose the PNG, set how many columns and rows it has, click the frames you want in order, and add them.</li>
+  <li>Set the speed (FPS) beside the animation list, and toggle looping with the loop button next to it.</li>
+  <li>Press the play button in the panel to preview.</li>
+</ol>
+<p>This project's <code>player_frames.tres</code> was built by a script instead (see <a href="#player">the player chapter</a>), because ten sheets with the same layout are quicker to describe in a table than to click through. The result is the same resource and opens in this panel.</p>
+
+<h2>10. Scenes inside scenes, and inherited scenes</h2>
+<figure class="shot editor"><img src="editor/inherited_scene.png" width="1600" height="839" style="max-width:min(100%,1067px)" loading="lazy" alt="bat.tscn, a scene inherited from enemy.tscn."><figcaption>bat.tscn, a scene inherited from enemy.tscn.</figcaption></figure>
+<ol>
+  <li><b>Inherited nodes</b> are shown in a different colour: they belong to <code>enemy.tscn</code>. You can change their properties here but not delete or rename them.</li>
+  <li><b>What this scene adds</b> is one value: <code>Stats</code> points at <code>bat.tres</code>.</li>
+</ol>
+<p>Two ways to reuse a scene:</p>
+<ul>
+  <li><b>Instance it as a child.</b> Drag a <code>.tscn</code> from the FileSystem dock into the Scene dock, or use the chain-link button beside the <b>+</b> (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>A</kbd>). <code>game.tscn</code> holds the player, the HUD and the pause menu this way. Right-click an instance → <b>Editable Children</b> to reach inside it.</li>
+  <li><b>Inherit from it.</b> Scene → New Inherited Scene, and pick the base. The new scene is "the base, plus changes". All ten enemies are made this way from <code>enemy.tscn</code>.</li>
+</ul>
+<figure class="shot editor"><div class="row"><img src="editor/scene_dock_game.png" width="410" height="552" style="max-width:min(100%,273px)" loading="lazy" alt="game.tscn: the Dungeon node (left) and its exported lists of room templates and bosses in the Inspector (right)."><img src="editor/inspector_dungeon.png" width="410" height="1168" style="max-width:min(100%,273px)" loading="lazy" alt="game.tscn: the Dungeon node (left) and its exported lists of room templates and bosses in the Inspector (right)."></div><figcaption>game.tscn: the Dungeon node (left) and its exported lists of room templates and bosses in the Inspector (right).</figcaption></figure>
+<p>An <code>@export var combat_templates: Array[PackedScene]</code> shows up as a list you can open and drag scene files into. Adding a room layout or a boss to the game is done here, without touching code.</p>
+
+<h2>11. Room templates and the room scene</h2>
+<figure class="shot editor"><img src="editor/template.png" width="1600" height="839" style="max-width:min(100%,1067px)" loading="lazy" alt="A room template: nothing but spawn points."><figcaption>A room template: nothing but spawn points.</figcaption></figure>
+<ol>
+  <li><b>Spawn points</b>, named Enemy or Prop by the tool that generated them.</li>
+  <li><b>Where they are</b> in the room. Select one and drag it with the Move tool (<kbd>W</kbd>) to change the layout.</li>
+  <li><b>Kind and Options.</b> Click the array to list the scenes this point picks from; drag more in from the FileSystem dock.</li>
+</ol>
+<figure class="shot editor"><img src="editor/room_scene.png" width="1600" height="839" style="max-width:min(100%,1067px)" loading="lazy" alt="room.tscn with the Walls node selected."><figcaption>room.tscn with the Walls node selected.</figcaption></figure>
+<ol>
+  <li><b>The room's nodes</b>: Background, Floor, Walls with eight shapes, Doors, Sorted, FrontWalls, Trigger.</li>
+  <li><b>The shapes</b> drawn over the room image. The tinted area is the Trigger; the outlined rectangles at the edges are the wall segments, with a gap in the middle of each side where a door can be.</li>
+</ol>
+<p>To edit a collision shape: select the <code>CollisionShape2D</code>, then drag the round handles in the viewport, or type a size in the Inspector under <b>Shape</b>.</p>
+
+<h2>12. UI scenes and the theme</h2>
+<figure class="shot editor"><img src="editor/hud_scene.png" width="1600" height="839" style="max-width:min(100%,1067px)" loading="lazy" alt="hud.tscn with the health bar selected."><figcaption>hud.tscn with the health bar selected.</figcaption></figure>
+<ol>
+  <li><b>Control nodes</b> have green icons. All UI is made of these.</li>
+  <li><b>The purple outline</b> is the game's 640 × 360 screen. The bars sit at its top left, the coin and potion counters at the bottom left.</li>
+  <li><b>The Inspector</b> for a <code>TextureProgressBar</code>: the textures for the empty and filled bar, the value range, and further down the <b>Layout</b> section with anchors and offsets.</li>
+</ol>
+<p>With a Control selected, the toolbar above the viewport gains an <b>anchor preset</b> button: choose Top Left, Bottom Right, Full Rect and so on, and Godot sets the anchors for you. A control anchored to the bottom left keeps its distance from that corner at any screen size.</p>
+<figure class="shot editor"><img src="editor/theme_editor.png" width="1600" height="839" style="max-width:min(100%,1067px)" loading="lazy" alt="Double-clicking ui/theme.tres opens the Theme panel."><figcaption>Double-clicking ui/theme.tres opens the Theme panel.</figcaption></figure>
+<ol>
+  <li><b>The Theme panel.</b> The left shows a live preview of standard controls drawn with this theme; the right lists the colours, fonts and style boxes for the type chosen at the top (here <code>Button</code>).</li>
+</ol>
+<p>Assign a theme to the top node of a UI scene (Inspector → Theme) and every control under it uses it.</p>
+
+<h2>13. Project settings you will use</h2>
+<figure class="shot editor"><img src="editor/settings_window.png" width="1062" height="660" style="max-width:min(100%,708px)" loading="lazy" alt="Project → Project Settings → General → Display → Window: the game's resolution."><figcaption>Project → Project Settings → General → Display → Window: the game's resolution.</figcaption></figure>
+<p>The General tab is a tree of categories on the left and their settings on the right. <b>Filter Settings</b> at the top searches all of them; <b>Advanced Settings</b> reveals the less common ones (the stretch settings are among those).</p>
+<figure class="shot editor"><img src="editor/settings_input_map.png" width="1062" height="660" style="max-width:min(100%,708px)" loading="lazy" alt="The Input Map tab: actions, and the inputs bound to each."><figcaption>The Input Map tab: actions, and the inputs bound to each.</figcaption></figure>
+<ol class="steps">
+  <li>Project → Project Settings → <b>Input Map</b>.</li>
+  <li>Type a name in <b>Add New Action</b> and press <kbd>Enter</kbd>.</li>
+  <li>Click the <b>+</b> at the right of the action. A dialog listens: press the key, click the mouse button, or press the controller button you want. Confirm.</li>
+  <li>Repeat for every device. <code>move_up</code> here has W, the up arrow, the left stick and the D-pad.</li>
+  <li>The number beside the action is its deadzone, for analogue sticks.</li>
+</ol>
+<figure class="shot editor"><img src="editor/settings_autoload.png" width="1062" height="660" style="max-width:min(100%,708px)" loading="lazy" alt="The Globals tab → Autoload: the five scripts loaded at startup."><figcaption>The Globals tab → Autoload: the five scripts loaded at startup.</figcaption></figure>
+<ol class="steps">
+  <li>Project → Project Settings → <b>Globals</b> → Autoload.</li>
+  <li>Click the folder icon, choose the script (or scene), give it a name, and add it.</li>
+  <li>The name becomes a global: <code>Events</code>, <code>Run</code>, <code>Save</code>, <code>Sfx</code>, <code>Music</code>. Order matters when one uses another at start; the arrows at the right reorder them.</li>
+</ol>
+
+<h2>14. Shaders and audio buses</h2>
+<figure class="shot editor"><img src="editor/shader_editor.png" width="1600" height="839" style="max-width:min(100%,1067px)" loading="lazy" alt="Double-clicking a .gdshader file opens it in the Shader Editor at the bottom."><figcaption>Double-clicking a .gdshader file opens it in the Shader Editor at the bottom.</figcaption></figure>
+<ol class="steps">
+  <li>Right-click a folder in the FileSystem dock → Create New → Resource → <b>Shader</b>. Choose mode <b>Canvas Item</b> for 2D.</li>
+  <li>Select the node that should use it. In the Inspector, under <code>CanvasItem</code> → <b>Material</b>, click the empty slot → New ShaderMaterial.</li>
+  <li>Click the new material to expand it, and drag the shader file onto its <b>Shader</b> slot.</li>
+  <li>The shader's uniforms appear under <b>Shader Parameters</b>. Change one and the viewport updates at once, even for effects that use <code>TIME</code>.</li>
+</ol>
+<figure class="shot editor"><img src="editor/audio_buses.png" width="1600" height="839" style="max-width:min(100%,1067px)" loading="lazy" alt="The Audio panel."><figcaption>The Audio panel.</figcaption></figure>
+<ol>
+  <li><b>One strip per bus.</b> Master, and the two this project adds: Music and SFX. Each has a volume slider, Solo/Mute/Bypass buttons, a list of effects, and at the bottom the bus it sends to.</li>
+</ol>
+<p><b>Add Bus</b> creates one; double-click its name to rename it. The layout is saved to <code>default_bus_layout.tres</code>. While the game runs, the meters move, which is the quickest way to see whether a sound is playing and on which bus.</p>
+
+<h2>15. Debugging a running game</h2>
+<figure class="shot editor"><img src="editor/menu_debug.png" width="489" height="465" style="max-width:min(100%,326px)" loading="lazy" alt="The Debug menu."><figcaption>The Debug menu.</figcaption></figure>
+<ul>
+  <li><b>Visible Collision Shapes</b> draws every body and area while the game runs. Turn it on whenever a hit or a wall misbehaves.</li>
+  <li><b>The Remote tab.</b> While the game runs, the Scene dock gains Local and Remote tabs. Remote shows the live tree: click any node to see its current values in the Inspector, and change them while playing.</li>
+  <li><b>Output</b> (bottom panel) shows <code>print()</code> and errors. An error line names the script and line; click it to go there.</li>
+  <li><b>Breakpoints.</b> Click left of a line number in the script editor. The game pauses there; the <b>Debugger</b> panel shows the call stack and every local variable, with buttons to step line by line.</li>
+  <li><b>Debugger → Errors</b> collects warnings and errors that scrolled past in Output. <b>Debugger → Monitors</b> graphs frame time, physics time and object counts.</li>
+  <li><b>Synchronize Scene Changes</b> and <b>Synchronize Script Changes</b> (ticked in the picture) push edits into the running game, so many changes need no restart.</li>
+</ul>
+
+<h2>16. Export a build</h2>
+<figure class="shot editor"><img src="editor/dialog_export.png" width="1148" height="630" style="max-width:min(100%,765px)" loading="lazy" alt="Project → Export, with this project's Windows preset."><figcaption>Project → Export, with this project's Windows preset.</figcaption></figure>
+<ol class="steps">
+  <li>Once per Godot version: Editor → Manage Export Templates → Download and Install.</li>
+  <li>Project → <b>Export</b> → Add... → choose a platform. A preset appears in the list on the left.</li>
+  <li><b>Export Path</b> is where the build goes. <b>Embed PCK</b> packs the game's data into the executable, for a single file.</li>
+  <li>The <b>Resources</b> tab chooses what is included. This project exports everything except <code>tests/*</code> and <code>tools/*</code>.</li>
+  <li><b>Export Project...</b> writes the build. The presets are saved in <code>export_presets.cfg</code>.</li>
+</ol>
+
+<h2>Keys worth learning</h2>
+<div class="table-wrap"><table>
+  <thead><tr><th>Key</th><th>Does</th></tr></thead>
+  <tbody>
+    <tr><td><kbd>F5</kbd> / <kbd>F6</kbd> / <kbd>F8</kbd></td><td>Run project / run this scene / stop</td></tr>
+    <tr><td><kbd>Ctrl</kbd>+<kbd>A</kbd></td><td>Add a child node</td></tr>
+    <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>A</kbd></td><td>Instance a scene as a child</td></tr>
+    <tr><td><kbd>Ctrl</kbd>+<kbd>D</kbd></td><td>Duplicate the selected node</td></tr>
+    <tr><td><kbd>F2</kbd></td><td>Rename</td></tr>
+    <tr><td><kbd>Q</kbd> <kbd>W</kbd> <kbd>E</kbd> <kbd>S</kbd></td><td>Select, move, rotate, scale tools in the 2D view</td></tr>
+    <tr><td><kbd>F</kbd></td><td>Centre the 2D view on the selection</td></tr>
+    <tr><td><kbd>Ctrl</kbd>+<kbd>S</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Alt</kbd>+<kbd>S</kbd></td><td>Save scene / save all scenes</td></tr>
+    <tr><td><kbd>Ctrl</kbd>+click</td><td>In code: go to definition or documentation</td></tr>
+    <tr><td><kbd>F1</kbd></td><td>Search the built-in help</td></tr>
+    <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd></td><td>Search in all files</td></tr>
+    <tr><td><kbd>Ctrl</kbd>+<kbd>P</kbd></td><td>Quick-open any file by name</td></tr>
+  </tbody>
+</table></div>
 
 
 </section>
@@ -650,6 +910,7 @@ var enemies: Array[Enemy] = []      # typed: the editor rejects enemies.append("
 <div class="uses"><b>Godot features used</b><span>Project Settings</span><span>stretch mode</span><span>texture filter</span><span>Input Map</span><span>collision layers</span><span>autoloads</span></div>
 
 <h2>Screen: a small picture, scaled up</h2>
+<figure class="shot editor"><img src="editor/settings_window.png" width="1062" height="660" style="max-width:min(100%,708px)" loading="lazy" alt="Where these settings live: Project → Project Settings → General → Display → Window."><figcaption>Where these settings live: Project → Project Settings → General → Display → Window.</figcaption></figure>
 <p>The art was drawn for one room filling a 640 × 360 screen. The game renders at exactly that size and lets Godot enlarge the finished picture to the window.</p>
 <div class="table-wrap"><table>
   <thead><tr><th>Setting</th><th>Value</th><th>Effect</th></tr></thead>
@@ -673,6 +934,7 @@ var enemies: Array[Enemy] = []      # typed: the editor rejects enemies.append("
 <aside class="lens gamer"><b>Gamer lens</b><p>This is why the game looks like one coherent piece of pixel art even when a weapon rotates: the rotation happens on the small picture, so the result is still made of the same chunky pixels.</p></aside>
 
 <h2>Input Map: name the action, not the key</h2>
+<figure class="shot editor"><img src="editor/settings_input_map.png" width="1062" height="660" style="max-width:min(100%,708px)" loading="lazy" alt="The Input Map tab of Project Settings, with the bindings of the first two actions."><figcaption>The Input Map tab of Project Settings, with the bindings of the first two actions.</figcaption></figure>
 <p>Code never asks "is W pressed". It asks "is <code>move_up</code> pressed", and the Input Map says which keys, mouse buttons, controller buttons and stick directions count as <code>move_up</code>.</p>
 <div class="table-wrap"><table>
   <thead><tr><th>Action</th><th>Keyboard and mouse</th><th>Controller</th></tr></thead>
@@ -690,6 +952,7 @@ var enemies: Array[Enemy] = []      # typed: the editor rejects enemies.append("
 <aside class="lens backend"><b>Backend lens</b><p>The Input Map is a routing table. Actions are route names, bound events are the paths that reach them. Handlers depend on the name, so rebinding a key (the <a href="#menus">settings screen</a> does this at runtime) touches no gameplay code.</p></aside>
 
 <h2>Collision layers: who can touch whom</h2>
+<figure class="shot editor"><img src="editor/settings_2d_physics.png" width="1062" height="660" style="max-width:min(100%,708px)" loading="lazy" alt="The six layer names, under General → Layer Names → 2D Physics."><figcaption>The six layer names, under General → Layer Names → 2D Physics.</figcaption></figure>
 <p>Every physics object is <i>on</i> some layers and <i>looks at</i> others (its mask). A pair interacts when one's mask includes a layer the other is on. Naming the layers in Project Settings makes the checkboxes in the Inspector readable.</p>
 <div class="table-wrap"><table>
   <thead><tr><th>Layer</th><th>Name</th><th>On it</th><th>Looked at by</th></tr></thead>
@@ -706,6 +969,7 @@ var enemies: Array[Enemy] = []      # typed: the editor rejects enemies.append("
 <aside class="lens why"><b>Why this way</b><p><b>Separate layers for bodies and hurtboxes.</b> A body decides what blocks movement. A hurtbox decides what can be damaged. Keeping them apart let the player walk through enemies (no body collision) while still hitting them (weapon looks at <code>enemy_hurtbox</code>), and let a barrel be hit by the same weapon without any special case.</p></aside>
 
 <h2>Autoloads: the five globals</h2>
+<figure class="shot editor"><img src="editor/settings_autoload.png" width="1062" height="660" style="max-width:min(100%,708px)" loading="lazy" alt="The Autoload list, under the Globals tab."><figcaption>The Autoload list, under the Globals tab.</figcaption></figure>
 <p>Listed under Project Settings → Globals. Godot creates each at startup, before any scene, in this order:</p>
 <div class="table-wrap"><table>
   <thead><tr><th>Name</th><th>Job</th><th>Chapter</th></tr></thead>
@@ -833,6 +1097,7 @@ signal inventory_changed(coins: int, health_potions: int, mana_potions: int)</co
 <aside class="lens backend"><b>Backend lens</b><p><code>_physics_process(delta)</code> is called at a fixed 60 times a second. <code>delta</code> is the step in seconds (1/60). Anything that should happen "per second" is multiplied by it. <code>move_and_slide()</code> is the exception: it reads <code>velocity</code>, which is already per second, and applies <code>delta</code> itself.</p></aside>
 
 <h2>Animation: sprite sheets to named animations</h2>
+<figure class="shot editor"><img src="editor/spriteframes.png" width="1600" height="839" style="max-width:min(100%,1067px)" loading="lazy" alt="The player's animations in the editor's SpriteFrames panel. See the editor chapter for what the numbers mark."><figcaption>The player's animations in the editor's SpriteFrames panel. See the editor chapter for what the numbers mark.</figcaption></figure>
 <p>Each PNG in <code>assets/player/</code> is a strip of 64 × 64 frames. An <code>AnimatedSprite2D</code> plays animations from a <code>SpriteFrames</code> resource, which is a set of named lists of frames. Each frame is an <code>AtlasTexture</code>: a rectangle cut out of a larger image.</p>
 <p>You can build a <code>SpriteFrames</code> by hand in the editor's SpriteFrames panel. Here a short tool script does it, so adding a sheet is one line in a table:</p>
 <figure class="code"><figcaption><span>tools/build_player_frames.gd</span><button class="copy" type="button">Copy</button></figcaption><pre><code class="language-gdscript">extends SceneTree
@@ -994,6 +1259,7 @@ extends Resource
 <figure class="shot"><img src="shots/shapes.png" width="640" height="360" loading="lazy" alt="The same room with Debug → Visible Collision Shapes on, caught mid-slash. The circle in front of the player is the weapon's hit shape; the large tinted area is the room's trigger; furniture shows its solid rectangle."><figcaption>The same room with Debug → Visible Collision Shapes on, caught mid-slash. The circle in front of the player is the weapon's hit shape; the large tinted area is the room's trigger; furniture shows its solid rectangle.</figcaption></figure>
 
 <h2>The four parts</h2>
+<figure class="shot editor"><div class="row"><img src="editor/inspector_hurtbox.png" width="410" height="1168" style="max-width:min(100%,273px)" loading="lazy" alt="The player's Hurtbox in the Inspector: its exported Health, Status and Mercy Time (left). Its signals, with hit at the top (right)."><img src="editor/signals_dock.png" width="410" height="1168" style="max-width:min(100%,273px)" loading="lazy" alt="The player's Hurtbox in the Inspector: its exported Health, Status and Mercy Time (left). Its signals, with hit at the top (right)."></div><figcaption>The player's Hurtbox in the Inspector: its exported Health, Status and Mercy Time (left). Its signals, with hit at the top (right).</figcaption></figure>
 <div class="table-wrap"><table>
   <thead><tr><th>Node</th><th>Type</th><th>Job</th></tr></thead>
   <tbody>
@@ -1251,6 +1517,7 @@ func _physics_process(delta: float) -&gt; void:
 <figure class="shot"><img src="shots/shop.png" width="640" height="360" loading="lazy" alt="A shop room: one background image, furniture from a template, a doorway on the right made from a strip of the floor."><figcaption>A shop room: one background image, furniture from a template, a doorway on the right made from a strip of the floor.</figcaption></figure>
 
 <h2>The room scene</h2>
+<figure class="shot editor"><img src="editor/room_scene.png" width="1600" height="839" style="max-width:min(100%,1067px)" loading="lazy" alt="The room scene in the editor, with the wall shapes selected."><figcaption>The room scene in the editor, with the wall shapes selected.</figcaption></figure>
 <figure class="code"><figcaption><span>dungeon/room.tscn</span><button class="copy" type="button">Copy</button></figcaption><pre><code class="language-text">Room        [Node2D]        room.gd; y-sort on
 ├─ Background [Sprite2D]    the room image, z -10
 ├─ Floor      [Node2D]      rugs, hatches, fire patches: flat things, z -5
@@ -1261,6 +1528,7 @@ func _physics_process(delta: float) -&gt; void:
 └─ Trigger    [Area2D]      the inside of the room; looks at "player"</code></pre></figure>
 
 <h2>Templates: where things may appear</h2>
+<figure class="shot editor"><img src="editor/template.png" width="1600" height="839" style="max-width:min(100%,1067px)" loading="lazy" alt="A template in the editor: only spawn points. The selected one is a Prop point with its list of options in the Inspector."><figcaption>A template in the editor: only spawn points. The selected one is a Prop point with its list of options in the Inspector.</figcaption></figure>
 <p>The Unity prototype had seven room layouts. Each was a list of spawners: an empty object at a position, with a list of prefabs to choose from at random. Two Node.js scripts in <code>tools/</code> read those Unity files and wrote the positions and option lists to JSON; <code>tools/build_rooms.gd</code> then built Godot scenes from the JSON. So the layouts are the original ones, converted, not retyped.</p>
 <p>In Godot a spawner is a <code>Marker2D</code> (a node that is only a position) with this script:</p>
 <figure class="code"><figcaption><span>dungeon/spawn_point.gd</span><button class="copy" type="button">Copy</button></figcaption><pre><code class="language-gdscript">class_name SpawnPoint
@@ -1734,6 +2002,7 @@ func _touches_visited(cell: Vector2i) -&gt; bool:
 <figure class="shot"><img src="shots/dissolve.png" width="640" height="360" loading="lazy" alt="Enemies a quarter of a second after dying: their sprites crumble pixel by pixel while coins and damage numbers appear."><figcaption>Enemies a quarter of a second after dying: their sprites crumble pixel by pixel while coins and damage numbers appear.</figcaption></figure>
 
 <h2>One scene, many stats files</h2>
+<figure class="shot editor"><img src="editor/inherited_scene.png" width="1600" height="839" style="max-width:min(100%,1067px)" loading="lazy" alt="bat.tscn in the editor. The greyed nodes come from enemy.tscn; the only thing set here is Stats."><figcaption>bat.tscn in the editor. The greyed nodes come from enemy.tscn; the only thing set here is Stats.</figcaption></figure>
 <figure class="code"><figcaption><span>actors/enemies/enemy.tscn</span><button class="copy" type="button">Copy</button></figcaption><pre><code class="language-text">Enemy        [CharacterBody2D]  enemy.gd; on layer "enemy", looks at "world"
 ├─ AnimatedSprite2D
 ├─ CollisionShape2D             a circle at the feet
@@ -2378,6 +2647,7 @@ func _on_inventory_changed(coins: int, health_potions: int, mana_potions: int) -
 <aside class="lens why"><b>Why this way</b><p><b>Signals are synchronous.</b> <code>emit()</code> runs every connected function before it returns, in the order they connected. There is no queue. That makes them easy to reason about and means a slow listener slows the emitter.</p></aside>
 
 <h2>The HUD scene</h2>
+<figure class="shot editor"><img src="editor/hud_scene.png" width="1600" height="839" style="max-width:min(100%,1067px)" loading="lazy" alt="The HUD scene in the editor with the health bar selected."><figcaption>The HUD scene in the editor with the health bar selected.</figcaption></figure>
 <p>UI lives on a <code>CanvasLayer</code>, which draws in screen space: it does not move when the camera moves. Inside it everything is a <code>Control</code>, positioned by anchors and offsets instead of a plain position.</p>
 <ul>
   <li><b>Anchors</b> say which edges of the parent a control is attached to. The coin counter is anchored to the bottom left, so it stays there at any screen size.</li>
@@ -3394,6 +3664,7 @@ func _show_look() -&gt; void:
 <p>The preview is an ordinary <code>AnimatedSprite2D</code> inside the UI. The six colour schemes are two numbers each (a hue turn and a saturation) handed to the character's shader, which the game then uses for the player too.</p>
 
 <h2>Exporting a build</h2>
+<figure class="shot editor"><img src="editor/dialog_export.png" width="1148" height="630" style="max-width:min(100%,765px)" loading="lazy" alt="The export dialog with this project's Windows preset."><figcaption>The export dialog with this project's Windows preset.</figcaption></figure>
 <ol>
   <li>Editor → Manage Export Templates → Download and Install (once per Godot version).</li>
   <li>Project → Export → Add → Windows Desktop. The preset is saved in <code>export_presets.cfg</code>, which is committed.</li>
@@ -3412,6 +3683,7 @@ func _show_look() -&gt; void:
 <div class="uses"><b>Godot features used</b><span>AudioStreamPlayer</span><span>audio buses</span><span>AudioServer</span><span>linear_to_db()</span><span>Tween</span><span>node_added</span></div>
 
 <h2>Buses</h2>
+<figure class="shot editor"><img src="editor/audio_buses.png" width="1600" height="839" style="max-width:min(100%,1067px)" loading="lazy" alt="The three buses in the editor's Audio panel."><figcaption>The three buses in the editor's Audio panel.</figcaption></figure>
 <p>An audio bus is a channel that sounds are routed through, like a mixing desk. <code>default_bus_layout.tres</code> defines two that feed the Master bus: <code>Music</code> and <code>SFX</code>. Each settings slider sets one bus's volume.</p>
 <figure class="code"><figcaption><span>autoload/save.gd  ·  apply_display_and_sound(), _set_bus()</span><button class="copy" type="button">Copy</button></figcaption><pre><code class="language-gdscript">func apply_display_and_sound() -&gt; void:
 	_set_bus(&amp;"Master", master_volume)
@@ -4559,6 +4831,7 @@ void fragment() {
 }</code></pre></figure>
 
 <h2>Attaching a shader</h2>
+<figure class="shot editor"><img src="editor/shader_editor.png" width="1600" height="839" style="max-width:min(100%,1067px)" loading="lazy" alt="The torchlight shader open in the Shader Editor."><figcaption>The torchlight shader open in the Shader Editor.</figcaption></figure>
 <div class="table-wrap"><table>
   <thead><tr><th>Way</th><th>Used for</th><th>Notes</th></tr></thead>
   <tbody>
@@ -4670,6 +4943,7 @@ _check("moves right at 125 px/s", absf(player.position.x - start.x - 125.0) &lt;
 <aside class="lens backend"><b>Backend lens</b><p>The map generator check is a property test: it asserts rules over 1,500 generated layouts instead of comparing one layout to a saved answer. Anything in a game that is plain data in and out deserves this treatment. For the rest, the checks are integration tests: real scenes, real physics, simulated input.</p></aside>
 
 <h2>What a check cannot see</h2>
+<figure class="shot editor"><img src="editor/menu_debug.png" width="489" height="465" style="max-width:min(100%,326px)" loading="lazy" alt="When a check points at a collision problem, the Debug menu's Visible Collision Shapes shows it."><figcaption>When a check points at a collision problem, the Debug menu's Visible Collision Shapes shows it.</figcaption></figure>
 <p>A headless run draws nothing, so whether something <i>looks</i> right is checked separately. Screenshot scenes run with a window, set up a situation, and save the picture:</p>
 <figure class="code"><figcaption><span>tests/guide_shots.gd  ·  _save(), _seconds(), _until()</span><button class="copy" type="button">Copy</button></figcaption><pre><code class="language-gdscript">func _save(name: String) -&gt; void:
 	get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path(OUT + name + ".png"))
