@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Floor Master Docs</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a library shelf. A search box, one card per document, and under a card its chapters. Same palette and type as the guide it opens. */
+:root {
+  --bg: #eef1f2; --surface: #ffffff; --sunken: #e3e9eb; --fg: #1b2427; --muted: #55656a; --line: #cad5d8;
+  --accent: #1f6f78; --accent-fg: #ffffff; --accent-soft: #d5ecee; --mark: #f8ead0;
+  --font-display: "Pixelify Sans", "Courier New", monospace;
+  --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #121819; --surface: #1a2224; --sunken: #232d30; --fg: #e2eaec; --muted: #96a7ac; --line: #2f3c40;
+    --accent: #5cc1cb; --accent-fg: #0e1a1c; --accent-soft: #173235; --mark: #33280f;
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+html { font-size: 16px; }
+body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--font-body); line-height: 1.6; }
+.page { max-width: 900px; margin: 0 auto; padding-block: 2.5rem 4rem; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 1.5rem; }
+header { display: grid; gap: .4rem; }
+.eyebrow { font-family: var(--font-mono); font-size: .74rem; text-transform: uppercase; letter-spacing: .12em; color: var(--accent); }
+h1 { font-family: var(--font-display); font-weight: 700; font-size: 2.4rem; line-height: 1.1; margin: 0; text-wrap: balance; }
+.lede { color: var(--muted); font-size: 1.05rem; margin: 0; max-width: 62ch; }
+.search { display: grid; gap: .35rem; }
+.search label { font-family: var(--font-mono); font-size: .72rem; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); }
+.search input { font: inherit; font-size: 1.05rem; padding: .65rem .85rem; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--fg); width: 100%; }
+.search input:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.count { font-family: var(--font-mono); font-size: .8rem; color: var(--muted); font-variant-numeric: tabular-nums; min-height: 1.3em; }
+.shelf { display: grid; gap: 1rem; }
+.doc { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 1.1rem 1.25rem; display: grid; gap: .6rem; min-width: 0; }
+.doc-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: .4rem .8rem; }
+.doc h2 { font-family: var(--font-display); font-size: 1.45rem; line-height: 1.15; margin: 0; }
+.doc h2 a { color: var(--fg); text-decoration: none; }
+.doc h2 a:hover { color: var(--accent); text-decoration: underline; }
+.kind { font-family: var(--font-mono); font-size: .7rem; text-transform: uppercase; letter-spacing: .08em; color: var(--accent); border: 1px solid var(--line); border-radius: 999px; padding: .1rem .6rem; }
+.doc p { margin: 0; max-width: 68ch; }
+.open { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; }
+.btn { font-family: var(--font-display); font-size: 1rem; text-decoration: none; padding: .4rem .95rem; border-radius: 5px; background: var(--accent); color: var(--accent-fg); }
+.btn:hover { filter: brightness(1.08); }
+.note { font-family: var(--font-mono); font-size: .76rem; color: var(--muted); }
+.path { font-family: var(--font-mono); font-size: .76rem; color: var(--muted); overflow-wrap: anywhere; }
+details { border-top: 1px solid var(--line); padding-top: .6rem; }
+summary { cursor: pointer; font-family: var(--font-mono); font-size: .78rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+.chapters { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: .1rem 1.2rem; margin-top: .6rem; }
+.part { grid-column: 1 / -1; font-family: var(--font-mono); font-size: .68rem; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); margin-top: .5rem; }
+.chapters a { color: var(--fg); text-decoration: none; padding: .15rem .4rem; border-radius: 4px; font-size: .93rem; }
+.chapters a:hover { background: var(--accent-soft); color: var(--accent); }
+.found { display: grid; gap: .5rem; margin-top: .6rem; }
+.hit { display: grid; gap: .1rem; }
+.hit a { color: var(--fg); text-decoration: none; font-weight: 600; width: fit-content; padding: .05rem .3rem; margin-left: -.3rem; border-radius: 4px; }
+.hit a:hover { background: var(--accent-soft); color: var(--accent); }
+.hit small { font-family: var(--font-mono); font-size: .66rem; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); }
+.hit ul { margin: 0; padding-left: 1.1rem; color: var(--muted); font-size: .9rem; display: grid; gap: .05rem; }
+.hit .uses { font-family: var(--font-mono); font-size: .78rem; color: var(--muted); }
+mark { background: var(--mark); color: inherit; padding: 0 .1em; border-radius: 2px; }
+.empty { color: var(--muted); padding: 1.5rem 0; }
+footer { border-top: 1px solid var(--line); padding-top: 1rem; color: var(--muted); font-size: .9rem; display: grid; gap: .4rem; }
+footer code { font-family: var(--font-mono); font-size: .85em; background: var(--sunken); padding: .1em .35em; border-radius: 3px; overflow-wrap: anywhere; }
+@media (max-width: 600px) { h1 { font-size: 1.9rem; } }
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <div class="eyebrow">Floor Master</div>
+    <h1>Docs library</h1>
+    <p class="lede">Everything written about this project, in one place. Pick a document to open it, or search: the search looks through titles, descriptions, and every chapter, section heading and Godot feature named in the guide.</p>
+  </header>
+
+  <div class="search">
+    <label for="q">Search the library</label>
+    <input id="q" type="search" placeholder="Try: signals, input map, y-sort, AStarGrid2D, export" autocomplete="off">
+    <div class="count" id="count" aria-live="polite"></div>
+  </div>
+
+  <main class="shelf" id="shelf"></main>
+
+  <footer>
+    <div>This page works straight from the files: open <code>docs/index.html</code> in a browser, or double-click <code>docs/open-docs.bat</code>.</div>
+    <div>To add a document, add an entry to <code>docs/library.js</code>. To rebuild the guide after changing its chapters or the game's code, run <code>node docs/guide/build.js</code> from the project folder.</div>
+  </footer>
+</div>
+
+<script src="library.js"></script>
+<script src="guide/toc.js"></script>
+<script>
+(function () {
+  var docs = window.DOCS || [];
+  var shelf = document.getElementById('shelf');
+  var count = document.getElementById('count');
+  var input = document.getElementById('q');
+
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+
+  // Text with the searched words wrapped in <mark>, built from text nodes so nothing is ever read as HTML.
+  function marked(text, words) {
+    var frag = document.createDocumentFragment();
+    if (!words.length) { frag.appendChild(document.createTextNode(text)); return frag; }
+    var lower = text.toLowerCase();
+    var at = 0;
+    while (at < text.length) {
+      var best = -1, len = 0;
+      words.forEach(function (w) {
+        var i = lower.indexOf(w, at);
+        if (i >= 0 && (best < 0 || i < best)) { best = i; len = w.length; }
+      });
+      if (best < 0) break;
+      frag.appendChild(document.createTextNode(text.slice(at, best)));
+      frag.appendChild(el('mark', '', text.slice(best, best + len)));
+      at = best + len;
+    }
+    frag.appendChild(document.createTextNode(text.slice(at)));
+    return frag;
+  }
+
+  function matches(text, words) {
+    var lower = text.toLowerCase();
+    return words.every(function (w) { return lower.indexOf(w) >= 0; });
+  }
+
+  function render() {
+    var words = input.value.toLowerCase().split(/\s+/).filter(Boolean);
+    shelf.textContent = '';
+    var shownDocs = 0, shownChapters = 0;
+
+    docs.forEach(function (doc) {
+      var chapters = (doc.toc && window[doc.toc]) || [];
+      var own = [doc.title, doc.kind, doc.summary, (doc.tags || []).join(' ')].join(' ');
+      var docHit = matches(own, words);
+      // a chapter matches on its title, its section headings, or the Godot features it lists
+      function chapterText(c) { return [c.title, c.part, (c.sections || []).join(' '), (c.uses || []).join(' ')].join(' '); }
+      var hits = words.length ? chapters.filter(function (c) { return matches(chapterText(c), words); }) : chapters;
+      if (!docHit && !hits.length) return;
+      shownDocs++;
+
+      var card = el('article', 'doc');
+      var head = el('div', 'doc-head');
+      var h2 = el('h2');
+      var link = el('a');
+      link.href = doc.href;
+      link.appendChild(marked(doc.title, words));
+      h2.appendChild(link);
+      head.appendChild(h2);
+      head.appendChild(el('span', 'kind', doc.kind));
+      card.appendChild(head);
+
+      var p = el('p');
+      p.appendChild(marked(doc.summary, words));
+      card.appendChild(p);
+
+      var open = el('div', 'open');
+      var btn = el('a', 'btn', 'Open');
+      btn.href = doc.href;
+      open.appendChild(btn);
+      open.appendChild(el('span', 'path', 'docs/' + doc.href));
+      if (doc.opens) open.appendChild(el('span', 'note', doc.opens));
+      card.appendChild(open);
+
+      if (chapters.length) {
+        var details = el('details');
+        details.open = words.length > 0 && hits.length > 0;      // searching opens the list; browsing keeps the shelf short
+        var label = words.length ? hits.length + ' of ' + chapters.length + ' chapters match' : chapters.length + ' chapters';
+        details.appendChild(el('summary', '', label));
+        var list = el('div', words.length ? 'found' : 'chapters');
+        var part = null;
+        (words.length ? hits : chapters).forEach(function (c) {
+          shownChapters++;
+          if (!words.length) {                       // browsing: a compact list of every chapter
+            if (c.part !== part) { list.appendChild(el('div', 'part', c.part)); part = c.part; }
+            var plainLink = el('a', '', c.title);
+            plainLink.href = doc.href + '#' + c.id;
+            list.appendChild(plainLink);
+            return;
+          }
+          // searching: each matching chapter, with the sections and features that contain a searched word
+          var hit = el('div', 'hit');
+          hit.appendChild(el('small', '', c.part));
+          var a = el('a');
+          a.href = doc.href + '#' + c.id;
+          a.appendChild(marked(c.title, words));
+          hit.appendChild(a);
+          var any = function (text) { var l = text.toLowerCase(); return words.some(function (w) { return l.indexOf(w) >= 0; }); };
+          var sections = (c.sections || []).filter(any);
+          if (sections.length) {
+            var ul = el('ul');
+            sections.forEach(function (s) { var li = el('li'); li.appendChild(marked(s, words)); ul.appendChild(li); });
+            hit.appendChild(ul);
+          }
+          var uses = (c.uses || []).filter(any);
+          if (uses.length) {
+            var line = el('div', 'uses');
+            line.appendChild(marked('Uses: ' + uses.join(', '), words));
+            hit.appendChild(line);
+          }
+          list.appendChild(hit);
+        });
+        details.appendChild(list);
+        card.appendChild(details);
+      }
+      shelf.appendChild(card);
+    });
+
+    if (!shownDocs) shelf.appendChild(el('div', 'empty', 'Nothing in the library matches "' + input.value + '". Try fewer or different words.'));
+    count.textContent = words.length
+      ? shownDocs + (shownDocs === 1 ? ' document' : ' documents') + ', ' + shownChapters + ' chapters match'
+      : docs.length + ' documents';
+  }
+
+  // docs/index.html?q=shader opens the library already searched
+  try { input.value = new URLSearchParams(location.search).get('q') || ''; } catch (e) {}
+  input.addEventListener('input', render);
+  render();
+})();
+</script>
+</body>
+</html>

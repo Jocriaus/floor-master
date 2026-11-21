@@ -1,0 +1,958 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{margin:0}.library-link{font-family:var(--font-mono);font-size:.72rem;text-transform:uppercase;letter-spacing:.1em;color:var(--accent);text-decoration:none}.library-link:hover{text-decoration:underline}</style>
+<title>Floor Master Godot Plan</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a plan in pages. Chapter list on the left, one chapter at a time on the right; code figures and two "lens" callouts (backend, gamer) recur in every chapter. */
+:root {
+  --bg: #eef1f2;
+  --surface: #ffffff;
+  --sunken: #e3e9eb;
+  --fg: #1b2427;
+  --muted: #55656a;
+  --line: #cad5d8;
+  --accent: #1f6f78;
+  --accent-fg: #ffffff;
+  --accent-soft: #d5ecee;
+  --backend: #2a5db0;  --backend-soft: #e0e9f8;
+  --gamer: #9a5b00;    --gamer-soft: #f8ead0;
+  --try: #2f7d5b;      --try-soft: #dcf0e6;
+  --warn: #a4471a;     --warn-soft: #f7e1d4;
+  --tok-comment: #6b7c82; --tok-keyword: #a23a72; --tok-string: #2f7d5b; --tok-number: #a4471a; --tok-func: #2a5db0; --tok-class: #1f6f78;
+  --room-start: #2f7d5b; --room-combat: #87969b; --room-treasure: #b7860b; --room-shop: #2f6fb0; --room-boss: #b3261e; --room-secret: #7a4fb5; --door: #55656a;
+  --font-display: "Pixelify Sans", "Courier New", monospace;
+  --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #121819; --surface: #1a2224; --sunken: #232d30; --fg: #e2eaec; --muted: #96a7ac; --line: #2f3c40;
+    --accent: #5cc1cb; --accent-fg: #0e1a1c; --accent-soft: #173235;
+    --backend: #8fb4f2; --backend-soft: #1a2740; --gamer: #e9b458; --gamer-soft: #33280f; --try: #6fcb9f; --try-soft: #15302a; --warn: #f0905c; --warn-soft: #3a2318;
+    --tok-comment: #7f9197; --tok-keyword: #e58bbb; --tok-string: #8fd6ad; --tok-number: #f0a57c; --tok-func: #8fb4f2; --tok-class: #5cc1cb;
+    --room-start: #4fb589; --room-combat: #697a80; --room-treasure: #e0b23a; --room-shop: #5c9ee0; --room-boss: #e5534b; --room-secret: #a987e0; --door: #96a7ac;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #121819; --surface: #1a2224; --sunken: #232d30; --fg: #e2eaec; --muted: #96a7ac; --line: #2f3c40;
+  --accent: #5cc1cb; --accent-fg: #0e1a1c; --accent-soft: #173235;
+  --backend: #8fb4f2; --backend-soft: #1a2740; --gamer: #e9b458; --gamer-soft: #33280f; --try: #6fcb9f; --try-soft: #15302a; --warn: #f0905c; --warn-soft: #3a2318;
+  --tok-comment: #7f9197; --tok-keyword: #e58bbb; --tok-string: #8fd6ad; --tok-number: #f0a57c; --tok-func: #8fb4f2; --tok-class: #5cc1cb;
+  --room-start: #4fb589; --room-combat: #697a80; --room-treasure: #e0b23a; --room-shop: #5c9ee0; --room-boss: #e5534b; --room-secret: #a987e0; --door: #96a7ac;
+  color-scheme: dark;
+}
+html { font-size: 16px; scroll-padding-top: 1rem; }
+body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 1rem; line-height: 1.62; }
+.shell { max-width: 1180px; margin: 0 auto; padding-block: 1.5rem 4rem; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 2.5rem; align-items: start; }
+.sidebar { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 1rem); max-height: calc(100vh - 2rem); overflow-y: auto; display: grid; gap: .8rem; padding-right: .25rem; }
+.brand { font-family: var(--font-display); font-weight: 700; font-size: 1.35rem; line-height: 1.1; }
+.brand small { display: block; font-family: var(--font-mono); font-weight: 400; font-size: .7rem; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin-top: .3rem; }
+.toc summary { display: none; }
+.toc nav { display: grid; gap: .1rem; }
+.toc .part { font-family: var(--font-mono); font-size: .68rem; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); margin-top: .9rem; padding: 0 .5rem .2rem; }
+.toc a { color: var(--fg); text-decoration: none; font-size: .9rem; padding: .22rem .5rem; border-radius: 4px; display: block; }
+.toc a:hover { background: var(--sunken); }
+.toc a[aria-current="page"] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+main { min-width: 0; }
+.chapter { display: grid; gap: 1.05rem; min-width: 0; }
+.js .chapter { display: none; }
+.js .chapter.active { display: grid; }
+.chapter + .chapter { margin-top: 4rem; }
+.js .chapter + .chapter { margin-top: 0; }
+.chapter > * { min-width: 0; }
+h1, h2, h3 { font-family: var(--font-display); font-weight: 700; line-height: 1.15; text-wrap: balance; margin: 0; }
+h1 { font-size: 2.3rem; }
+h2 { font-size: 1.45rem; margin-top: 1.2rem; padding-top: 1.2rem; border-top: 1px solid var(--line); }
+h3 { font-size: 1.05rem; font-family: var(--font-body); font-weight: 600; margin-top: .4rem; }
+p { margin: 0; max-width: 70ch; }
+ul, ol { margin: 0; padding-left: 1.25rem; display: grid; gap: .35rem; max-width: 70ch; }
+a { color: var(--accent); }
+code { font-family: var(--font-mono); font-size: .86em; background: var(--sunken); padding: .1em .35em; border-radius: 3px; overflow-wrap: anywhere; }
+kbd { font-family: var(--font-mono); font-size: .8em; border: 1px solid var(--line); border-bottom-width: 2px; background: var(--surface); padding: .05em .4em; border-radius: 4px; white-space: nowrap; }
+.eyebrow { font-family: var(--font-mono); font-size: .74rem; text-transform: uppercase; letter-spacing: .12em; color: var(--accent); }
+.lede { font-size: 1.1rem; color: var(--muted); }
+.muted { color: var(--muted); }
+.uses { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
+.uses b { font-family: var(--font-mono); font-size: .7rem; font-weight: 500; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin-right: .2rem; }
+.uses span { font-family: var(--font-mono); font-size: .76rem; border: 1px solid var(--line); background: var(--surface); padding: .12rem .55rem; border-radius: 999px; }
+.lens { border-radius: 6px; padding: .85rem 1.1rem; display: grid; gap: .45rem; background: var(--sunken); }
+.lens > b { font-family: var(--font-mono); font-size: .72rem; font-weight: 500; text-transform: uppercase; letter-spacing: .09em; }
+.lens.backend { background: var(--backend-soft); } .lens.backend > b { color: var(--backend); }
+.lens.gamer { background: var(--gamer-soft); } .lens.gamer > b { color: var(--gamer); }
+.lens.try { background: var(--try-soft); } .lens.try > b { color: var(--try); }
+.lens.note { background: var(--warn-soft); } .lens.note > b { color: var(--warn); }
+.lens.why { background: var(--accent-soft); } .lens.why > b { color: var(--accent); }
+.lens code { background: var(--surface); }
+.table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+th, td { text-align: left; padding: .5rem .75rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-family: var(--font-mono); font-size: .7rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 500; background: var(--sunken); white-space: nowrap; }
+td.num { font-variant-numeric: tabular-nums; font-family: var(--font-mono); font-size: .84rem; white-space: nowrap; }
+tr:last-child td { border-bottom: 0; }
+tr.chosen td:first-child { font-weight: 600; color: var(--accent); }
+figure.code { margin: 0; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); overflow: hidden; }
+figure.code figcaption { display: flex; justify-content: space-between; align-items: center; gap: .5rem; font-family: var(--font-mono); font-size: .74rem; color: var(--muted); background: var(--sunken); padding: .3rem .4rem .3rem .8rem; }
+figure.code figcaption span { overflow-wrap: anywhere; min-width: 0; }
+figure.code pre { margin: 0; padding: .85rem 1rem; overflow-x: auto; tab-size: 4; }
+figure.code code { background: none; padding: 0; font-size: .8rem; line-height: 1.55; overflow-wrap: normal; white-space: pre; }
+button { font: inherit; cursor: pointer; }
+button.copy { font-family: var(--font-mono); font-size: .7rem; border: 1px solid var(--line); background: var(--surface); color: var(--muted); border-radius: 4px; padding: .1rem .5rem; flex: none; }
+button.copy:hover { color: var(--accent); border-color: var(--accent); }
+.token.comment { color: var(--tok-comment); font-style: italic; }
+.token.keyword, .token.annotation, .token.important { color: var(--tok-keyword); }
+.token.string, .token.char { color: var(--tok-string); }
+.token.number, .token.boolean, .token.constant { color: var(--tok-number); }
+.token.function { color: var(--tok-func); }
+.token.class-name, .token.builtin, .token.property { color: var(--tok-class); }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: .9rem; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: .9rem 1rem; display: grid; gap: .4rem; align-content: start; min-width: 0; }
+.card h3 { margin: 0; }
+.card ul { font-size: .93rem; }
+.pager { display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-top: 1.5rem; padding-top: 1.2rem; border-top: 1px solid var(--line); }
+.pager a { text-decoration: none; font-family: var(--font-display); font-size: 1.05rem; }
+.pager small { display: block; font-family: var(--font-mono); font-size: .68rem; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); }
+.pager .next { text-align: right; margin-left: auto; }
+
+/* generator preview */
+.gen { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 1rem; display: grid; gap: .9rem; }
+.gen-controls { display: flex; flex-wrap: wrap; gap: .6rem; align-items: end; }
+.gen-controls label { display: grid; gap: .2rem; font-size: .72rem; font-family: var(--font-mono); color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
+.gen-controls input, .gen-controls select { font: inherit; font-family: var(--font-mono); font-size: .9rem; padding: .4rem .5rem; border: 1px solid var(--line); background: var(--bg); color: var(--fg); border-radius: 4px; width: 9rem; }
+.gen-controls select { width: 6.5rem; }
+.btn { font-family: var(--font-display); font-size: 1rem; padding: .45rem .9rem; border-radius: 4px; border: 1px solid var(--accent); background: var(--accent); color: var(--accent-fg); }
+.btn.ghost { background: transparent; color: var(--accent); }
+button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.map-box { overflow-x: auto; background: var(--sunken); border-radius: 4px; padding: .75rem; display: flex; justify-content: center; min-height: 230px; align-items: center; }
+.map-box svg { display: block; max-width: none; }
+.legend { display: flex; flex-wrap: wrap; gap: .4rem 1rem; font-size: .82rem; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: .35rem; }
+.legend i { width: .8rem; height: .8rem; border-radius: 2px; display: inline-block; }
+.gen-stats { font-family: var(--font-mono); font-size: .8rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* roadmap */
+.phases { display: grid; gap: 1rem; }
+.phase-group { font-family: var(--font-mono); font-size: .72rem; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); margin-top: .6rem; }
+.phase { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 1rem 1.1rem; display: grid; gap: .6rem; }
+.phase-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem; align-items: baseline; }
+.phase-head h3 { font-family: var(--font-display); font-size: 1.2rem; font-weight: 700; margin: 0; }
+.phase-head .n { color: var(--accent); margin-right: .4rem; }
+.size { font-family: var(--font-mono); font-size: .75rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.phase .goal { color: var(--muted); font-size: .93rem; }
+.tasks { list-style: none; padding: 0; gap: .3rem; max-width: none; }
+.tasks label { display: flex; gap: .55rem; align-items: flex-start; cursor: pointer; font-size: .95rem; }
+.tasks input { margin-top: .32rem; accent-color: var(--accent); flex: none; }
+.tasks input:checked + span { color: var(--muted); text-decoration: line-through; }
+.done-when { font-size: .85rem; border-top: 1px dashed var(--line); padding-top: .5rem; max-width: none; }
+.done-when b { font-family: var(--font-mono); font-weight: 500; font-size: .72rem; text-transform: uppercase; letter-spacing: .08em; color: var(--accent); margin-right: .3rem; }
+.progress { font-family: var(--font-mono); font-size: .8rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.bar { height: 6px; background: var(--sunken); border-radius: 3px; overflow: hidden; }
+.bar > i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .3s; }
+.hud-sketch { font-family: var(--font-mono); font-size: .78rem; line-height: 1.35; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 1rem; overflow-x: auto; white-space: pre; margin: 0; }
+@media (prefers-reduced-motion: reduce) { .bar > i { transition: none; } }
+@media (max-width: 900px) {
+  .shell { grid-template-columns: minmax(0, 1fr); gap: 1.2rem; }
+  .sidebar { position: static; max-height: none; overflow: visible; }
+  .toc { border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
+  .toc summary { display: block; cursor: pointer; padding: .6rem .8rem; font-family: var(--font-mono); font-size: .8rem; }
+  .toc nav { padding: 0 .4rem .6rem; }
+  h1 { font-size: 1.8rem; } h2 { font-size: 1.3rem; }
+}
+</style>
+
+<div class="shell">
+<aside class="sidebar">
+  <a class="library-link" href="../index.html">← Docs library</a>
+  <div class="brand">Floor Master<small>Godot game plan</small></div>
+  <details class="toc" id="toc" open>
+    <summary id="toc-summary">Chapters</summary>
+    <nav id="toc-nav" aria-label="Chapters"></nav>
+  </details>
+</aside>
+<main id="main">
+
+<section class="chapter" id="overview" data-part="The plan" data-title="Overview">
+<div class="eyebrow">The plan</div>
+<h1>Overview</h1>
+<p class="lede">Floor Master is a roguelite dungeon crawler built in Godot 4.7 from the art and numbers of the Unity prototype. This plan covers the original 3-floor game, then an expansion with more bosses, new mechanics, a design pass and sound. A full learning guide is written last, from the finished code.</p>
+
+<aside class="lens note"><b>Note</b><p><b>Order of work:</b> build the whole game first (phases 1 to 12), then write the guide (phase 13). The guide documents code that has actually run, instead of code planned in advance.</p>
+<p><b>Where it lives:</b> the Godot project is the existing <code>rougelite-dungeon-crawling-game-</code> folder, which already has a <code>project.godot</code> for Godot 4.7. The Unity folder <code>floor-master-v0-0-1</code> is removed once its art and reference data are copied out.</p></aside>
+
+<h2>The game in one paragraph</h2>
+<p>You enter a dungeon floor built from a seed. Each room fills one screen. Doors lock when you walk in and open when every enemy is dead. You gain XP and coins, find a treasure room and a shop, and fight a boss at the far end of the floor. Beat it and a secret door leads down. Die, and you keep half your coins for permanent upgrades.</p>
+
+<h2>What's in this plan</h2>
+<div class="cards">
+  <div class="card"><h3>Original plan</h3><ul>
+    <li><a href="#unity-source">What came from Unity</a>: assets, stats, bugs to avoid</li>
+    <li><a href="#game">The core game</a>: run structure and the map generator, with a live preview</li>
+    <li><a href="#structure">Project structure</a></li>
+  </ul></div>
+  <div class="card"><h3>After the original plan</h3><ul>
+    <li><a href="#bosses">Five bosses</a> on five floors</li>
+    <li><a href="#enemies">Seven new enemies</a></li>
+    <li><a href="#mechanics">New mechanics</a></li>
+    <li><a href="#design">Design improvements</a>, including controller support</li>
+    <li><a href="#audio">Sound and music</a></li>
+  </ul></div>
+  <div class="card"><h3>Last</h3><ul>
+    <li><a href="#guide">The learning guide</a>: what it will cover</li>
+    <li><a href="#roadmap">Roadmap</a>: 13 phases with checklists</li>
+    <li><a href="#decisions">Decisions you can change</a></li>
+  </ul></div>
+</div>
+
+</section>
+
+<section class="chapter" id="unity-source" data-part="The plan" data-title="What came from Unity">
+<div class="eyebrow">The plan</div>
+<h1>What came from Unity</h1>
+<p class="lede">Only the PNG files and the numbers come across. Unity's scenes, prefabs, <code>.anim</code> clips and C# scripts can't be imported into Godot, so each one is rebuilt as a Godot scene or script using the values listed here.</p>
+
+<h2>Assets</h2>
+<div class="table-wrap"><table>
+  <thead><tr><th>Unity asset</th><th>Size</th><th>Becomes in Godot</th></tr></thead>
+  <tbody>
+    <tr><td>Player sheets: idle, front, back, left, right, and slash in each direction</td><td class="num">64 px frames<br>4–6 per sheet</td><td>One <code>SpriteFrames</code> with 10 animations on an <code>AnimatedSprite2D</code></td></tr>
+    <tr><td>Bat, skeleton, skull fire, golem: front, back, left, right</td><td class="num">16–32 px frames<br>3 per sheet</td><td>One <code>SpriteFrames</code> per enemy with 4 walk animations</td></tr>
+    <tr><td>Floor 1 Closed Room, plus variants 2 and 3</td><td class="num">640 × 360</td><td>Room background, picked at random. One room fills the screen exactly.</td></tr>
+    <tr><td>Floor 1 Left Right Bot, Floor 1 below no bot</td><td class="num">640 × 360</td><td>Front wall layers drawn above the player, so the player walks behind the lower wall edge</td></tr>
+    <tr><td>Room Templates 1–5, Room Templates Boss</td><td class="num">6 layouts</td><td>6 template scenes with <code>Marker2D</code> spawn points</td></tr>
+    <tr><td>11 props (barrel, crate, chest, column, tables, chairs, knight, weapon rack)</td><td class="num">mostly 32 px</td><td>Scenes with a <code>StaticBody2D</code> so they block movement and pathfinding</td></tr>
+    <tr><td>25 decorations (rugs, paintings, flags, candles, plates, glasses)</td><td class="num">various</td><td>Scenes with no collision. In the expansion, several double as relic icons.</td></tr>
+    <tr><td>Secret door</td><td class="num">64 × 64</td><td>Top-wall doorway, the exit to the next floor, and later the entrance to secret rooms</td></tr>
+    <tr><td>Coin, health potion, mana potion</td><td class="num">16 × 16</td><td>Pickups using <code>Area2D</code></td></tr>
+    <tr><td>Health, mana and EXP bars, empty bar, health and mana icons</td><td class="num">64 × 8, 16 × 16</td><td><code>TextureProgressBar</code> nodes in the HUD</td></tr>
+  </tbody>
+</table></div>
+<aside class="lens note"><b>Note</b><p>The room images have no doorways. "Left Right Bot" and "below no bot" are see-through wall layers, not rooms with openings. Doors are made in Godot by cropping pieces of the room image itself. See <a href="#game">The core game</a>.</p>
+<p>Unity used a different pixels-per-unit for each enemy (8 to 25), so they don't share a pixel scale. To keep the sizes the Unity game showed, each one is scaled by a whole number in Godot.</p></aside>
+
+<h2>Stats</h2>
+<p>Speeds and ranges are converted at 25 px per Unity unit, which is the room art's scale. Health and damage use the Unity scripts' level formulas: health = base + 20 × level, damage = base + 10 × level. Enemy level equals the floor number.</p>
+<div class="table-wrap"><table>
+  <thead><tr><th>Actor</th><th>Base HP</th><th>Base dmg</th><th>Reach</th><th>Speed</th><th>XP</th><th>Scale</th><th>Floor 1 HP / dmg</th></tr></thead>
+  <tbody>
+    <tr><td>Player</td><td class="num">100</td><td class="num">10</td><td class="num">25 px</td><td class="num">125 px/s</td><td class="num">n/a</td><td class="num">×1</td><td class="num">100 / 10</td></tr>
+    <tr><td>Bat</td><td class="num">20</td><td class="num">10</td><td class="num">8 px</td><td class="num">75 px/s</td><td class="num">10</td><td class="num">×2</td><td class="num">40 / 20</td></tr>
+    <tr><td>Skeleton</td><td class="num">20</td><td class="num">10</td><td class="num">10 px</td><td class="num">75 px/s</td><td class="num">20</td><td class="num">×2</td><td class="num">40 / 20</td></tr>
+    <tr><td>Skull fire</td><td class="num">20</td><td class="num">20</td><td class="num">11 px</td><td class="num">75 px/s</td><td class="num">15</td><td class="num">×1</td><td class="num">40 / 30</td></tr>
+    <tr><td>Golem (boss)</td><td class="num">280</td><td class="num">50</td><td class="num">43 px</td><td class="num">75 px/s</td><td class="num">50</td><td class="num">×3</td><td class="num">300 / 60</td></tr>
+  </tbody>
+</table></div>
+<ul>
+  <li><b>Player attack:</b> 2 slashes per second, damage = 10 × level.</li>
+  <li><b>Enemy attack:</b> a 2 second cooldown after each hit.</li>
+  <li><b>Levelling:</b> the next level needs level × 100 XP. Each level-up adds level × 50 max health.</li>
+  <li><b>Animation speed:</b> the Unity clips play at 5–15 frames per second.</li>
+</ul>
+
+<h2>Unity bugs that the Godot version must not repeat</h2>
+<div class="table-wrap"><table>
+  <thead><tr><th>Unity bug</th><th>What it teaches</th><th>Godot fix</th></tr></thead>
+  <tbody>
+    <tr><td><code>AstarPath.active.Scan()</code> every frame</td><td>Expensive work belongs in setup, not in the frame loop</td><td>Build each room's path grid once, in <code>_ready()</code></td></tr>
+    <tr><td><code>attackDamage = attackDamage * playerLevel</code> in <code>Update</code></td><td>Derived values must be computed from a base, never from themselves</td><td><code>damage = 10.0 * Run.level</code>, set when slashing</td></tr>
+    <tr><td>A new cooldown coroutine started every frame</td><td>Timers need one owner</td><td>A single <code>_cooldown</code> float counted down in <code>_physics_process</code></td></tr>
+    <tr><td>XP set instead of added; level-up only on exact match</td><td>Use <code>+=</code> and <code>&gt;=</code>, and carry the remainder</td><td><code>Run.add_xp()</code> with a <code>while</code> loop</td></tr>
+    <tr><td><code>FindGameObjectWithTag</code> every frame</td><td>Look things up once and keep the reference</td><td><code>@onready var player = get_tree().get_first_node_in_group("player")</code></td></tr>
+    <tr><td>Diagonal movement was 41% faster</td><td>Raw axis input needs normalising</td><td><code>Input.get_vector()</code> returns a vector capped at length 1</td></tr>
+  </tbody>
+</table></div>
+
+<h2>Unity ideas and their Godot equivalents</h2>
+<div class="table-wrap"><table>
+  <thead><tr><th>Unity</th><th>Godot</th></tr></thead>
+  <tbody>
+    <tr><td>GameObject with components</td><td>A node, with child nodes doing the job of components</td></tr>
+    <tr><td>Prefab</td><td>Scene (<code>.tscn</code>), created with <code>instantiate()</code></td></tr>
+    <tr><td><code>MonoBehaviour</code></td><td>A GDScript attached to a node</td></tr>
+    <tr><td><code>Start</code>, <code>Update</code>, <code>FixedUpdate</code></td><td><code>_ready</code>, <code>_process</code>, <code>_physics_process</code></td></tr>
+    <tr><td>Animator controller and <code>.anim</code> clips</td><td><code>AnimatedSprite2D</code> with <code>SpriteFrames</code></td></tr>
+    <tr><td><code>Rigidbody2D.MovePosition</code></td><td><code>CharacterBody2D.move_and_slide()</code></td></tr>
+    <tr><td><code>Physics2D.OverlapCircleAll</code> with a LayerMask</td><td>A hitbox <code>Area2D</code> on collision layers</td></tr>
+    <tr><td>A* Pathfinding Project</td><td>Built-in <code>AStarGrid2D</code></td></tr>
+    <tr><td>Tags</td><td>Groups</td></tr>
+    <tr><td>ScriptableObject</td><td><code>Resource</code></td></tr>
+    <tr><td>Coroutines with <code>WaitForSeconds</code></td><td><code>await get_tree().create_timer(2.0).timeout</code></td></tr>
+    <tr><td><code>DontDestroyOnLoad</code> singletons</td><td>Autoloads</td></tr>
+  </tbody>
+</table></div>
+
+
+</section>
+
+<section class="chapter" id="game" data-part="The plan" data-title="The core game">
+<div class="eyebrow">The plan</div>
+<h1>The core game</h1>
+<p class="lede">The original plan: 3 floors, 4 enemy types, one boss, and a new map every run.</p>
+
+<h2>How a run plays</h2>
+<div class="cards">
+  <div class="card"><h3>Floors and rooms</h3><ul>
+    <li>Each floor is built from its own seed, with 9–14 rooms</li>
+    <li>Room contents come from the Unity room templates and their random prop and enemy spawn points</li>
+    <li>Doors lock until every enemy in the room is dead</li>
+    <li>Later floors use a colour tint, so they look different without new art</li>
+  </ul></div>
+  <div class="card"><h3>Enemies</h3><ul>
+    <li><b>Bat:</b> flies straight at you and ignores furniture</li>
+    <li><b>Skeleton:</b> walks around props to reach you</li>
+    <li><b>Skull fire:</b> same pathing, hits hardest</li>
+    <li><b>Golem:</b> the boss, with a long reach</li>
+  </ul></div>
+  <div class="card"><h3>Player</h3><ul>
+    <li>4-way movement and slash, as in Unity</li>
+    <li>The mana bar powers a power slash with double reach</li>
+    <li>Health and mana potions on hotkeys</li>
+  </ul></div>
+  <div class="card"><h3>Loot and progress</h3><ul>
+    <li>Enemies drop coins and sometimes potions</li>
+    <li>Treasure room: the chest prop</li>
+    <li>Shop room: the knight prop behind a table sells potions</li>
+    <li>After the boss, the secret door leads to the next floor</li>
+  </ul></div>
+</div>
+
+<h2>The map generator</h2>
+<p>Each floor is a grid of rooms, and every room is 640 × 360, one screen. Generation starts from the start room and grows outward. It adds a neighbour only if that cell would touch at most one existing room, so the layout branches instead of forming solid blocks. The dead end farthest from the start becomes the boss room. Two other dead ends become the treasure room and the shop. Each room's doors make a 4-bit mask (N=1, E=2, S=4, W=8).</p>
+<p>The preview runs the same algorithm. The same seed always gives the same map. Tick the box to see where the expansion's secret room would go.</p>
+<div class="gen">
+  <div class="gen-controls">
+    <label for="seed">Seed<input id="seed" type="text" inputmode="numeric" value="20261121"></label>
+    <label for="floor">Floor<select id="floor"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option></select></label>
+    <button id="gen-btn" type="button" class="btn">Generate</button>
+    <button id="rand-btn" type="button" class="btn ghost">Random seed</button>
+    <label for="secret" style="display:flex;align-items:center;gap:.4rem;text-transform:none;letter-spacing:0;font-size:.85rem"><input id="secret" type="checkbox" style="width:auto"> Show secret room</label>
+  </div>
+  <div class="map-box" id="map"></div>
+  <div class="legend">
+    <span><i style="background:var(--room-start)"></i>Start</span>
+    <span><i style="background:var(--room-combat)"></i>Combat</span>
+    <span><i style="background:var(--room-treasure)"></i>Treasure</span>
+    <span><i style="background:var(--room-shop)"></i>Shop</span>
+    <span><i style="background:var(--room-boss)"></i>Boss</span>
+    <span><i style="background:var(--room-secret)"></i>Secret (expansion)</span>
+  </div>
+  <div class="gen-stats" id="stats"></div>
+</div>
+
+<h2>Doors, built from the room art</h2>
+<ul>
+  <li>Rooms sit edge to edge, 640 px apart across and 360 px apart down. The player walks through a gap in the wall, and the camera slides to the next room.</li>
+  <li><b>Open doorway on the left, right or bottom wall:</b> a strip of floor cropped from the same room image covers the wall gap.</li>
+  <li><b>Doorway in the top wall:</b> the secret door sprite placed on the brick wall.</li>
+  <li><b>Locked door:</b> a crop of the wall from the same image, with a collision shape. Unlocking hides both.</li>
+</ul>
+
+
+</section>
+
+<section class="chapter" id="structure" data-part="The plan" data-title="Project structure">
+<div class="eyebrow">The plan</div>
+<h1>Project structure</h1>
+<p class="lede">The game is built in the existing Godot 4.7 project folder. These are the settings to change and the folders to create.</p>
+
+<h2>Settings to change in the existing project</h2>
+<div class="table-wrap"><table>
+  <thead><tr><th>Setting</th><th>Now</th><th>Change to</th><th>Why</th></tr></thead>
+  <tbody>
+    <tr><td>Viewport size</td><td>default (1152 × 648)</td><td class="num">640 × 360</td><td>One room image fills the screen exactly</td></tr>
+    <tr><td>Stretch mode</td><td><code>canvas_items</code></td><td><code>viewport</code></td><td>Renders at 640 × 360 and scales the image, for an even pixel grid</td></tr>
+    <tr><td>Stretch aspect</td><td><code>expand</code></td><td><code>keep</code></td><td><code>expand</code> would show parts of neighbouring rooms on wide windows</td></tr>
+    <tr><td>Scale mode</td><td>fractional</td><td><code>integer</code></td><td>Pixels stay square at any window size</td></tr>
+    <tr><td>Default texture filter</td><td>Linear</td><td>Nearest</td><td>No blur on pixel art</td></tr>
+    <tr><td>Window size override</td><td>none</td><td class="num">1280 × 720</td><td>The window opens at 2×</td></tr>
+  </tbody>
+</table></div>
+
+<h2>Folders</h2>
+<figure class="code"><figcaption><span>res://</span><button class="copy" type="button">Copy</button></figcaption><pre><code class="language-text">assets/        player/ enemies/ rooms/ props/ decor/ items/ ui/     PNGs from Unity, renamed to snake_case
+autoload/      run.gd  events.gd  save.gd  (later: sfx.gd  music.gd)
+dungeon/       dungeon_generator.gd  dungeon_builder.gd  room.tscn  door.tscn  templates/
+actors/        health.gd  hitbox.gd  hurtbox.gd  player/  enemies/  bosses/
+objects/       props/  decor/  pickups/  chest.tscn  exit_door.tscn
+ui/            hud.tscn  minimap.gd  title.tscn  pause.tscn  game_over.tscn
+audio/         sfx/  music/   (phase 9)
+tests/         test_dungeon_generator.gd
+docs/          unity-reference/   stats, template layouts and clip rates saved from the Unity project
+game.tscn      the play scene: dungeon + player + camera + HUD
+main.tscn      the first scene: title screen</code></pre></figure>
+<p>Collision layers: 1 walls and props, 2 player body, 3 enemy bodies, 4 player hurtbox, 5 enemy hurtboxes, 6 pickups.</p>
+
+
+</section>
+
+<section class="chapter" id="bosses" data-part="After the original plan" data-title="Five bosses">
+<div class="eyebrow">After the original plan</div>
+<h1>Five bosses</h1>
+<p class="lede">The original plan has one boss. The expansion gives each floor its own and adds two floors. Every boss is built from sprites already in the project, scaled up and tinted, so no new art is required.</p>
+
+<div class="table-wrap"><table>
+  <thead><tr><th>Floor</th><th>Boss</th><th>Built from</th><th>Attacks</th><th>Second phase (below 50% HP)</th></tr></thead>
+  <tbody>
+    <tr><td class="num">1</td><td><b>Bone Warden</b></td><td>Skeleton sprite ×4, pale tint</td><td>Bone rush: a fast straight charge after a pause. Raise dead: summons 2 skeletons.</td><td>Charges twice in a row. Summons 3.</td></tr>
+    <tr><td class="num">2</td><td><b>Night Mother</b></td><td>Bat sprite ×5, purple tint</td><td>Swoop: leaves the screen and dives across a marked lane. Brood: drops 3 bats.</td><td>Two lanes at once. The room darkens.</td></tr>
+    <tr><td class="num">3</td><td><b>Golem</b></td><td>Golem sprite ×3</td><td>Slam: a marked circle that hits after 0.8 s. Charge: runs until it hits a wall and is stunned.</td><td>Slams drop columns that block the room and can be used as cover.</td></tr>
+    <tr><td class="num">4</td><td><b>Ember Skull</b></td><td>Skull fire sprite ×3, orange tint</td><td>Fire ring: 8 fireballs outward. Trail: leaves burning ground while moving.</td><td>Two rings, offset. Teleports between corners.</td></tr>
+    <tr><td class="num">5</td><td><b>The Floor Master</b></td><td>The knight armour prop, animated with tweens</td><td>Thrown weapons from the weapon rack sprite. Summons one enemy of each type. Rearranges the room's furniture.</td><td>Copies one attack from each earlier boss.</td></tr>
+  </tbody>
+</table></div>
+
+<h2>Shared rules for every boss</h2>
+<ul>
+  <li><b>Every attack is announced.</b> A marked area, a flash or a pause shows where the hit will land, at least 0.5 seconds before it does.</li>
+  <li><b>Every attack leaves an opening.</b> After a charge or slam the boss is still for about a second.</li>
+  <li><b>Phases change the fight, not just the numbers.</b> Phase 2 adds or combines attacks.</li>
+  <li><b>Boss health bar and name card</b> at the top of the screen, with a short intro before the fight starts.</li>
+  <li><b>Fireballs</b> are drawn in code (a filled circle with a particle trail), so they need no sprite.</li>
+</ul>
+<aside class="lens note"><b>Note</b><p>This changes the original plan: the golem moves from "final boss on floor 3" to "floor 3 boss", and the run grows from 3 floors to 5. The original 3-floor game is finished and playable first.</p></aside>
+
+
+</section>
+
+<section class="chapter" id="enemies" data-part="After the original plan" data-title="New enemies">
+<div class="eyebrow">After the original plan</div>
+<h1>New enemies</h1>
+<p class="lede">The original plan has 3 regular enemies. The expansion adds 7 more, so each floor introduces something new. All are built from sprites already in the project, with a different size, tint and behaviour.</p>
+
+<div class="table-wrap"><table>
+  <thead><tr><th>Enemy</th><th>Built from</th><th>Behaviour</th><th>First floor</th><th>Threat cost</th></tr></thead>
+  <tbody>
+    <tr><td><b>Bat swarm</b></td><td>Bat sprite ×1</td><td>Five tiny bats with 1 hit of health each. They circle, then dive one at a time.</td><td class="num">1</td><td class="num">2</td></tr>
+    <tr><td><b>Mimic</b></td><td>Chest prop</td><td>Looks like a treasure chest. Bites when you come close, then hops after you. Drops extra coins.</td><td class="num">1</td><td class="num">2</td></tr>
+    <tr><td><b>Bone thrower</b></td><td>Skeleton, blue-grey tint</td><td>Keeps its distance and throws bones in a straight line. Backs away when you approach.</td><td class="num">2</td><td class="num">3</td></tr>
+    <tr><td><b>Ember bat</b></td><td>Bat, orange tint</td><td>Fast. Sets you on fire on contact and bursts into a small fire patch when killed.</td><td class="num">2</td><td class="num">2</td></tr>
+    <tr><td><b>Golemling</b></td><td>Golem sprite ×1</td><td>Slow and tough. Pauses, then charges in a straight line. Stunned if it hits a wall.</td><td class="num">3</td><td class="num">4</td></tr>
+    <tr><td><b>Wisp</b></td><td>Skull fire, blue tint, half see-through</td><td>Blinks to a spot near you every few seconds and strikes. Fragile.</td><td class="num">4</td><td class="num">3</td></tr>
+    <tr><td><b>Haunted armour</b></td><td>Knight prop</td><td>Stands still like furniture until you walk past, then attacks from behind with heavy, slow swings.</td><td class="num">4</td><td class="num">4</td></tr>
+  </tbody>
+</table></div>
+
+<h2>Which enemies appear on which floor</h2>
+<div class="table-wrap"><table>
+  <thead><tr><th>Floor</th><th>Enemy pool</th><th>Boss</th></tr></thead>
+  <tbody>
+    <tr><td class="num">1</td><td>Bat, skeleton, bat swarm, mimic</td><td>Bone Warden</td></tr>
+    <tr><td class="num">2</td><td>Floor 1 pool + skull fire, bone thrower, ember bat</td><td>Night Mother</td></tr>
+    <tr><td class="num">3</td><td>Floor 2 pool + golemling</td><td>Golem</td></tr>
+    <tr><td class="num">4</td><td>Floor 3 pool + wisp, haunted armour</td><td>Ember Skull</td></tr>
+    <tr><td class="num">5</td><td>Everything, with more elites</td><td>The Floor Master</td></tr>
+  </tbody>
+</table></div>
+<ul>
+  <li>Thrown bones and fire patches are drawn in code, so they need no sprites.</li>
+  <li>Mimics and haunted armour only appear in rooms whose template already has a chest or knight spot, so they blend in.</li>
+  <li>Any regular enemy can also spawn as an elite.</li>
+</ul>
+
+
+</section>
+
+<section class="chapter" id="mechanics" data-part="After the original plan" data-title="New mechanics">
+<div class="eyebrow">After the original plan</div>
+<h1>New mechanics</h1>
+<p class="lede">Seven additions that give the player more decisions per room and make runs differ from each other.</p>
+
+<div class="table-wrap"><table>
+  <thead><tr><th>Mechanic</th><th>What the player gets</th><th>Uses from the Unity art</th></tr></thead>
+  <tbody>
+    <tr><td><b>Dash</b></td><td>A short burst of speed on Space. You can't be hit for a moment during it. 0.8 s cooldown.</td><td>Player walk frames with an afterimage effect</td></tr>
+    <tr><td><b>Breakable props</b></td><td>Barrels and crates break when slashed and can drop coins or potions. Breaking them opens paths for enemies too.</td><td>Barrel, crate</td></tr>
+    <tr><td><b>Relics</b></td><td>The treasure room offers 3 relics; you take 1. Each changes a rule for the rest of the run.</td><td>Decorations become relic icons: wine glass, candle, flag, plates, paintings</td></tr>
+    <tr><td><b>Threat budget and elites</b></td><td>Each room spends a points budget on enemies, so rooms deeper in the floor are harder. An elite is a bigger, tinted enemy with one extra trait.</td><td>Existing enemies, scaled and tinted</td></tr>
+    <tr><td><b>Status effects</b></td><td>Burn (damage over time) and slow. Enemies can have them, and so can you.</td><td>Tints and particles</td></tr>
+    <tr><td><b>Secret rooms</b></td><td>One hidden room per floor, in a gap that touches two or more rooms. Slash the cracked wall to open it.</td><td>Secret door sprite, cracked-floor room variants</td></tr>
+    <tr><td><b>Daily seed</b></td><td>One fixed seed per day that everyone shares, with a local best time. An online leaderboard is optional.</td><td>None</td></tr>
+  </tbody>
+</table></div>
+
+<h2>Starting relics</h2>
+<div class="table-wrap"><table>
+  <thead><tr><th>Relic</th><th>Icon</th><th>Effect</th></tr></thead>
+  <tbody>
+    <tr><td>Chalice</td><td>Wine glass</td><td>Potions restore 50% more</td></tr>
+    <tr><td>Votive Candle</td><td>Candle</td><td>Slashes set enemies on fire</td></tr>
+    <tr><td>War Banner</td><td>Flag</td><td>Move 20% faster for 5 s after clearing a room</td></tr>
+    <tr><td>Feast Plate</td><td>Plates</td><td>Heal 10 HP on entering a new floor room for the first time</td></tr>
+    <tr><td>Portrait of the Master</td><td>Painting</td><td>Deal 25% more damage, take 25% more damage</td></tr>
+    <tr><td>Worn Rug</td><td>Rug</td><td>Dash cooldown is halved</td></tr>
+  </tbody>
+</table></div>
+
+<h2>Threat budget</h2>
+<p>Budget for a combat room = 3 + 2 × floor + distance from start. Costs: bat 1, skeleton 2, skull fire 3, elite ×2. The new enemies have their own costs, listed in <a href="#enemies">New enemies</a>. The room picks enemies at random until the budget is spent, limited to the template's spawn points.</p>
+
+
+</section>
+
+<section class="chapter" id="design" data-part="After the original plan" data-title="Design improvements">
+<div class="eyebrow">After the original plan</div>
+<h1>Design improvements</h1>
+<p class="lede">A pass over the whole game once it's playable, driven by playtests.</p>
+
+<h2>Balance, from the Unity numbers</h2>
+<p>The Unity stats give these fights on floor 1, which the pass starts from:</p>
+<div class="table-wrap"><table>
+  <thead><tr><th>Matchup</th><th>Numbers</th><th>Result</th><th>Change to test</th></tr></thead>
+  <tbody>
+    <tr><td>Player vs bat or skeleton</td><td>10 damage vs 40 HP</td><td>4 slashes, 2 seconds each</td><td>Fine for skeletons. Bats to 25 HP so swarms die fast.</td></tr>
+    <tr><td>Skull fire vs player</td><td>30 damage vs 100 HP</td><td>4 hits kills you</td><td>Keep. It's the dangerous one.</td></tr>
+    <tr><td>Golem vs player</td><td>60 damage vs 100 HP</td><td>2 hits kills you</td><td>Too harsh for a first boss fight. 35 damage on its floor.</td></tr>
+    <tr><td>Level 2</td><td>100 XP at 10–20 per kill</td><td>5–10 kills</td><td>Keep. First level-up lands in room 2 or 3.</td></tr>
+  </tbody>
+</table></div>
+
+<h2>Improvements</h2>
+<div class="cards">
+  <div class="card"><h3>Rooms</h3><ul>
+    <li>Grow from 5 templates to 12, including 2 with no enemies (a rest room, a fountain room)</li>
+    <li>Templates tagged easy, medium, hard; the generator uses distance from start to choose</li>
+    <li>No enemy spawns within 100 px of a door</li>
+  </ul></div>
+  <div class="card"><h3>Readability</h3><ul>
+    <li>Enemies flash before attacking</li>
+    <li>Damage numbers, hit flash, short freeze on hit</li>
+    <li>Low-health warning at the screen edges</li>
+  </ul></div>
+  <div class="card"><h3>HUD and menus</h3><ul>
+    <li>Bars top left, minimap top right, potions and coins bottom left</li>
+    <li>Boss bar at the top centre</li>
+    <li>Run summary on death: floor reached, kills, time, seed</li>
+  </ul></div>
+  <div class="card"><h3>Options</h3><ul>
+    <li>Screen shake on or off</li>
+    <li>Hold or tap to attack</li>
+    <li>Separate music and effects volume</li>
+    <li>Rebindable keys and controller buttons</li>
+  </ul></div>
+</div>
+
+<h2>Controls and controller support</h2>
+<p>The game is playable with keyboard and mouse or with a controller, and switches between them as soon as you use one. Both sets of bindings are already in the project's input settings.</p>
+<div class="table-wrap"><table>
+  <thead><tr><th>Action</th><th>Keyboard and mouse</th><th>Controller (Xbox names)</th></tr></thead>
+  <tbody>
+    <tr><td>Move</td><td>W A S D or arrow keys</td><td>Left stick or D-pad</td></tr>
+    <tr><td>Slash</td><td>Left click or J</td><td>X</td></tr>
+    <tr><td>Power slash</td><td>Right click or K</td><td>Y</td></tr>
+    <tr><td>Dash (expansion)</td><td>Space or Shift</td><td>A</td></tr>
+    <tr><td>Health potion</td><td>Q</td><td>Left bumper</td></tr>
+    <tr><td>Mana potion</td><td>E</td><td>Right bumper</td></tr>
+    <tr><td>Pause</td><td>Esc</td><td>Start</td></tr>
+  </tbody>
+</table></div>
+<ul>
+  <li><b>Remapping screen</b> in the options menu: pick an action, press the new key or button. Keyboard and controller are remapped separately, with a reset-to-default button.</li>
+  <li>Custom bindings are saved with the settings and restored on launch.</li>
+  <li>Every menu can be driven with the stick or D-pad, with A to confirm and B to go back.</li>
+  <li>Button hints on screen change to match the device last used.</li>
+  <li>Stick dead zone of 0.3, so a slightly drifting stick doesn't move the player.</li>
+</ul>
+
+<h2>HUD layout</h2>
+<pre class="hud-sketch">┌──────────────────────────────────────────────────────────────────┐
+│ ♥ ██████████░░  100/100          GOLEM                ┌─┬─┐      │
+│ ◆ ██████░░░░░░   30/50      ▓▓▓▓▓▓▓▓▓▓▓▓░░░░          │S├─┤ map  │
+│ EXP ███░░░░░░░  Lv 2                                  └─┴B┘      │
+│                                                                  │
+│                         (the room)                               │
+│                                                                  │
+│ [Q] potion ×2  [E] mana ×1   coins 37             Floor 3 · seed │
+└──────────────────────────────────────────────────────────────────┘</pre>
+
+
+</section>
+
+<section class="chapter" id="audio" data-part="After the original plan" data-title="Sound and music">
+<div class="eyebrow">After the original plan</div>
+<h1>Sound and music</h1>
+<p class="lede">Added after the original plan is complete. The Unity project has no audio, so every sound is new.</p>
+
+<h2>How it's added without touching gameplay code</h2>
+<p>Gameplay scripts announce what happened through one shared list of events: an enemy died, a room was cleared, the player was hit. The sound system listens to those events and plays the matching sound. Adding or changing a sound never means editing the player or enemy scripts.</p>
+
+<h2>Sounds needed</h2>
+<div class="table-wrap"><table>
+  <thead><tr><th>Group</th><th>Sounds</th></tr></thead>
+  <tbody>
+    <tr><td>Player</td><td>Slash, power slash, dash, hurt, death, level up, footsteps</td></tr>
+    <tr><td>Enemies</td><td>Hit, death, bat squeak, skeleton rattle, skull fire whoosh, golem slam</td></tr>
+    <tr><td>World</td><td>Door lock, door open, chest open, barrel break, secret wall break</td></tr>
+    <tr><td>Items</td><td>Coin, potion pickup, potion use, relic chosen, shop purchase</td></tr>
+    <tr><td>Interface</td><td>Menu move, menu select, pause, game over, victory</td></tr>
+  </tbody>
+</table></div>
+
+<h2>Music</h2>
+<div class="table-wrap"><table>
+  <thead><tr><th>Track</th><th>Plays when</th></tr></thead>
+  <tbody>
+    <tr><td>Title</td><td>Title screen and upgrade screen</td></tr>
+    <tr><td>Explore</td><td>In cleared rooms and the start, treasure and shop rooms</td></tr>
+    <tr><td>Combat</td><td>While doors are locked. Crossfades in over 1 second.</td></tr>
+    <tr><td>Boss</td><td>From the boss intro until it dies</td></tr>
+  </tbody>
+</table></div>
+
+<h2>Where the sounds come from</h2>
+<ul>
+  <li><b>Sound effects:</b> generated with jsfxr (<a href="https://sfxr.me">sfxr.me</a>), a free retro sound maker that fits pixel art. Each sound takes a minute to make.</li>
+  <li><b>Music:</b> written in BeepBox (<a href="https://www.beepbox.co">beepbox.co</a>), or taken from CC0 libraries such as <a href="https://opengameart.org">OpenGameArt</a> and <a href="https://kenney.nl/assets">Kenney</a>.</li>
+  <li>Every file's source and licence is recorded in <code>audio/CREDITS.md</code>.</li>
+</ul>
+<aside class="lens note"><b>Note</b><p>I can't create audio files myself. I'll build the whole sound system and wire every event, with silent placeholders. You make or pick the sounds with the tools above and drop them into <code>audio/sfx</code> and <code>audio/music</code> under the listed names.</p></aside>
+
+
+</section>
+
+<section class="chapter" id="guide" data-part="Last" data-title="The learning guide">
+<div class="eyebrow">Last</div>
+<h1>The learning guide</h1>
+<p class="lede">Written after the game is finished, from the real project. It's a manual for learning Godot by seeing how this game was made, for a reader who builds web backends and plays games.</p>
+
+<h2>What it will cover</h2>
+<div class="table-wrap"><table>
+  <thead><tr><th>Part</th><th>Chapters</th></tr></thead>
+  <tbody>
+    <tr><td>Foundations</td><td>How Godot thinks (nodes, scenes, signals, resources, the frame loop). The editor, panel by panel. Learning GDScript, with a comparison to Python and TypeScript and a study path.</td></tr>
+    <tr><td>How the game was made</td><td>One chapter per system: project setup, animation, player, combat, rooms, map generator, doors and camera, pathfinding, enemies, room flow and loot, HUD and menus, run state, saving, audio, game feel, each new mechanic, each boss.</td></tr>
+    <tr><td>Ship it</td><td>Debugging and profiling, automated tests, exporting a build.</td></tr>
+    <tr><td>Reference</td><td>Glossary of game and Godot terms. Where to learn more.</td></tr>
+  </tbody>
+</table></div>
+
+<h2>What every chapter contains</h2>
+<ol>
+  <li><b>What it does in the game</b>, in player terms.</li>
+  <li><b>Which Godot feature builds it</b>: "how <code>AStarGrid2D</code> was used to make enemies walk around furniture".</li>
+  <li><b>The scene tree and the full script</b>, taken from the finished project.</li>
+  <li><b>How the code works</b>, block by block.</li>
+  <li><b>Alternatives</b>: what else Godot offers for the same job, and why this one was used.</li>
+  <li><b>Backend lens:</b> the idea mapped to something from web backend work (event emitters, singletons, config objects, CI), and where the comparison breaks.</li>
+  <li><b>Gamer lens:</b> the design reason, from the player's side.</li>
+  <li><b>Try it:</b> a small change to make yourself.</li>
+</ol>
+<aside class="lens note"><b>Note</b><p>Three foundation chapters (how Godot thinks, the editor, GDScript) and three build chapters (setup, animation, player) are already drafted. They're kept aside and will be revised against the finished code.</p></aside>
+
+
+</section>
+
+<section class="chapter" id="roadmap" data-part="Last" data-title="Roadmap">
+<div class="eyebrow">Last</div>
+<h1>Roadmap</h1>
+<p class="lede">Thirteen phases. Each ends with something you can play or read. Sizes are relative: S is a few days, M about a week, L about two weeks, for one person. Your ticks are saved in this browser only.</p>
+<div class="progress" id="overall"></div>
+<div class="bar"><i id="overall-bar"></i></div>
+<div class="phases" id="phases"></div>
+
+
+</section>
+
+<section class="chapter" id="decisions" data-part="Last" data-title="Decisions you can change">
+<div class="eyebrow">Last</div>
+<h1>Decisions you can change</h1>
+<ul>
+  <li><b>GDScript, not C#.</b> No .NET setup, instant reload, and most Godot learning material uses it. That also suits the guide.</li>
+  <li><b>Godot 4.7,</b> because that's what the existing project was created with.</li>
+  <li><b>A grid of one-screen rooms.</b> The art is drawn as whole 640 × 360 rooms.</li>
+  <li><b>Built-in grid pathfinding</b> instead of navigation meshes. Every room is the same size and furniture sits on a grid.</li>
+  <li><b>Skull fire stays a close-range enemy</b> as in Unity. Fireballs appear only on the Ember Skull boss, drawn in code.</li>
+  <li><b>No new art.</b> Bosses, elites and relics reuse existing sprites with scale and tint. If you draw new art later, it drops in.</li>
+  <li><b>Coins carry over between runs.</b> Half are kept, for permanent upgrades from the title screen.</li>
+  <li><b>Five floors after the expansion.</b> The original 3-floor game is completed first.</li>
+  <li><b>The online leaderboard is optional.</b> The daily seed works offline with a local best time. A leaderboard needs a small server, which you could write yourself.</li>
+</ul>
+
+</section>
+
+<div class="pager" id="pager"></div>
+</main>
+</div>
+
+<script>window.Prism = window.Prism || {}; window.Prism.manual = true;</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-gdscript.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-python.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-typescript.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-json.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-bash.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-ini.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-yaml.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-c.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-glsl.min.js"></script>
+<script>
+(function () {
+  var chapters = Array.prototype.slice.call(document.querySelectorAll('.chapter'));
+  var nav = document.getElementById('toc-nav');
+  var toc = document.getElementById('toc');
+  var pager = document.getElementById('pager');
+  var byId = {};
+  var lastPart = null;
+  chapters.forEach(function (ch, i) {
+    byId[ch.id] = i;
+    var part = ch.getAttribute('data-part');
+    if (part !== lastPart) {
+      var p = document.createElement('div'); p.className = 'part'; p.textContent = part; nav.appendChild(p); lastPart = part;
+    }
+    var a = document.createElement('a'); a.href = '#' + ch.id; a.textContent = ch.getAttribute('data-title'); a.id = 'nav-' + ch.id; nav.appendChild(a);
+  });
+  document.documentElement.classList.add('js');
+  var narrow = window.matchMedia('(max-width: 900px)');
+  function syncToc() { toc.open = !narrow.matches; }
+  syncToc();
+  if (narrow.addEventListener) narrow.addEventListener('change', syncToc);
+
+  function show(id, scroll) {
+    if (byId[id] === undefined) id = chapters[0].id;
+    var idx = byId[id];
+    chapters.forEach(function (ch, i) { ch.classList.toggle('active', i === idx); });
+    Array.prototype.forEach.call(nav.querySelectorAll('a'), function (a) {
+      if (a.id === 'nav-' + id) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+    });
+    document.getElementById('toc-summary').textContent = 'Chapters · ' + chapters[idx].getAttribute('data-title');
+    pager.innerHTML = '';
+    function link(i, cls, label) {
+      var a = document.createElement('a'); a.href = '#' + chapters[i].id; a.className = cls;
+      var s = document.createElement('small'); s.textContent = label; a.appendChild(s);
+      a.appendChild(document.createTextNode(chapters[i].getAttribute('data-title'))); pager.appendChild(a);
+    }
+    if (idx > 0) link(idx - 1, 'prev', 'Previous');
+    if (idx < chapters.length - 1) link(idx + 1, 'next', 'Next');
+    if (narrow.matches) toc.open = false;
+    if (scroll) window.scrollTo(0, 0);
+  }
+  window.addEventListener('hashchange', function () { show(location.hash.slice(1), true); });
+  show(location.hash.slice(1), false);
+
+  // code: highlight + copy
+  if (window.Prism && Prism.highlightAll) { try { Prism.highlightAll(); } catch (e) {} }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('button.copy') : null;
+    if (!b) return;
+    var code = b.closest('figure').querySelector('code');
+    var done = function () { b.textContent = 'Copied'; setTimeout(function () { b.textContent = 'Copy'; }, 1200); };
+    var fallback = function () { var r = document.createRange(); r.selectNodeContents(code); var s = getSelection(); s.removeAllRanges(); s.addRange(r); b.textContent = 'Selected'; };
+    try { navigator.clipboard.writeText(code.textContent).then(done, fallback); } catch (err) { fallback(); }
+  });
+
+  // ---------- Dungeon generator preview (same algorithm as dungeon_generator.gd) ----------
+  function mulberry32(a) {
+    return function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      var t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function hashSeed(str) { var h = 2166136261; for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+  var DIRS = [[0, -1, 'N', 1], [1, 0, 'E', 2], [0, 1, 'S', 4], [-1, 0, 'W', 8]];
+  function key(x, y) { return x + ',' + y; }
+  function tryGenerate(rand, target, withSecret) {
+    var cells = {}; var order = [];
+    function add(x, y) { cells[key(x, y)] = { x: x, y: y, type: 'combat' }; order.push(cells[key(x, y)]); }
+    function neighbours(x, y) { var n = 0; DIRS.forEach(function (d) { if (cells[key(x + d[0], y + d[1])]) n++; }); return n; }
+    add(0, 0);
+    var queue = [cells['0,0']]; var steps = 0;
+    while (order.length < target && steps < 500) {
+      steps++;
+      if (!queue.length) queue.push(order[Math.floor(rand() * order.length)]);
+      var c = queue.shift();
+      for (var i = 0; i < 4; i++) {
+        if (order.length >= target) break;
+        var d = DIRS[i], nx = c.x + d[0], ny = c.y + d[1];
+        if (cells[key(nx, ny)] || neighbours(nx, ny) > 1 || rand() < 0.5) continue;
+        add(nx, ny); queue.push(cells[key(nx, ny)]);
+      }
+    }
+    if (order.length < target) return null;
+    var dist = {}; dist['0,0'] = 0; var q = [cells['0,0']];
+    while (q.length) {
+      var cur = q.shift();
+      DIRS.forEach(function (d) { var k = key(cur.x + d[0], cur.y + d[1]); if (cells[k] && dist[k] === undefined) { dist[k] = dist[key(cur.x, cur.y)] + 1; q.push(cells[k]); } });
+    }
+    var deadEnds = order.filter(function (c) { return !(c.x === 0 && c.y === 0) && neighbours(c.x, c.y) === 1; });
+    if (deadEnds.length < 3) return null;
+    deadEnds.sort(function (a, b) { return (dist[key(b.x, b.y)] - dist[key(a.x, a.y)]) || (a.x - b.x) || (a.y - b.y); });
+    var boss = deadEnds[0];
+    if (dist[key(boss.x, boss.y)] < 3) return null;
+    boss.type = 'boss';
+    var rest = deadEnds.slice(1);
+    rest.splice(Math.floor(rand() * rest.length), 1)[0].type = 'treasure';
+    rest.splice(Math.floor(rand() * rest.length), 1)[0].type = 'shop';
+    cells['0,0'].type = 'start';
+    order.forEach(function (c) { var m = 0; DIRS.forEach(function (d) { if (cells[key(c.x + d[0], c.y + d[1])]) m |= d[3]; }); c.mask = m; });
+    var secret = null;
+    if (withSecret) {
+      var cands = {};
+      order.forEach(function (c) {
+        DIRS.forEach(function (d) {
+          var x = c.x + d[0], y = c.y + d[1], k = key(x, y);
+          if (cells[k] || cands[k]) return;
+          var touching = DIRS.map(function (e) { return cells[key(x + e[0], y + e[1])]; }).filter(Boolean);
+          if (touching.length >= 2 && touching.every(function (t) { return t.type !== 'boss'; })) cands[k] = { x: x, y: y, type: 'secret', mask: 0 };
+        });
+      });
+      var list = Object.keys(cands).sort().map(function (k) { return cands[k]; });
+      if (list.length) secret = list[Math.floor(rand() * list.length)];
+    }
+    return { cells: cells, order: order, dist: dist, bossDist: dist[key(boss.x, boss.y)], secret: secret };
+  }
+  function generate(seedStr, floor, withSecret) {
+    var rand = mulberry32(hashSeed(seedStr + ':' + floor));
+    var target = 7 + floor * 2 + Math.floor(rand() * 3);
+    for (var attempt = 1; attempt <= 50; attempt++) { var r = tryGenerate(rand, target, withSecret); if (r) { r.attempts = attempt; return r; } }
+    return null;
+  }
+  var NS = 'http://www.w3.org/2000/svg';
+  function el(name, attrs) { var e = document.createElementNS(NS, name); for (var k in attrs) e.setAttribute(k, attrs[k]); return e; }
+  var TYPE_VAR = { start: '--room-start', combat: '--room-combat', treasure: '--room-treasure', shop: '--room-shop', boss: '--room-boss', secret: '--room-secret' };
+  var TYPE_LABEL = { start: 'S', combat: '', treasure: 'T', shop: '$', boss: 'B', secret: '?' };
+  function renderMap() {
+    var seedEl = document.getElementById('seed'); if (!seedEl) return;
+    var seed = seedEl.value.trim() || '0';
+    var floor = parseInt(document.getElementById('floor').value, 10);
+    var withSecret = document.getElementById('secret').checked;
+    var res = generate(seed, floor, withSecret);
+    var box = document.getElementById('map'); box.innerHTML = '';
+    var stats = document.getElementById('stats');
+    if (!res) { stats.textContent = 'No valid layout after 50 attempts. Try another seed.'; return; }
+    var all = res.order.concat(res.secret ? [res.secret] : []);
+    var xs = all.map(function (c) { return c.x; }), ys = all.map(function (c) { return c.y; });
+    var minX = Math.min.apply(null, xs), maxX = Math.max.apply(null, xs), minY = Math.min.apply(null, ys), maxY = Math.max.apply(null, ys);
+    var RW = 48, RH = 27, G = 12, P = 8, sx = RW + G, sy = RH + G;
+    var w = (maxX - minX + 1) * sx - G + P * 2, h = (maxY - minY + 1) * sy - G + P * 2;
+    var svg = el('svg', { width: w, height: h, viewBox: '0 0 ' + w + ' ' + h, role: 'img', 'aria-label': 'Generated floor layout with ' + res.order.length + ' rooms' });
+    function px(c) { return P + (c.x - minX) * sx; }
+    function py(c) { return P + (c.y - minY) * sy; }
+    res.order.forEach(function (c) {
+      if (c.mask & 2) svg.appendChild(el('rect', { x: px(c) + RW, y: py(c) + RH / 2 - 4, width: G, height: 8, fill: 'var(--door)' }));
+      if (c.mask & 4) svg.appendChild(el('rect', { x: px(c) + RW / 2 - 4, y: py(c) + RH, width: 8, height: G, fill: 'var(--door)' }));
+    });
+    all.forEach(function (c) {
+      var g = el('g', {}); var title = el('title', {});
+      var doors = DIRS.filter(function (d) { return c.mask & d[3]; }).map(function (d) { return d[2]; }).join(' ');
+      title.textContent = c.type === 'secret' ? 'secret room · hidden behind breakable walls' : c.type + ' room · doors: ' + doors + ' · mask ' + c.mask + ' · ' + res.dist[key(c.x, c.y)] + ' rooms from start';
+      g.appendChild(title);
+      var r = el('rect', { x: px(c), y: py(c), width: RW, height: RH, rx: 3, fill: 'var(' + TYPE_VAR[c.type] + ')' });
+      if (c.type === 'secret') { r.setAttribute('fill-opacity', '0.35'); r.setAttribute('stroke', 'var(--room-secret)'); r.setAttribute('stroke-dasharray', '4 3'); }
+      g.appendChild(r);
+      if (TYPE_LABEL[c.type]) {
+        var t = el('text', { x: px(c) + RW / 2, y: py(c) + RH / 2 + 6, 'text-anchor': 'middle', 'font-family': 'Pixelify Sans, monospace', 'font-size': 16, 'font-weight': 700, fill: c.type === 'secret' ? 'var(--fg)' : 'var(--surface)' });
+        t.textContent = TYPE_LABEL[c.type]; g.appendChild(t);
+      }
+      svg.appendChild(g);
+    });
+    box.appendChild(svg);
+    stats.textContent = 'Seed ' + seed + ' · floor ' + floor + ' · ' + res.order.length + ' rooms' + (res.secret ? ' + 1 secret' : '') + ' · boss ' + res.bossDist + ' rooms from start · built on attempt ' + res.attempts + '. Hover a room for its door mask.';
+  }
+  if (document.getElementById('gen-btn')) {
+    document.getElementById('gen-btn').addEventListener('click', renderMap);
+    document.getElementById('floor').addEventListener('change', renderMap);
+    document.getElementById('secret').addEventListener('change', renderMap);
+    document.getElementById('seed').addEventListener('keydown', function (e) { if (e.key === 'Enter') renderMap(); });
+    document.getElementById('rand-btn').addEventListener('click', function () { document.getElementById('seed').value = String(Math.floor(Math.random() * 1e8)); renderMap(); });
+    renderMap();
+  }
+
+  // ---------- Roadmap checklist ----------
+  var PHASES = [
+    { group: 'Original plan' },
+    { name: 'New project and asset import', size: 'S', ch: 'structure', goal: 'An empty Godot project with every Unity sprite imported and crisp.',
+      tasks: ['Configure the existing Godot 4.7 project and put it under git', 'Set the screen to 640×360, integer scaling, nearest texture filter', 'Copy the PNGs and reference data out of the Unity folder, rename to snake_case, then remove the Unity folder', 'Set up the input map: WASD and arrows to move, left click to slash, right click for the power slash, Q and E for potions, Esc to pause', 'Name the 6 collision layers', 'Default controller bindings for every action'],
+      done: 'A test scene shows the Closed Room filling the window with sharp pixels at any window size.' },
+    { name: 'Player', size: 'M', ch: 'game', goal: 'The Unity player, rebuilt and with its bugs fixed.',
+      tasks: ['SpriteFrames: idle, walk in 4 directions, slash in 4 directions and idle slash, at the Unity frame rates', 'CharacterBody2D movement at 125 px/s', 'Slash hitbox 25 px in front of the facing direction, 2 slashes per second', 'Health component, taking damage, death signal', 'Level and XP with carry-over, damage = 10 × level'],
+      done: 'The player walks and slashes in a test room just as the Unity version did.' },
+    { name: 'Rooms and props', size: 'M', ch: 'game', goal: 'The Unity room templates, rebuilt as Godot scenes.',
+      tasks: ['room.tscn: random Closed Room background, front wall layer, wall collisions', 'Y-sorting so the player passes in front of and behind props correctly', 'A scene for each of the 11 props and 25 decorations', 'Recreate Room Templates 1–5 and Boss with Marker2D spawn points', 'Spawn points pick a random prop or enemy, as RoomGenerator and EnemySpawn did'],
+      done: 'Loading any template gives a furnished room with random props.' },
+    { name: 'Generator, doors and moving between rooms', size: 'L', ch: 'game', goal: 'A new connected floor from a seed, every run.',
+      tasks: ['dungeon_generator.gd with GUT tests', 'dungeon_builder.gd places one room per cell, 640×360 apart', 'Door scene with crops of the room image for open and locked states', 'Doorway transitions and a sliding Camera2D', 'AStarGrid2D per room with prop cells marked solid', 'Minimap that reveals visited rooms'],
+      done: 'Pressing Play builds a different floor each run and you can walk through every room.' },
+    { name: 'Enemies and combat', size: 'L', ch: 'game', goal: 'All four enemies with their Unity stats, and fights that feel responsive.',
+      tasks: ['enemy.gd with an EnemyStats resource holding the Unity values and level formulas', '4-direction walk animations chosen from the movement direction', 'Bat flies straight; skeleton and skull fire follow the A* path', 'Attack with a 2 second cooldown, and a reach from the stats table', 'Hit-flash shader, knockback, death fade-out, loot drop', 'Rooms lock on entry and unlock when cleared'],
+      done: 'A room with bats, skeletons and skull fires is a fair fight, and clearing it opens the doors.' },
+    { name: 'HUD, items and mana', size: 'M', ch: 'game', goal: 'Use every item and UI sprite from the Unity project.',
+      tasks: ['HUD: health, mana and XP bars with icons, coin count, floor number', 'Coins, health potions and mana potions as drops and pickups', 'Power slash that costs mana', 'Treasure room chest', 'Shop room: knight and table, sells potions'],
+      done: 'A full floor run shows progress: XP fills, coins add up, potions get used.' },
+    { name: 'Boss and floors', size: 'M', ch: 'game', goal: 'A complete run from floor 1 to the end.',
+      tasks: ['Golem boss in the boss template, with a boss health bar', 'Secret door appears after the boss and builds the next floor', 'Enemy level = floor number; CanvasModulate tint for floors 2 and 3', 'Victory screen after the floor 3 boss'],
+      done: 'You can play from the first room of floor 1 to the victory screen.' },
+    { name: 'Menus, saving and export', size: 'M', ch: 'game', goal: 'A game someone else can download and play.',
+      tasks: ['Title, pause (showing the seed), game over and victory screens', 'Keep half the coins after a run, with a small permanent upgrade screen', 'save.gd writes coins and settings to user://save.json', 'Balance pass on enemy stats and drop rates', 'Windows export, then a playtest with 3 people', 'Controller support in gameplay and every menu', 'Controls screen: remap keyboard and controller, saved with settings'],
+      done: 'A new player can install the game, finish or lose a run, and start again with their coins.' },
+    { group: 'After the original plan' },
+    { name: 'Sound and music', size: 'M', ch: 'audio', goal: 'Every action has a sound, and the music follows the game state.',
+      tasks: ['Create the Music and SFX audio buses', 'Make or collect about 20 sound effects and 4 music loops, and record each licence', 'Sfx autoload with a pool of players and random pitch', 'Music autoload with crossfades: title, exploring, combat, boss', 'Hook sounds to Events signals without touching gameplay scripts', 'Volume sliders saved in save.json'],
+      done: 'A full run has sound for every hit, pickup, door and menu, and the music changes for the boss.' },
+    { name: 'Game feel and new mechanics', size: 'L', ch: 'mechanics', goal: 'More decisions per room and more variety per run.',
+      tasks: ['Screen shake, hit stop, particles and damage numbers', 'Dash with a brief invulnerable window', 'Breakable barrels and crates that update the path grid', 'Relics: pick 1 of 3 in the treasure room', 'Threat budget for room spawns, and elite enemies', 'Burn and slow status effects', 'Secret rooms behind cracked walls', 'Seven new enemies: bat swarm, mimic, bone thrower, ember bat, golemling, wisp, haunted armour', 'Per-floor enemy pools'],
+      done: 'Two runs on different seeds feel different because of relics, elites and secrets.' },
+    { name: 'More bosses and floors 4–5', size: 'L', ch: 'bosses', goal: 'Five floors, each ending in a different boss.',
+      tasks: ['Boss base class with phases, weighted attacks and telegraphs', 'Bone Warden (floor 1) and Night Mother (floor 2)', 'Golem moved to floor 3 with slam and charge', 'Ember Skull (floor 4) with fire rings and burning ground', 'The Floor Master (floor 5), built from the knight prop', 'Boss intro card, boss music, per-boss loot'],
+      done: 'Every floor ends in a boss with at least 3 readable attacks and a second phase.' },
+    { name: 'Design pass and online features', size: 'M', ch: 'design', goal: 'A tuned 1.0 with a reason to come back daily.',
+      tasks: ['12 room templates and a difficulty curve per floor', 'HUD and menu polish, accessibility options', 'Daily seed run', 'Leaderboard API and HTTPRequest client', 'Balance from playtest data, then the 1.0 export'],
+      done: 'Playtesters finish a run in 20–30 minutes and ask for another.' },
+    { group: 'Last' },
+    { name: 'The learning guide', size: 'L', ch: 'guide', goal: 'A manual for learning Godot from the finished game.',
+      tasks: ['Revise the 6 drafted chapters against the finished code', 'One chapter per game system with scene tree, full script and walkthrough', 'Alternatives and reasons for every Godot feature used', 'Backend and gamer notes in every chapter', 'GDScript study path, glossary and resources', 'Publish as a multi-chapter page'],
+      done: 'Someone who knows backend code but not Godot can rebuild any system from its chapter.' }
+  ];
+  var root = document.getElementById('phases');
+  if (root) {
+    var STORE = 'floor-master-godot-plan-ticks';
+    var ticks = {};
+    try { ticks = JSON.parse(localStorage.getItem(STORE) || '{}') || {}; } catch (e) { ticks = {}; }
+    var save = function () { try { localStorage.setItem(STORE, JSON.stringify(ticks)); } catch (e) {} };
+    var total = 0, n = 0, real = [];
+    PHASES.forEach(function (p) {
+      if (p.group) { var g = document.createElement('div'); g.className = 'phase-group'; g.textContent = p.group; root.appendChild(g); return; }
+      var i = n++; real.push(p);
+      var art = document.createElement('article'); art.className = 'phase';
+      var head = document.createElement('div'); head.className = 'phase-head';
+      var h = document.createElement('h3'); h.innerHTML = '<span class="n">' + (i + 1) + '</span>'; h.appendChild(document.createTextNode(p.name));
+      var size = document.createElement('span'); size.className = 'size'; size.id = 'size-' + i;
+      head.appendChild(h); head.appendChild(size); art.appendChild(head);
+      var goal = document.createElement('p'); goal.className = 'goal'; goal.appendChild(document.createTextNode(p.goal + ' '));
+      var link = document.createElement('a'); link.href = '#' + p.ch; link.textContent = 'Details'; goal.appendChild(link); art.appendChild(goal);
+      var ul = document.createElement('ul'); ul.className = 'tasks';
+      p.tasks.forEach(function (t, j) {
+        total++;
+        var id = 'p' + i + 't' + j;
+        var li = document.createElement('li'); var lab = document.createElement('label'); lab.setAttribute('for', id);
+        var cb = document.createElement('input'); cb.type = 'checkbox'; cb.id = id; cb.checked = !!ticks[id];
+        cb.addEventListener('change', function () { if (cb.checked) ticks[id] = 1; else delete ticks[id]; save(); update(); });
+        var span = document.createElement('span'); span.textContent = t;
+        lab.appendChild(cb); lab.appendChild(span); li.appendChild(lab); ul.appendChild(li);
+      });
+      art.appendChild(ul);
+      var dw = document.createElement('p'); dw.className = 'done-when'; dw.innerHTML = '<b>Done when</b>'; dw.appendChild(document.createTextNode(p.done)); art.appendChild(dw);
+      root.appendChild(art);
+    });
+    var update = function () {
+      var doneAll = 0;
+      real.forEach(function (p, i) {
+        var d = 0; p.tasks.forEach(function (_, j) { if (ticks['p' + i + 't' + j]) d++; });
+        doneAll += d;
+        document.getElementById('size-' + i).textContent = 'Size ' + p.size + ' · ' + d + '/' + p.tasks.length;
+      });
+      document.getElementById('overall').textContent = doneAll + ' of ' + total + ' tasks done';
+      document.getElementById('overall-bar').style.width = (total ? (doneAll / total * 100) : 0) + '%';
+    };
+    update();
+  }
+})();
+</script>
+
+</body>
+</html>

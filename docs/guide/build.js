@@ -1,4 +1,7 @@
-// Builds the learning guide: head.html + chapters/*.src + tail.html -> floor-master-guide.html
+// Builds the learning guide: head.html + chapters/*.src + tail.html
+//   -> floor-master-guide.html  (a bare fragment, the file that is published as an artifact)
+//   -> index.html               (the same page as a complete document, opened from the docs library)
+//   -> toc.js                   (the chapter list, for the docs library's search)
 // Run from the project folder:  node docs/guide/build.js
 //
 // Chapter source format:
@@ -109,6 +112,7 @@ const files = fs.readdirSync(path.join(dir, 'chapters')).filter(f => f.endsWith(
 let out = '';
 let count = 0;
 const ids = new Set();
+const toc = [];
 for (const f of files) {
   const text = fs.readFileSync(path.join(dir, 'chapters', f), 'utf8').replace(/\r\n/g, '\n');
   for (const p of text.split(/^@@chapter[ \t]+/m).slice(1)) {
@@ -116,6 +120,12 @@ for (const f of files) {
     const [id, part, title] = p.slice(0, nl).split('|').map(s => s.trim());
     if (!/^[a-z0-9-]+$/.test(id) || ids.has(id)) throw new Error('bad or repeated id ' + id);
     ids.add(id);
+    // for the docs library's search: the chapter's section headings and the Godot features it lists
+    const body = p.slice(nl + 1);
+    const plain = t => t.replace(/<[^>]+>/g, '').replace(/`/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').trim();
+    const sections = [...body.matchAll(/^<h2>(.*?)<\/h2>/gm)].map(m => plain(m[1]));
+    const uses = [...body.matchAll(/^:::uses[ \t]+(.+)$/gm)].flatMap(m => m[1].split('|').map(u => u.trim()));
+    toc.push({ id, part, title, sections, uses });
     out += '\n<section class="chapter" id="' + id + '" data-part="' + esc(part) + '" data-title="' + esc(title) + '">\n' +
       '<div class="eyebrow">' + esc(part) + '</div>\n<h1>' + esc(title) + '</h1>\n' + render(p.slice(nl + 1)) + '\n</section>\n';
     count++;
@@ -126,4 +136,17 @@ for (const m of out.matchAll(/href="#([a-z0-9-]+)"/g)) if (!ids.has(m[1])) throw
 const html = fs.readFileSync(path.join(dir, 'head.html'), 'utf8') + out + fs.readFileSync(path.join(dir, 'tail.html'), 'utf8');
 if (/\u0000/.test(html) || /^:::/m.test(out) || /^```/m.test(out)) throw new Error('unprocessed markup left in output');
 fs.writeFileSync(path.join(dir, 'floor-master-guide.html'), html);
+
+// The same page as a complete document, for opening from the files (docs/guide/index.html),
+// with a link back to the docs library. The file above stays a bare fragment: that is what
+// the published artifact wants.
+const standalone = '<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n' +
+  '<style>body{margin:0}.library-link{font-family:var(--font-mono);font-size:.72rem;text-transform:uppercase;letter-spacing:.1em;color:var(--accent);text-decoration:none}' +
+  '.library-link:hover{text-decoration:underline}</style>\n' +
+  html.replace('<div class="brand">', '<a class="library-link" href="../index.html">← Docs library</a>\n  <div class="brand">') +
+  '\n</body>\n</html>\n';
+fs.writeFileSync(path.join(dir, 'index.html'), standalone);
+
+// The chapter list, for the docs library's search (docs/index.html loads this file).
+fs.writeFileSync(path.join(dir, 'toc.js'), '// Written by build.js: the guide\'s chapters, for the docs library.\nwindow.GUIDE_TOC = ' + JSON.stringify(toc, null, 2) + ';\n');
 console.log(count + ' chapters, ' + Math.round(html.length / 1024) + ' KB, ' + shots.size + ' screenshots: ' + [...shots].join(' ') + '\n' + editorShots.size + ' editor pictures: ' + [...editorShots].join(' '));
