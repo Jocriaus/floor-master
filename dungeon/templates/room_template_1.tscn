@@ -1,0 +1,260 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://dungeon/spawn_point.gd" id="1_kh4w7"]
+[ext_resource type="PackedScene" path="res://objects/decor/candle.tscn" id="2_a4ld8"]
+[ext_resource type="PackedScene" path="res://objects/decor/candle1.tscn" id="3_wtajn"]
+[ext_resource type="PackedScene" path="res://objects/decor/wine_glass2.tscn" id="4_85t5j"]
+[ext_resource type="PackedScene" path="res://objects/decor/wine_glass1.tscn" id="5_njvv2"]
+[ext_resource type="PackedScene" path="res://objects/decor/wine_glass.tscn" id="6_b6sa6"]
+[ext_resource type="PackedScene" path="res://objects/decor/plates2.tscn" id="7_yrnq7"]
+[ext_resource type="PackedScene" path="res://objects/decor/plates.tscn" id="8_vhh5d"]
+[ext_resource type="PackedScene" path="res://objects/decor/flag2.tscn" id="9_5bjgj"]
+[ext_resource type="PackedScene" path="res://objects/decor/flag3.tscn" id="10_l3iud"]
+[ext_resource type="PackedScene" path="res://objects/decor/flag4.tscn" id="11_26pcg"]
+[ext_resource type="PackedScene" path="res://objects/decor/flag1.tscn" id="12_58ksv"]
+[ext_resource type="PackedScene" path="res://objects/props/left_chair.tscn" id="13_sctnc"]
+[ext_resource type="PackedScene" path="res://objects/props/right_chair.tscn" id="14_rk6vi"]
+[ext_resource type="PackedScene" path="res://objects/decor/rug2.tscn" id="15_gfeay"]
+[ext_resource type="PackedScene" path="res://objects/decor/rug3.tscn" id="16_ejm0d"]
+[ext_resource type="PackedScene" path="res://objects/decor/rug4.tscn" id="17_a6fdo"]
+[ext_resource type="PackedScene" path="res://objects/props/chest.tscn" id="18_mqahn"]
+[ext_resource type="PackedScene" path="res://objects/props/crate.tscn" id="19_71fjj"]
+[ext_resource type="PackedScene" path="res://objects/props/barrel.tscn" id="20_6orne"]
+[ext_resource type="PackedScene" path="res://objects/props/weapon_rack.tscn" id="21_n8gij"]
+[ext_resource type="PackedScene" path="res://objects/props/knight.tscn" id="22_pnicq"]
+[ext_resource type="PackedScene" path="res://objects/decor/rug2p.tscn" id="23_1n573"]
+[ext_resource type="PackedScene" path="res://objects/decor/rug3p.tscn" id="24_jwo2n"]
+[ext_resource type="PackedScene" path="res://objects/decor/rug4p.tscn" id="25_pa8xh"]
+[ext_resource type="PackedScene" path="res://objects/props/table_nakatumba2.tscn" id="26_6tii2"]
+[ext_resource type="PackedScene" path="res://objects/props/table_portrait.tscn" id="27_s5jow"]
+[ext_resource type="PackedScene" path="res://objects/decor/secret_door.tscn" id="28_2p58g"]
+
+[node name="RoomTemplate1" type="Node2D" unique_id=1529093738]
+
+[node name="Enemy01" type="Marker2D" parent="." unique_id=764919193]
+position = Vector2(573, 230)
+script = ExtResource("1_kh4w7")
+kind = 1
+pending_names = PackedStringArray("bat", "skeleton", "skull fire", "bat", "skeleton", "bat")
+
+[node name="Prop02" type="Marker2D" parent="." unique_id=1802510401]
+position = Vector2(110, 303)
+script = ExtResource("1_kh4w7")
+options = Array[PackedScene]([ExtResource("2_a4ld8"), ExtResource("3_wtajn"), ExtResource("4_85t5j"), ExtResource("5_njvv2"), ExtResource("6_b6sa6")])
+pending_names = PackedStringArray()
+
+[node name="Prop03" type="Marker2D" parent="." unique_id=175134677]
+position = Vector2(207, 235)
+script = ExtResource("1_kh4w7")
+options = Array[PackedScene]([ExtResource("2_a4ld8"), ExtResource("3_wtajn"), ExtResource("7_yrnq7"), ExtResource("8_vhh5d"), ExtResource("4_85t5j"), ExtResource("5_njvv2"), ExtResource("6_b6sa6")])
+pending_names = PackedStringArray()
+
+[node name="Prop04" type="Marker2D" parent="." unique_id=717274265]
+position = Vector2(495, 136)
+script = ExtResource("1_kh4w7")
+options = Array[PackedScene]([ExtResource("2_a4ld8"), ExtResource("3_wtajn"), ExtResource("4_85t5j"), ExtResource("5_njvv2"), ExtResource("6_b6sa6")])
+pending_names = PackedStringArray()
+
+[node name="Enemy05" type="Marker2D" parent="." unique_id=1369890669]
+position = Vector2(409, 309)
+script = ExtResource("1_kh4w7")
+kind = 1
+pending_names = PackedStringArray("bat", "skeleton", "skull fire", "bat", "skeleton", "bat")
+
+[node name="Prop06" type="Marker2D" parent="." unique_id=579124593]
+position = Vector2(320, 32)
+script = ExtResource("1_kh4w7")
+options = Array[PackedScene]([ExtResource("9_5bjgj"), ExtResource("10_l3iud"), ExtResource("11_26pcg"), ExtResource("12_58ksv")])
+pending_names = PackedStringArray()
+
+[node name="Prop07" type="Marker2D" parent="." unique_id=1455349981]
+position = Vector2(370, 32)
+script = ExtResource("1_kh4w7")
+options = Array[PackedScene]([ExtResource("9_5bjgj"), ExtResource("10_l3iud"), ExtResource("11_26pcg"), ExtResource("12_58ksv")])
+pending_names = PackedStringArray()
+
+[node name="Prop08" type="Marker2D" parent="." unique_id=1748199481]
+position = Vector2(357, 125)
+script = ExtResource("1_kh4w7")
+options = Array[PackedScene]([ExtResource("13_sctnc"), ExtResource("14_rk6vi")])
+pending_names = PackedStringArray()
+
+[node name="Prop09" type="Marker2D" parent="." unique_id=1299431927]
+position = Vector2(521, 183)
+script = ExtResource("1_kh4w7")
+options = Array[PackedScene]([ExtResource("13_sctnc"), ExtResource("14_rk6vi")])
+pending_names = PackedStringArray()
+
+[node name="Prop10" type="Marker2D" parent="." unique_id=251614497]
+position = Vector2(495, 287)
+script = ExtResource("1_kh4w7")
+options = Array[PackedScene]([ExtResource("2_a4ld8"), ExtResource("3_wtajn"), ExtResource("4_85t5j"), ExtResource("5_njvv2"), ExtResource("6_b6sa6")])
+pending_names = PackedStringArray()
+
+[node name="Prop11" type="Marker2D" parent="." unique_id=1415389745]
+position = Vector2(120, 32)
+script = ExtResource("1_kh4w7")
+options = Array[PackedScene]([ExtResource("9_5bjgj"), ExtResource("10_l3iud"), ExtResource("11_26pcg"), ExtResource("12_58ksv")])
+pending_names = PackedStringArray()
+
+[node name="Prop12" type="Marker2D" parent="." unique_id=742993156]
+position = Vector2(447, 118)
+script = ExtResource("1_kh4w7")
+options = Array[PackedScene]([ExtResource("15_gfeay"), ExtResource("16_ejm0d"), ExtResource("17_a6fdo")])
+pending_names = PackedStringArray()
+
+[node name="Prop13" type="Marker2D" parent="." unique_id=1901355204]
+position = Vector2(220, 32)
+script = ExtResource("1_kh4w7")
+options = Array[PackedScene]([ExtResource("9_5bjgj"), ExtResource("10_l3iud"), ExtResource("11_26pcg"), ExtResource("12_58ksv")])
+pending_names = PackedStringArray()
+
+[node name="Prop14" type="Marker2D" parent="." unique_id=1081952994]
+position = Vector2(570, 32)
+script = ExtResource("1_kh4w7")
+options = Array[PackedScene]([ExtResource("9_5bjgj"), ExtResource("10_l3iud"), ExtResource("11_26pcg"), ExtResource("12_58ksv")])
+pending_names = PackedStringArray()
+
+[node name="Prop15" type="Marker2D" parent="." unique_id=1811371828]
+position = Vector2(70, 32)
+script = ExtResource("1_kh4w7")
+options = Array[PackedScene]([ExtResource("9_5bjgj"), ExtResource("10_l3iud"), ExtResource("11_26pcg"), ExtResource("12_58ksv")])
+pending_names = PackedStringArray()
+
+[node name="Prop16" type="Marker2D" parent="." unique_id=297901491]
+position = Vector2(420, 32)
+script = ExtResource("1_kh4w7")
+options = Array[PackedScene]([ExtResource("9_5bjgj"), ExtResource("10_l3iud"), ExtResource("11_26pcg"), ExtResource("12_58ksv")])
+pending_names = PackedStringArray()
+
+[node name="Prop17" type="Marker2D" parent="." unique_id=2521023]
+position = Vector2(470, 32)
+script = ExtResource("1_kh4w7")
+options = Array[PackedScene]([ExtResource("9_5bjgj"), ExtResource("10_l3iud"), ExtResource("11_26pcg"), ExtResource("12_58ksv")])
+pending_names = PackedStringArray()
+
+[node name="Prop18" type="Marker2D" parent="." unique_id=1750816479]
+position = Vector2(509, 47)
+script = ExtResource("1_kh4w7")
+options = Array[PackedScene]([ExtResource("18_mqahn"), ExtResource("19_71fjj"), ExtResource("20_6orne")])
+pending_names = PackedStringArray()
+
+[node name="Prop19" type="Marker2D" parent="." unique_id=932664280]
+position = Vector2(266, 47)
+script = ExtResource("1_kh4w7")
+options = Array[PackedScene]([ExtResource("18_mqahn"), ExtResource("19_71fjj"), ExtResource("20_6orne")])
+pending_names = PackedStringArray()
+
+[node name="Prop20" type="Marker2D" parent="." unique_id=1566676128]
+position = Vector2(197, 43)
+script = ExtResource("1_kh4w7")
+options = Array[PackedScene]([ExtResource("21_n8gij"), ExtResource("22_pnicq")])
+pending_names = PackedStringArray()
+
+[node name="Prop21" type="Marker2D" parent="." unique_id=1702298846]
+position = Vector2(170, 32)
+script = ExtResource("1_kh4w7")
+options = Array[PackedScene]([ExtResource("9_5bjgj"), ExtResource("10_l3iud"), ExtResource("11_26pcg"), ExtResource("12_58ksv")])
+pending_names = PackedStringArray()
+
+[node name="Prop22" type="Marker2D" parent="." unique_id=1738965216]
+position = Vector2(207, 136)
+script = ExtResource("1_kh4w7")
+options = Array[PackedScene]([ExtResource("2_a4ld8"), ExtResource("3_wtajn"), ExtResource("7_yrnq7"), ExtResource("8_vhh5d"), ExtResource("4_85t5j"), ExtResource("5_njvv2"), ExtResource("6_b6sa6")])
+pending_names = PackedStringArray()
+
+[node name="Prop23" type="Marker2D" parent="." unique_id=2113654619]
+position = Vector2(270, 32)
+script = ExtResource("1_kh4w7")
+options = Array[PackedScene]([ExtResource("9_5bjgj"), ExtResource("10_l3iud"), ExtResource("11_26pcg"), ExtResource("12_58ksv")])
+pending_names = PackedStringArray()
+
+[node name="Prop24" type="Marker2D" parent="." unique_id=261937608]
+position = Vector2(297, 297)
+script = ExtResource("1_kh4w7")
+options = Array[PackedScene]([ExtResource("13_sctnc"), ExtResource("14_rk6vi")])
+pending_names = PackedStringArray()
+
+[node name="Prop25" type="Marker2D" parent="." unique_id=2046483737]
+position = Vector2(360, 47)
+script = ExtResource("1_kh4w7")
+options = Array[PackedScene]([ExtResource("18_mqahn"), ExtResource("19_71fjj"), ExtResource("20_6orne")])
+pending_names = PackedStringArray()
+
+[node name="Enemy26" type="Marker2D" parent="." unique_id=293975350]
+position = Vector2(99, 129)
+script = ExtResource("1_kh4w7")
+kind = 1
+pending_names = PackedStringArray("bat", "skeleton", "skull fire", "bat", "skeleton", "bat")
+
+[node name="Enemy27" type="Marker2D" parent="." unique_id=271611232]
+position = Vector2(92, 230)
+script = ExtResource("1_kh4w7")
+kind = 1
+pending_names = PackedStringArray("bat", "skeleton", "skull fire", "bat", "skeleton", "bat")
+
+[node name="Enemy28" type="Marker2D" parent="." unique_id=1689451344]
+position = Vector2(572, 114)
+script = ExtResource("1_kh4w7")
+kind = 1
+pending_names = PackedStringArray("bat", "skeleton", "skull fire", "bat", "skeleton", "bat")
+
+[node name="Enemy29" type="Marker2D" parent="." unique_id=149067834]
+position = Vector2(370, 239)
+script = ExtResource("1_kh4w7")
+kind = 1
+pending_names = PackedStringArray("bat", "skeleton", "skull fire", "bat", "skeleton", "bat")
+
+[node name="Prop30" type="Marker2D" parent="." unique_id=1080355710]
+position = Vector2(127, 178)
+script = ExtResource("1_kh4w7")
+options = Array[PackedScene]([ExtResource("23_1n573"), ExtResource("24_jwo2n"), ExtResource("25_pa8xh")])
+pending_names = PackedStringArray()
+
+[node name="Prop31" type="Marker2D" parent="." unique_id=1487560975]
+position = Vector2(129, 173)
+script = ExtResource("1_kh4w7")
+options = Array[PackedScene]([ExtResource("26_6tii2"), ExtResource("27_s5jow")])
+pending_names = PackedStringArray()
+
+[node name="Prop32" type="Marker2D" parent="." unique_id=1845538626]
+position = Vector2(447, 243)
+script = ExtResource("1_kh4w7")
+options = Array[PackedScene]([ExtResource("15_gfeay"), ExtResource("16_ejm0d"), ExtResource("17_a6fdo")])
+pending_names = PackedStringArray()
+
+[node name="Prop33" type="Marker2D" parent="." unique_id=793952305]
+position = Vector2(520, 32)
+script = ExtResource("1_kh4w7")
+options = Array[PackedScene]([ExtResource("9_5bjgj"), ExtResource("10_l3iud"), ExtResource("11_26pcg"), ExtResource("12_58ksv")])
+pending_names = PackedStringArray()
+
+[node name="Prop34" type="Marker2D" parent="." unique_id=785807128]
+position = Vector2(62, 43)
+script = ExtResource("1_kh4w7")
+options = Array[PackedScene]([ExtResource("21_n8gij"), ExtResource("22_pnicq")])
+pending_names = PackedStringArray()
+
+[node name="Prop35" type="Marker2D" parent="." unique_id=448834713]
+position = Vector2(260, 240)
+script = ExtResource("1_kh4w7")
+options = Array[PackedScene]([ExtResource("2_a4ld8"), ExtResource("3_wtajn"), ExtResource("8_vhh5d"), ExtResource("7_yrnq7"), ExtResource("6_b6sa6"), ExtResource("5_njvv2"), ExtResource("4_85t5j")])
+pending_names = PackedStringArray()
+
+[node name="Prop36" type="Marker2D" parent="." unique_id=1645726341]
+position = Vector2(435, 247)
+script = ExtResource("1_kh4w7")
+options = Array[PackedScene]([ExtResource("13_sctnc"), ExtResource("14_rk6vi")])
+pending_names = PackedStringArray()
+
+[node name="Prop37" type="Marker2D" parent="." unique_id=378570128]
+position = Vector2(139, 47)
+script = ExtResource("1_kh4w7")
+options = Array[PackedScene]([ExtResource("18_mqahn"), ExtResource("19_71fjj"), ExtResource("20_6orne")])
+pending_names = PackedStringArray()
+
+[node name="Prop38" type="Marker2D" parent="." unique_id=1685928105]
+position = Vector2(240, 115)
+script = ExtResource("1_kh4w7")
+options = Array[PackedScene]([ExtResource("28_2p58g")])
+pending_names = PackedStringArray()

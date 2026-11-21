@@ -1,0 +1,13 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://objects/prop.gd" id="1_g8ime"]
+[ext_resource type="Texture2D" path="res://assets/decor/wine_glass.png" id="2_sntnx"]
+
+[node name="WineGlass" type="Node2D" unique_id=1168447831]
+script = ExtResource("1_g8ime")
+base_offset = 12.0
+
+[node name="WineGlass" type="Sprite2D" parent="." unique_id=1268666400]
+position = Vector2(0, -12)
+scale = Vector2(0.75, 0.75)
+texture = ExtResource("2_sntnx")

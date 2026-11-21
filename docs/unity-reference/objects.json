@@ -1,0 +1,605 @@
+{
+ "barrel": {
+  "unity_name": "Barrel",
+  "kind": "prop",
+  "collider": true,
+  "sprites": [
+   {
+    "png": "barrel",
+    "ppu": 25,
+    "order": 3,
+    "x": 0,
+    "y": 0,
+    "sx": 1,
+    "sy": 1
+   }
+  ]
+ },
+ "chest": {
+  "unity_name": "Chest",
+  "kind": "prop",
+  "collider": true,
+  "sprites": [
+   {
+    "png": "chest",
+    "ppu": 25,
+    "order": 3,
+    "x": 0,
+    "y": 0,
+    "sx": 1,
+    "sy": 1
+   }
+  ]
+ },
+ "column_1": {
+  "unity_name": "Column 1",
+  "kind": "prop",
+  "collider": true,
+  "sprites": [
+   {
+    "png": "column",
+    "ppu": 15,
+    "order": 4,
+    "x": 0,
+    "y": 0,
+    "sx": 0.95,
+    "sy": 1.22
+   },
+   {
+    "png": "columntop",
+    "ppu": 15,
+    "order": 10,
+    "x": 0,
+    "y": 0,
+    "sx": 0.95,
+    "sy": 1.22
+   }
+  ]
+ },
+ "crate": {
+  "unity_name": "Crate",
+  "kind": "prop",
+  "collider": true,
+  "sprites": [
+   {
+    "png": "crate",
+    "ppu": 24.5,
+    "order": 3,
+    "x": 0,
+    "y": 0,
+    "sx": 1,
+    "sy": 1
+   }
+  ]
+ },
+ "knight": {
+  "unity_name": "Knight",
+  "kind": "prop",
+  "collider": true,
+  "sprites": [
+   {
+    "png": "knight",
+    "ppu": 15,
+    "order": 3,
+    "x": 0,
+    "y": 0,
+    "sx": 1.098,
+    "sy": 0.9
+   }
+  ]
+ },
+ "left_chair": {
+  "unity_name": "Left Chair",
+  "kind": "prop",
+  "collider": true,
+  "sprites": [
+   {
+    "png": "chair1",
+    "ppu": 25,
+    "order": 3,
+    "x": 0,
+    "y": 0,
+    "sx": 1,
+    "sy": 1
+   }
+  ]
+ },
+ "right_chair": {
+  "unity_name": "Right Chair",
+  "kind": "prop",
+  "collider": true,
+  "sprites": [
+   {
+    "png": "chair2",
+    "ppu": 25,
+    "order": 3,
+    "x": 0,
+    "y": 0,
+    "sx": 1,
+    "sy": 1
+   }
+  ]
+ },
+ "table_nakatumba1": {
+  "unity_name": "table nakatumba1",
+  "kind": "prop",
+  "collider": true,
+  "sprites": [
+   {
+    "png": "table_nakatumba1_paa",
+    "ppu": 25,
+    "order": 5,
+    "x": 0,
+    "y": 0,
+    "sx": 1,
+    "sy": 1
+   },
+   {
+    "png": "table_nakatumba1",
+    "ppu": 25,
+    "order": 3,
+    "x": 0,
+    "y": 0,
+    "sx": 1,
+    "sy": 1
+   }
+  ]
+ },
+ "table_nakatumba2": {
+  "unity_name": "table nakatumba2",
+  "kind": "prop",
+  "collider": true,
+  "sprites": [
+   {
+    "png": "table_nakatumba2",
+    "ppu": 25,
+    "order": 3,
+    "x": 0,
+    "y": 0,
+    "sx": 1,
+    "sy": 1
+   },
+   {
+    "png": "table_nakatumba2_paa",
+    "ppu": 25,
+    "order": 5,
+    "x": 0,
+    "y": 0,
+    "sx": 1,
+    "sy": 1
+   }
+  ]
+ },
+ "table_portrait": {
+  "unity_name": "Table portrait",
+  "kind": "prop",
+  "collider": true,
+  "sprites": [
+   {
+    "png": "table_portrait",
+    "ppu": 25,
+    "order": 4,
+    "x": 0,
+    "y": 0,
+    "sx": 1,
+    "sy": 1
+   }
+  ]
+ },
+ "weapon_rack": {
+  "unity_name": "weapon rack",
+  "kind": "prop",
+  "collider": true,
+  "sprites": [
+   {
+    "png": "weapon_rack",
+    "ppu": 30,
+    "order": 3,
+    "x": 0,
+    "y": 0,
+    "sx": 1,
+    "sy": 1
+   }
+  ]
+ },
+ "candle": {
+  "unity_name": "candle",
+  "kind": "decor",
+  "collider": false,
+  "sprites": [
+   {
+    "png": "candle",
+    "ppu": 25,
+    "order": 4,
+    "x": 0,
+    "y": 0,
+    "sx": 1,
+    "sy": 1
+   }
+  ]
+ },
+ "candle1": {
+  "unity_name": "candle1",
+  "kind": "decor",
+  "collider": false,
+  "sprites": [
+   {
+    "png": "candle1",
+    "ppu": 25,
+    "order": 4,
+    "x": 0,
+    "y": 0,
+    "sx": 1,
+    "sy": 1
+   }
+  ]
+ },
+ "flag1": {
+  "unity_name": "flag1",
+  "kind": "decor",
+  "collider": false,
+  "sprites": [
+   {
+    "png": "flag1",
+    "ppu": 25,
+    "order": 1,
+    "x": 0,
+    "y": 0,
+    "sx": 1,
+    "sy": 1
+   }
+  ]
+ },
+ "flag2": {
+  "unity_name": "flag2",
+  "kind": "decor",
+  "collider": false,
+  "sprites": [
+   {
+    "png": "flag2",
+    "ppu": 25,
+    "order": 1,
+    "x": 0,
+    "y": 0,
+    "sx": 1,
+    "sy": 1
+   }
+  ]
+ },
+ "flag3": {
+  "unity_name": "flag3",
+  "kind": "decor",
+  "collider": false,
+  "sprites": [
+   {
+    "png": "flag3",
+    "ppu": 25,
+    "order": 1,
+    "x": 0,
+    "y": 0,
+    "sx": 1,
+    "sy": 1
+   }
+  ]
+ },
+ "flag4": {
+  "unity_name": "flag4",
+  "kind": "decor",
+  "collider": false,
+  "sprites": [
+   {
+    "png": "flag4",
+    "ppu": 25,
+    "order": 1,
+    "x": 0,
+    "y": 0,
+    "sx": 1,
+    "sy": 1
+   }
+  ]
+ },
+ "paintin_2": {
+  "unity_name": "paintin 2",
+  "kind": "decor",
+  "collider": false,
+  "sprites": [
+   {
+    "png": "paintin_2",
+    "ppu": 25,
+    "order": 1,
+    "x": 0,
+    "y": 0,
+    "sx": 1,
+    "sy": 1
+   }
+  ]
+ },
+ "paintin_3": {
+  "unity_name": "paintin 3",
+  "kind": "decor",
+  "collider": false,
+  "sprites": [
+   {
+    "png": "paintin_3",
+    "ppu": 25,
+    "order": 1,
+    "x": 0,
+    "y": 0,
+    "sx": 1,
+    "sy": 1
+   }
+  ]
+ },
+ "paintin_4": {
+  "unity_name": "paintin 4",
+  "kind": "decor",
+  "collider": false,
+  "sprites": [
+   {
+    "png": "paintin_4",
+    "ppu": 25,
+    "order": 1,
+    "x": 0,
+    "y": 0,
+    "sx": 1,
+    "sy": 1
+   }
+  ]
+ },
+ "paintin_5": {
+  "unity_name": "paintin 5",
+  "kind": "decor",
+  "collider": false,
+  "sprites": [
+   {
+    "png": "paintin_5",
+    "ppu": 25,
+    "order": 1,
+    "x": 0,
+    "y": 0,
+    "sx": 1,
+    "sy": 1
+   }
+  ]
+ },
+ "paintin_6": {
+  "unity_name": "paintin 6",
+  "kind": "decor",
+  "collider": false,
+  "sprites": [
+   {
+    "png": "paintin_6",
+    "ppu": 25,
+    "order": 1,
+    "x": 0,
+    "y": 0,
+    "sx": 1,
+    "sy": 1
+   }
+  ]
+ },
+ "paintin_8": {
+  "unity_name": "paintin 8",
+  "kind": "decor",
+  "collider": false,
+  "sprites": [
+   {
+    "png": "paintin_8",
+    "ppu": 25,
+    "order": 1,
+    "x": 0,
+    "y": 0,
+    "sx": 1,
+    "sy": 1
+   }
+  ]
+ },
+ "painting_1": {
+  "unity_name": "painting 1",
+  "kind": "decor",
+  "collider": false,
+  "sprites": [
+   {
+    "png": "painting_1",
+    "ppu": 25,
+    "order": 1,
+    "x": 0,
+    "y": 0,
+    "sx": 1,
+    "sy": 1
+   }
+  ]
+ },
+ "plates": {
+  "unity_name": "plates",
+  "kind": "decor",
+  "collider": false,
+  "sprites": [
+   {
+    "png": "plates",
+    "ppu": 40,
+    "order": 4,
+    "x": 0,
+    "y": 0,
+    "sx": 1,
+    "sy": 1
+   }
+  ]
+ },
+ "plates2": {
+  "unity_name": "plates2",
+  "kind": "decor",
+  "collider": false,
+  "sprites": [
+   {
+    "png": "plates2",
+    "ppu": 40,
+    "order": 4,
+    "x": 0,
+    "y": 0,
+    "sx": 1,
+    "sy": 1
+   }
+  ]
+ },
+ "rug2": {
+  "unity_name": "rug2",
+  "kind": "decor",
+  "collider": false,
+  "sprites": [
+   {
+    "png": "rug2",
+    "ppu": 25,
+    "order": 2,
+    "x": 0,
+    "y": 0,
+    "sx": 1,
+    "sy": 1
+   }
+  ]
+ },
+ "rug2p": {
+  "unity_name": "rug2p",
+  "kind": "decor",
+  "collider": false,
+  "sprites": [
+   {
+    "png": "rug2p",
+    "ppu": 25,
+    "order": 2,
+    "x": 0,
+    "y": 0,
+    "sx": 1,
+    "sy": 1
+   }
+  ]
+ },
+ "rug3": {
+  "unity_name": "rug3",
+  "kind": "decor",
+  "collider": false,
+  "sprites": [
+   {
+    "png": "rug3",
+    "ppu": 25,
+    "order": 2,
+    "x": 0,
+    "y": 0,
+    "sx": 1,
+    "sy": 1
+   }
+  ]
+ },
+ "rug3p": {
+  "unity_name": "rug3p",
+  "kind": "decor",
+  "collider": false,
+  "sprites": [
+   {
+    "png": "rug3p",
+    "ppu": 25,
+    "order": 2,
+    "x": 0,
+    "y": 0,
+    "sx": 1,
+    "sy": 1
+   }
+  ]
+ },
+ "rug4": {
+  "unity_name": "rug4",
+  "kind": "decor",
+  "collider": false,
+  "sprites": [
+   {
+    "png": "rug4",
+    "ppu": 25,
+    "order": 2,
+    "x": 0,
+    "y": 0,
+    "sx": 1,
+    "sy": 1
+   }
+  ]
+ },
+ "rug4p": {
+  "unity_name": "rug4p",
+  "kind": "decor",
+  "collider": false,
+  "sprites": [
+   {
+    "png": "rug4p",
+    "ppu": 25,
+    "order": 2,
+    "x": 0,
+    "y": 0,
+    "sx": 1,
+    "sy": 1
+   }
+  ]
+ },
+ "secret_door": {
+  "unity_name": "secret door",
+  "kind": "decor",
+  "collider": false,
+  "sprites": [
+   {
+    "png": "secret_door",
+    "ppu": 25,
+    "order": 1,
+    "x": 0,
+    "y": 0,
+    "sx": 1,
+    "sy": 1
+   }
+  ]
+ },
+ "wine_glass": {
+  "unity_name": "wine glass",
+  "kind": "decor",
+  "collider": false,
+  "sprites": [
+   {
+    "png": "wine_glass",
+    "ppu": 40,
+    "order": 4,
+    "x": 0,
+    "y": 0,
+    "sx": 1,
+    "sy": 1
+   }
+  ]
+ },
+ "wine_glass1": {
+  "unity_name": "wine glass1",
+  "kind": "decor",
+  "collider": false,
+  "sprites": [
+   {
+    "png": "wine_glass1",
+    "ppu": 40,
+    "order": 4,
+    "x": 0,
+    "y": 0,
+    "sx": 1,
+    "sy": 1
+   }
+  ]
+ },
+ "wine_glass2": {
+  "unity_name": "wine glass2",
+  "kind": "decor",
+  "collider": false,
+  "sprites": [
+   {
+    "png": "wine_glass2",
+    "ppu": 40,
+    "order": 4,
+    "x": 0,
+    "y": 0,
+    "sx": 1,
+    "sy": 1
+   }
+  ]
+ }
+}

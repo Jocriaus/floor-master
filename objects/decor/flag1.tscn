@@ -1,0 +1,12 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://objects/prop.gd" id="1_l4sgf"]
+[ext_resource type="Texture2D" path="res://assets/decor/flag1.png" id="2_gpiey"]
+
+[node name="Flag1" type="Node2D" unique_id=1331802338]
+script = ExtResource("1_l4sgf")
+base_offset = 21.0
+
+[node name="Flag1" type="Sprite2D" parent="." unique_id=1644146246]
+position = Vector2(0, -21)
+texture = ExtResource("2_gpiey")

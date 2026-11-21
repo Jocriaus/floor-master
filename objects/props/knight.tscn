@@ -1,0 +1,23 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://objects/prop.gd" id="1_tb23g"]
+[ext_resource type="Texture2D" path="res://assets/props/knight.png" id="2_a08xp"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_xim7r"]
+size = Vector2(46, 41)
+
+[node name="Knight" type="Node2D" unique_id=88421445]
+script = ExtResource("1_tb23g")
+base_offset = 35.0
+solid = true
+
+[node name="Knight" type="Sprite2D" parent="." unique_id=1851584472]
+position = Vector2(0, -35)
+scale = Vector2(1.75, 1.5)
+texture = ExtResource("2_a08xp")
+
+[node name="Body" type="StaticBody2D" parent="." unique_id=3380200]
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Body" unique_id=418073847]
+position = Vector2(0, -20.5)
+shape = SubResource("RectangleShape2D_xim7r")

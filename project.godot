@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="Rougelite Dungeon Crawling game"
-run/main_scene="res://tests/player_test.tscn"
+run/main_scene="res://tests/room_test.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 config/icon="res://icon.svg"
 

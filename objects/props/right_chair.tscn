@@ -1,0 +1,22 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://objects/prop.gd" id="1_pu4o6"]
+[ext_resource type="Texture2D" path="res://assets/props/chair2.png" id="2_b8il6"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_swrse"]
+size = Vector2(27, 19)
+
+[node name="RightChair" type="Node2D" unique_id=395220534]
+script = ExtResource("1_pu4o6")
+base_offset = 16.0
+solid = true
+
+[node name="Chair2" type="Sprite2D" parent="." unique_id=932997089]
+position = Vector2(0, -16)
+texture = ExtResource("2_b8il6")
+
+[node name="Body" type="StaticBody2D" parent="." unique_id=2118406980]
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Body" unique_id=1094236030]
+position = Vector2(0, -9.5)
+shape = SubResource("RectangleShape2D_swrse")

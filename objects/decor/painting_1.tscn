@@ -1,0 +1,12 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://objects/prop.gd" id="1_qbsx3"]
+[ext_resource type="Texture2D" path="res://assets/decor/painting_1.png" id="2_itu0c"]
+
+[node name="Painting1" type="Node2D" unique_id=885092628]
+script = ExtResource("1_qbsx3")
+base_offset = 16.0
+
+[node name="Painting1" type="Sprite2D" parent="." unique_id=1097761352]
+position = Vector2(0, -16)
+texture = ExtResource("2_itu0c")

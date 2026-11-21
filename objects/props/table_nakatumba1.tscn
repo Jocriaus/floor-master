@@ -1,0 +1,27 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://objects/prop.gd" id="1_sgjqg"]
+[ext_resource type="Texture2D" path="res://assets/props/table_nakatumba1.png" id="2_0d2lt"]
+[ext_resource type="Texture2D" path="res://assets/props/table_nakatumba1_paa.png" id="3_x4s2n"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_68mqh"]
+size = Vector2(89, 117)
+
+[node name="TableNakatumba1" type="Node2D" unique_id=1024901914]
+script = ExtResource("1_sgjqg")
+base_offset = 98.0
+solid = true
+
+[node name="TableNakatumba1" type="Sprite2D" parent="." unique_id=2024899955]
+position = Vector2(0, -98)
+texture = ExtResource("2_0d2lt")
+
+[node name="TableNakatumba1Paa" type="Sprite2D" parent="." unique_id=709825240]
+position = Vector2(0, -98)
+texture = ExtResource("3_x4s2n")
+
+[node name="Body" type="StaticBody2D" parent="." unique_id=1232717797]
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Body" unique_id=773029636]
+position = Vector2(0, -58.5)
+shape = SubResource("RectangleShape2D_68mqh")

@@ -1,0 +1,12 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://objects/prop.gd" id="1_p8pim"]
+[ext_resource type="Texture2D" path="res://assets/decor/candle.png" id="2_3ss2r"]
+
+[node name="Candle" type="Node2D" unique_id=276548061]
+script = ExtResource("1_p8pim")
+base_offset = 16.0
+
+[node name="Candle" type="Sprite2D" parent="." unique_id=541243696]
+position = Vector2(0, -16)
+texture = ExtResource("2_3ss2r")

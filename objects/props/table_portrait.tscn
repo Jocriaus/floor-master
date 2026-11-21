@@ -1,0 +1,22 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://objects/prop.gd" id="1_hnk3v"]
+[ext_resource type="Texture2D" path="res://assets/props/table_portrait.png" id="2_3q5uv"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_voqc7"]
+size = Vector2(89, 117)
+
+[node name="TablePortrait" type="Node2D" unique_id=1160525678]
+script = ExtResource("1_hnk3v")
+base_offset = 98.0
+solid = true
+
+[node name="TablePortrait" type="Sprite2D" parent="." unique_id=30892171]
+position = Vector2(0, -98)
+texture = ExtResource("2_3q5uv")
+
+[node name="Body" type="StaticBody2D" parent="." unique_id=271909768]
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Body" unique_id=1679005038]
+position = Vector2(0, -58.5)
+shape = SubResource("RectangleShape2D_voqc7")

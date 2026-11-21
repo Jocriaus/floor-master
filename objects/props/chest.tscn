@@ -1,0 +1,22 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://objects/prop.gd" id="1_i68iu"]
+[ext_resource type="Texture2D" path="res://assets/props/chest.png" id="2_mb52u"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_kgsxk"]
+size = Vector2(27, 19)
+
+[node name="Chest" type="Node2D" unique_id=755301615]
+script = ExtResource("1_i68iu")
+base_offset = 16.0
+solid = true
+
+[node name="Chest" type="Sprite2D" parent="." unique_id=2094105749]
+position = Vector2(0, -16)
+texture = ExtResource("2_mb52u")
+
+[node name="Body" type="StaticBody2D" parent="." unique_id=1874555462]
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Body" unique_id=1217299651]
+position = Vector2(0, -9.5)
+shape = SubResource("RectangleShape2D_kgsxk")

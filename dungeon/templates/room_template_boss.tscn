@@ -1,0 +1,43 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://dungeon/spawn_point.gd" id="1_c1633"]
+[ext_resource type="PackedScene" path="res://objects/props/column_1.tscn" id="2_meafw"]
+[ext_resource type="PackedScene" path="res://objects/decor/flag1.tscn" id="3_jpthc"]
+
+[node name="RoomTemplateBoss" type="Node2D" unique_id=1040381068]
+
+[node name="Prop01" type="Marker2D" parent="." unique_id=792678292]
+position = Vector2(480, 115)
+script = ExtResource("1_c1633")
+options = Array[PackedScene]([ExtResource("2_meafw"), ExtResource("2_meafw")])
+pending_names = PackedStringArray()
+
+[node name="Prop02" type="Marker2D" parent="." unique_id=455355682]
+position = Vector2(120, 32)
+script = ExtResource("1_c1633")
+options = Array[PackedScene]([ExtResource("3_jpthc")])
+pending_names = PackedStringArray()
+
+[node name="Prop03" type="Marker2D" parent="." unique_id=1386867978]
+position = Vector2(160, 243)
+script = ExtResource("1_c1633")
+options = Array[PackedScene]([ExtResource("2_meafw"), ExtResource("2_meafw")])
+pending_names = PackedStringArray()
+
+[node name="Prop04" type="Marker2D" parent="." unique_id=2012833419]
+position = Vector2(520, 32)
+script = ExtResource("1_c1633")
+options = Array[PackedScene]([ExtResource("3_jpthc")])
+pending_names = PackedStringArray()
+
+[node name="Prop05" type="Marker2D" parent="." unique_id=1899539363]
+position = Vector2(160, 115)
+script = ExtResource("1_c1633")
+options = Array[PackedScene]([ExtResource("2_meafw"), ExtResource("2_meafw")])
+pending_names = PackedStringArray()
+
+[node name="Prop06" type="Marker2D" parent="." unique_id=575026719]
+position = Vector2(481, 243)
+script = ExtResource("1_c1633")
+options = Array[PackedScene]([ExtResource("2_meafw"), ExtResource("2_meafw")])
+pending_names = PackedStringArray()

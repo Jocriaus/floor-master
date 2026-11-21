@@ -1,0 +1,13 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://objects/prop.gd" id="1_ohhd4"]
+[ext_resource type="Texture2D" path="res://assets/decor/rug4p.png" id="2_cr480"]
+
+[node name="Rug4p" type="Node2D" unique_id=1486871156]
+script = ExtResource("1_ohhd4")
+base_offset = 87.0
+on_floor = true
+
+[node name="Rug4p" type="Sprite2D" parent="." unique_id=1103395919]
+position = Vector2(0, -87)
+texture = ExtResource("2_cr480")

@@ -1,0 +1,29 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://objects/prop.gd" id="1_sit8i"]
+[ext_resource type="Texture2D" path="res://assets/props/column.png" id="2_teucp"]
+[ext_resource type="Texture2D" path="res://assets/props/columntop.png" id="3_fdt5n"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_uekby"]
+size = Vector2(41, 38)
+
+[node name="Column1" type="Node2D" unique_id=608388846]
+script = ExtResource("1_sit8i")
+base_offset = 32.0
+solid = true
+
+[node name="Column" type="Sprite2D" parent="." unique_id=479374727]
+position = Vector2(0, -32)
+scale = Vector2(1.5, 2)
+texture = ExtResource("2_teucp")
+
+[node name="Columntop" type="Sprite2D" parent="." unique_id=1794122320]
+position = Vector2(0, -32)
+scale = Vector2(1.5, 2)
+texture = ExtResource("3_fdt5n")
+
+[node name="Body" type="StaticBody2D" parent="." unique_id=1969956950]
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Body" unique_id=829150870]
+position = Vector2(0, -19)
+shape = SubResource("RectangleShape2D_uekby")
