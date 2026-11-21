@@ -10,8 +10,8 @@ config_version=5
 
 [application]
 
-config/name="Rougelite Dungeon Crawling game"
-run/main_scene="res://game.tscn"
+config/name="Floor Master"
+run/main_scene="res://ui/title.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 config/icon="res://icon.svg"
 
@@ -19,6 +19,7 @@ config/icon="res://icon.svg"
 
 Events="*res://autoload/events.gd"
 Run="*res://autoload/run.gd"
+Save="*res://autoload/save.gd"
 
 [display]
 

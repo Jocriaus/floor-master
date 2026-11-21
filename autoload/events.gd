@@ -15,4 +15,6 @@ signal enemy_died(enemy: Enemy)
 signal boss_appeared(boss: Enemy)
 signal stairs_taken
 signal run_won
+signal run_ended(won: bool)
+signal bindings_changed
 signal inventory_changed(coins: int, health_potions: int, mana_potions: int)

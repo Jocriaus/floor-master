@@ -187,12 +187,13 @@ layout_mode = 1
 anchors_preset = 2
 anchor_top = 1.0
 anchor_bottom = 1.0
-offset_left = 62.0
+offset_left = 46.0
 offset_top = -34.0
-offset_right = 74.0
+offset_right = 86.0
 offset_bottom = -22.0
 grow_vertical = 0
 text = "Q"
+horizontal_alignment = 1
 
 [node name="ManaPotionIcon" type="TextureRect" parent="."]
 layout_mode = 1
@@ -226,12 +227,13 @@ layout_mode = 1
 anchors_preset = 2
 anchor_top = 1.0
 anchor_bottom = 1.0
-offset_left = 108.0
+offset_left = 92.0
 offset_top = -34.0
-offset_right = 120.0
+offset_right = 132.0
 offset_bottom = -22.0
 grow_vertical = 0
 text = "E"
+horizontal_alignment = 1
 
 [node name="FloorLabel" type="Label" parent="."]
 unique_name_in_owner = true

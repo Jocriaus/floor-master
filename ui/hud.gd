@@ -14,6 +14,8 @@ const BAR_TIME := 0.15               # seconds a bar takes to slide to its new v
 @onready var health_potion_label: Label = %HealthPotionLabel
 @onready var mana_potion_label: Label = %ManaPotionLabel
 @onready var floor_label: Label = %FloorLabel
+@onready var health_potion_key: Label = %HealthPotionKey
+@onready var mana_potion_key: Label = %ManaPotionKey
 @onready var boss_name: Label = %BossName
 @onready var boss_bar: TextureProgressBar = %BossBar
 
@@ -25,6 +27,8 @@ func _ready() -> void:
 	Events.inventory_changed.connect(_on_inventory_changed)
 	Events.floor_started.connect(_on_floor_started)
 	Events.boss_appeared.connect(_on_boss_appeared)
+	Events.bindings_changed.connect(_show_key_hints)
+	_show_key_hints()
 	_on_xp_changed(Run.xp, Run.xp_needed(), Run.level)
 	_on_inventory_changed(Run.coins, Run.health_potions, Run.mana_potions)
 
@@ -76,3 +80,9 @@ func _on_boss_appeared(boss: Enemy) -> void:
 func _show_boss(shown: bool) -> void:
 	boss_name.visible = shown
 	boss_bar.visible = shown
+
+
+## The potion hints name whatever is bound right now, for the device last used.
+func _show_key_hints() -> void:
+	health_potion_key.text = Save.binding_text(&"use_health_potion", Save.last_device)
+	mana_potion_key.text = Save.binding_text(&"use_mana_potion", Save.last_device)

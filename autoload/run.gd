@@ -3,6 +3,8 @@ extends Node
 
 const FINAL_FLOOR := 5
 
+## The seed the next run should use; -1 picks one at random. Set by the menus.
+var next_seed := -1
 var run_seed := 0
 var floor_num := 1
 var level := 1
@@ -10,6 +12,12 @@ var xp := 0
 var coins := 0
 var health_potions := 0
 var mana_potions := 0
+var kills := 0
+var time := 0.0               # seconds played, pauses not counted
+
+
+func _ready() -> void:
+	Events.enemy_died.connect(func(_enemy: Enemy) -> void: kills += 1)
 
 
 func start_new(seed_override := -1) -> void:
@@ -20,6 +28,8 @@ func start_new(seed_override := -1) -> void:
 	coins = 0
 	health_potions = 0
 	mana_potions = 0
+	kills = 0
+	time = 0.0
 	Events.xp_changed.emit(xp, xp_needed(), level)
 	Events.inventory_changed.emit(coins, health_potions, mana_potions)
 

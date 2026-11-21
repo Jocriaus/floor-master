@@ -1,0 +1,236 @@
+extends Node
+## Everything that outlives a run: settings, key and controller bindings, and
+## records. Two small text files in the user folder (user://).
+
+enum Device { KEYBOARD, CONTROLLER }
+
+## The automated checks run headless; they get their own files so they never
+## touch the player's real settings and records.
+static var settings_path := "user://settings.cfg"
+static var records_path := "user://records.cfg"
+## The actions the player may rebind, in the order the settings screen lists them.
+const REMAPPABLE: Array[StringName] = [
+	&"move_up", &"move_down", &"move_left", &"move_right",
+	&"slash", &"power_slash", &"use_health_potion", &"use_mana_potion", &"pause",
+]
+const ACTION_NAMES := {
+	&"move_up": "Move up", &"move_down": "Move down", &"move_left": "Move left", &"move_right": "Move right",
+	&"slash": "Slash", &"power_slash": "Power slash",
+	&"use_health_potion": "Health potion", &"use_mana_potion": "Mana potion", &"pause": "Pause",
+}
+const JOY_BUTTON_NAMES := {
+	JOY_BUTTON_A: "A", JOY_BUTTON_B: "B", JOY_BUTTON_X: "X", JOY_BUTTON_Y: "Y",
+	JOY_BUTTON_BACK: "Back", JOY_BUTTON_START: "Start",
+	JOY_BUTTON_LEFT_STICK: "L3", JOY_BUTTON_RIGHT_STICK: "R3",
+	JOY_BUTTON_LEFT_SHOULDER: "LB", JOY_BUTTON_RIGHT_SHOULDER: "RB",
+	JOY_BUTTON_DPAD_UP: "D-pad up", JOY_BUTTON_DPAD_DOWN: "D-pad down",
+	JOY_BUTTON_DPAD_LEFT: "D-pad left", JOY_BUTTON_DPAD_RIGHT: "D-pad right",
+}
+const JOY_AXIS_NAMES := {
+	JOY_AXIS_LEFT_X: ["L-stick left", "L-stick right"], JOY_AXIS_LEFT_Y: ["L-stick up", "L-stick down"],
+	JOY_AXIS_RIGHT_X: ["R-stick left", "R-stick right"], JOY_AXIS_RIGHT_Y: ["R-stick up", "R-stick down"],
+	JOY_AXIS_TRIGGER_LEFT: ["LT", "LT"], JOY_AXIS_TRIGGER_RIGHT: ["RT", "RT"],
+}
+const MOUSE_NAMES := {MOUSE_BUTTON_LEFT: "Mouse left", MOUSE_BUTTON_RIGHT: "Mouse right", MOUSE_BUTTON_MIDDLE: "Mouse middle"}
+
+var fullscreen := false
+var master_volume := 1.0
+## Which kind of device the player touched last. The HUD shows hints for it.
+var last_device := Device.KEYBOARD
+var records := {"runs": 0, "wins": 0, "best_floor": 0, "best_level": 0, "kills": 0, "fastest_win": 0.0}
+
+var _defaults := {}                # action -> the events from project.godot
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	if DisplayServer.get_name() == "headless":
+		settings_path = "user://check_settings.cfg"
+		records_path = "user://check_records.cfg"
+	for action in REMAPPABLE:
+		_defaults[action] = InputMap.action_get_events(action)
+	_load_settings()
+	_load_records()
+	apply_display_and_sound()
+
+
+func _input(event: InputEvent) -> void:
+	var device := last_device
+	if event is InputEventKey or event is InputEventMouseButton:
+		device = Device.KEYBOARD
+	elif event is InputEventJoypadButton or (event is InputEventJoypadMotion and absf(event.axis_value) > 0.5):
+		device = Device.CONTROLLER
+	if device != last_device:
+		last_device = device
+		Events.bindings_changed.emit()
+
+
+# ---------------------------------------------------------------- bindings
+
+static func device_of(event: InputEvent) -> int:
+	if event is InputEventKey or event is InputEventMouseButton:
+		return Device.KEYBOARD
+	if event is InputEventJoypadButton or event is InputEventJoypadMotion:
+		return Device.CONTROLLER
+	return -1
+
+
+## The first event of an action that belongs to the given device, or null.
+func binding(action: StringName, device: Device) -> InputEvent:
+	for event in InputMap.action_get_events(action):
+		if device_of(event) == device:
+			return event
+	return null
+
+
+## Replaces every event of that device on the action with the new one.
+## An action can have one keyboard/mouse input and one controller input.
+func set_binding(action: StringName, event: InputEvent) -> void:
+	var device := device_of(event)
+	for old in InputMap.action_get_events(action):
+		if device_of(old) == device:
+			InputMap.action_erase_event(action, old)
+	InputMap.action_add_event(action, event)
+	Events.bindings_changed.emit()
+
+
+func reset_bindings() -> void:
+	for action in REMAPPABLE:
+		InputMap.action_erase_events(action)
+		for event: InputEvent in _defaults[action]:
+			InputMap.action_add_event(action, event)
+	Events.bindings_changed.emit()
+
+
+## A short name for what is bound, such as "Q", "Mouse left" or "LB".
+func binding_text(action: StringName, device: Device) -> String:
+	return event_text(binding(action, device))
+
+
+static func event_text(event: InputEvent) -> String:
+	if event is InputEventKey:
+		var code: Key = event.physical_keycode if event.physical_keycode != KEY_NONE else event.keycode
+		return OS.get_keycode_string(code)
+	if event is InputEventMouseButton:
+		return MOUSE_NAMES.get(event.button_index, "Mouse %d" % event.button_index)
+	if event is InputEventJoypadButton:
+		return JOY_BUTTON_NAMES.get(event.button_index, "Button %d" % event.button_index)
+	if event is InputEventJoypadMotion:
+		var names: Array = JOY_AXIS_NAMES.get(event.axis, ["Axis %d -" % event.axis, "Axis %d +" % event.axis])
+		return names[0] if event.axis_value < 0.0 else names[1]
+	return "-"
+
+
+## Events are stored as small dictionaries, not as objects, so the file stays
+## readable and nothing but plain data is ever loaded from it.
+static func event_to_data(event: InputEvent) -> Dictionary:
+	if event is InputEventKey:
+		return {"type": "key", "code": event.physical_keycode if event.physical_keycode != KEY_NONE else event.keycode}
+	if event is InputEventMouseButton:
+		return {"type": "mouse", "button": event.button_index}
+	if event is InputEventJoypadButton:
+		return {"type": "joy_button", "button": event.button_index}
+	if event is InputEventJoypadMotion:
+		return {"type": "joy_axis", "axis": event.axis, "value": signf(event.axis_value)}
+	return {}
+
+
+static func event_from_data(data: Dictionary) -> InputEvent:
+	match data.get("type", ""):
+		"key":
+			var key := InputEventKey.new()
+			key.physical_keycode = int(data.get("code", 0)) as Key
+			return key
+		"mouse":
+			var mouse := InputEventMouseButton.new()
+			mouse.button_index = int(data.get("button", 1)) as MouseButton
+			return mouse
+		"joy_button":
+			var button := InputEventJoypadButton.new()
+			button.button_index = int(data.get("button", 0)) as JoyButton
+			return button
+		"joy_axis":
+			var motion := InputEventJoypadMotion.new()
+			motion.axis = int(data.get("axis", 0)) as JoyAxis
+			motion.axis_value = float(data.get("value", 1.0))
+			return motion
+	return null
+
+
+# ---------------------------------------------------------------- settings
+
+func apply_display_and_sound() -> void:
+	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(master_volume, 0.0001)))
+	AudioServer.set_bus_mute(0, master_volume <= 0.0)
+	if DisplayServer.get_name() != "headless":
+		DisplayServer.window_set_mode(
+			DisplayServer.WINDOW_MODE_FULLSCREEN if fullscreen else DisplayServer.WINDOW_MODE_WINDOWED)
+
+
+func save_settings() -> void:
+	var file := ConfigFile.new()
+	file.set_value("display", "fullscreen", fullscreen)
+	file.set_value("sound", "master_volume", master_volume)
+	for action in REMAPPABLE:
+		var events := []
+		for event in InputMap.action_get_events(action):
+			events.append(event_to_data(event))
+		file.set_value("bindings", action, events)
+	file.save(settings_path)
+
+
+func _load_settings() -> void:
+	var file := ConfigFile.new()
+	if file.load(settings_path) != OK:
+		return
+	fullscreen = bool(file.get_value("display", "fullscreen", false))
+	master_volume = clampf(float(file.get_value("sound", "master_volume", 1.0)), 0.0, 1.0)
+	for action in REMAPPABLE:
+		var stored: Variant = file.get_value("bindings", action, null)
+		if not stored is Array:
+			continue
+		var events: Array[InputEvent] = []
+		for data: Variant in stored:
+			if data is Dictionary:
+				var event := event_from_data(data)
+				if event:
+					events.append(event)
+		if events.is_empty():
+			continue                        # a broken entry keeps the default
+		InputMap.action_erase_events(action)
+		for event in events:
+			InputMap.action_add_event(action, event)
+
+
+# ---------------------------------------------------------------- records
+
+## Adds a finished run to the records. Returns true if it set a new best floor.
+func record_run(won: bool) -> bool:
+	var best := Run.floor_num > int(records["best_floor"])
+	records["runs"] += 1
+	records["kills"] += Run.kills
+	records["best_floor"] = maxi(records["best_floor"], Run.floor_num)
+	records["best_level"] = maxi(records["best_level"], Run.level)
+	if won:
+		records["wins"] += 1
+		if records["fastest_win"] <= 0.0 or Run.time < records["fastest_win"]:
+			records["fastest_win"] = Run.time
+	var file := ConfigFile.new()
+	for key: String in records:
+		file.set_value("records", key, records[key])
+	file.save(records_path)
+	return best
+
+
+func _load_records() -> void:
+	var file := ConfigFile.new()
+	if file.load(records_path) != OK:
+		return
+	for key: String in records:
+		var value: Variant = file.get_value("records", key, records[key])
+		if typeof(value) == typeof(records[key]):
+			records[key] = value
+
+
+static func time_text(seconds: float) -> String:
+	return "%d:%02d" % [int(seconds) / 60, int(seconds) % 60]
