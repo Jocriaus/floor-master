@@ -52,6 +52,12 @@ unique_name_in_owner = true
 layout_mode = 2
 text = "Fullscreen"
 
+[node name="EffectsCheck" type="CheckButton" parent="Center/Panel/Rows/Options"]
+unique_name_in_owner = true
+layout_mode = 2
+tooltip_text = "Camera shake and the brief pause when a blow lands"
+text = "Impact"
+
 [node name="VolumeLabel" type="Label" parent="Center/Panel/Rows/Options"]
 layout_mode = 2
 text = "Volume"

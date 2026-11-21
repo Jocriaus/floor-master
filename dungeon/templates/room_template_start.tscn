@@ -37,58 +37,58 @@
 [ext_resource type="PackedScene" path="res://objects/decor/rug3p.tscn" id="35_11d8i"]
 [ext_resource type="PackedScene" path="res://objects/decor/rug4p.tscn" id="36_wc1kp"]
 
-[node name="RoomTemplateStart" type="Node2D" unique_id=1426540306]
+[node name="RoomTemplateStart" type="Node2D" unique_id=1032154877]
 
-[node name="Prop01" type="Marker2D" parent="." unique_id=2013217145]
+[node name="Prop01" type="Marker2D" parent="." unique_id=120366054]
 position = Vector2(519, 32)
 script = ExtResource("1_33k4a")
 options = Array[PackedScene]([ExtResource("2_38gu7"), ExtResource("3_ppt8n"), ExtResource("4_6sqxf"), ExtResource("5_6w4e7")])
 
-[node name="Prop02" type="Marker2D" parent="." unique_id=961079935]
+[node name="Prop02" type="Marker2D" parent="." unique_id=2113823144]
 position = Vector2(260, 240)
 script = ExtResource("1_33k4a")
 options = Array[PackedScene]([ExtResource("6_hahg6"), ExtResource("7_cn7xg"), ExtResource("8_k2rq5"), ExtResource("9_cm6qe"), ExtResource("10_su8wn"), ExtResource("11_rdxnm"), ExtResource("12_kab6k")])
 
-[node name="Prop03" type="Marker2D" parent="." unique_id=228812284]
+[node name="Prop03" type="Marker2D" parent="." unique_id=96804688]
 position = Vector2(128, 43)
 script = ExtResource("1_33k4a")
 options = Array[PackedScene]([ExtResource("13_8dljx"), ExtResource("14_eq5j7")])
 
-[node name="Prop04" type="Marker2D" parent="." unique_id=1609409675]
+[node name="Prop04" type="Marker2D" parent="." unique_id=1494447386]
 position = Vector2(460, 150)
 script = ExtResource("1_33k4a")
 options = Array[PackedScene]([ExtResource("15_aqadf"), ExtResource("15_aqadf")])
 
-[node name="Prop05" type="Marker2D" parent="." unique_id=392372204]
+[node name="Prop05" type="Marker2D" parent="." unique_id=914205383]
 position = Vector2(150, 216)
 script = ExtResource("1_33k4a")
 options = Array[PackedScene]([ExtResource("16_2ol0x"), ExtResource("17_2n73q"), ExtResource("18_ya588")])
 
-[node name="Prop06" type="Marker2D" parent="." unique_id=331380668]
+[node name="Prop06" type="Marker2D" parent="." unique_id=453930983]
 position = Vector2(320, 243)
 script = ExtResource("1_33k4a")
 options = Array[PackedScene]([ExtResource("19_yv4pk"), ExtResource("20_a22wr"), ExtResource("21_daw3h")])
 
-[node name="Prop07" type="Marker2D" parent="." unique_id=1773857339]
+[node name="Prop07" type="Marker2D" parent="." unique_id=436944947]
 position = Vector2(435, 247)
 script = ExtResource("1_33k4a")
 options = Array[PackedScene]([ExtResource("22_oo5l4"), ExtResource("23_h1duo")])
 
-[node name="Prop08" type="Marker2D" parent="." unique_id=485191500]
+[node name="Prop08" type="Marker2D" parent="." unique_id=615855729]
 position = Vector2(369, 115)
 script = ExtResource("1_33k4a")
 
-[node name="Prop09" type="Marker2D" parent="." unique_id=1066327210]
+[node name="Prop09" type="Marker2D" parent="." unique_id=1188552863]
 position = Vector2(189, 47)
 script = ExtResource("1_33k4a")
 options = Array[PackedScene]([ExtResource("24_ce2pg"), ExtResource("25_p3pdg"), ExtResource("26_hepq3")])
 
-[node name="Prop10" type="Marker2D" parent="." unique_id=362246903]
+[node name="Prop10" type="Marker2D" parent="." unique_id=1685119549]
 position = Vector2(257, 31)
 script = ExtResource("1_33k4a")
 options = Array[PackedScene]([ExtResource("27_m1815"), ExtResource("28_7tfqm"), ExtResource("29_ikcgl"), ExtResource("30_bhefr"), ExtResource("31_nu02p"), ExtResource("32_45uof"), ExtResource("33_d6b36")])
 
-[node name="Prop11" type="Marker2D" parent="." unique_id=1603450685]
+[node name="Prop11" type="Marker2D" parent="." unique_id=1721883316]
 position = Vector2(320, 84)
 script = ExtResource("1_33k4a")
 options = Array[PackedScene]([ExtResource("34_4pcpb"), ExtResource("35_11d8i"), ExtResource("36_wc1kp")])

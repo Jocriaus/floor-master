@@ -1,0 +1,106 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://ui/home.gd" id="1"]
+[ext_resource type="Theme" path="res://ui/theme.tres" id="2"]
+[ext_resource type="SpriteFrames" path="res://actors/player/player_frames.tres" id="3"]
+
+[node name="Home" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme = ExtResource("2")
+script = ExtResource("1")
+
+[node name="Dim" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 0.6)
+
+[node name="Center" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Panel" type="PanelContainer" parent="Center"]
+layout_mode = 2
+
+[node name="Rows" type="VBoxContainer" parent="Center/Panel"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Title" type="Label" parent="Center/Panel/Rows"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "Your hero"
+horizontal_alignment = 1
+
+[node name="Columns" type="HBoxContainer" parent="Center/Panel/Rows"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="Hero" type="VBoxContainer" parent="Center/Panel/Rows/Columns"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="Stage" type="ColorRect" parent="Center/Panel/Rows/Columns/Hero"]
+custom_minimum_size = Vector2(150, 120)
+layout_mode = 2
+color = Color(0.16, 0.17, 0.22, 1)
+
+[node name="Preview" type="AnimatedSprite2D" parent="Center/Panel/Rows/Columns/Hero/Stage"]
+unique_name_in_owner = true
+position = Vector2(75, 54)
+scale = Vector2(3, 3)
+sprite_frames = ExtResource("3")
+animation = &"walk_down"
+
+[node name="NameEdit" type="LineEdit" parent="Center/Panel/Rows/Columns/Hero"]
+unique_name_in_owner = true
+layout_mode = 2
+placeholder_text = "Name your hero"
+alignment = 1
+max_length = 14
+
+[node name="LookLabel" type="Label" parent="Center/Panel/Rows/Columns/Hero"]
+modulate = Color(0.95, 0.78, 0.3, 1)
+layout_mode = 2
+text = "Colours"
+
+[node name="LookGrid" type="GridContainer" parent="Center/Panel/Rows/Columns/Hero"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/h_separation = 4
+theme_override_constants/v_separation = 4
+columns = 3
+
+[node name="Records" type="VBoxContainer" parent="Center/Panel/Rows/Columns"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="RecordsTitle" type="Label" parent="Center/Panel/Rows/Columns/Records"]
+modulate = Color(0.95, 0.78, 0.3, 1)
+layout_mode = 2
+text = "Records"
+
+[node name="RecordsLabel" type="Label" parent="Center/Panel/Rows/Columns/Records"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(150, 0)
+layout_mode = 2
+theme_override_constants/line_spacing = 5
+text = "Runs   0"
+
+[node name="BackButton" type="Button" parent="Center/Panel/Rows"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 4
+text = "Back"

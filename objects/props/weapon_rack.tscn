@@ -6,18 +6,18 @@
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_gfsqu"]
 size = Vector2(39, 23)
 
-[node name="WeaponRack" type="Node2D" unique_id=1563447570]
+[node name="WeaponRack" type="Node2D" unique_id=1451438870]
 script = ExtResource("1_ouegu")
 base_offset = 19.0
 solid = true
 
-[node name="WeaponRack" type="Sprite2D" parent="." unique_id=1578346337]
+[node name="WeaponRack" type="Sprite2D" parent="." unique_id=1714662539]
 position = Vector2(0, -19)
 scale = Vector2(0.75, 0.75)
 texture = ExtResource("2_m5ax8")
 
-[node name="Body" type="StaticBody2D" parent="." unique_id=112320473]
+[node name="Body" type="StaticBody2D" parent="." unique_id=533244333]
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="Body" unique_id=1145202737]
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Body" unique_id=1209686994]
 position = Vector2(0, -11.5)
 shape = SubResource("RectangleShape2D_gfsqu")

@@ -1,9 +1,9 @@
-[gd_resource type="SpriteFrames" format=3]
+[gd_resource type="SpriteFrames" format=3 uid="uid://bj04uy0qcvr7f"]
 
-[ext_resource type="Texture2D" path="res://assets/enemies/golem_front.png" id="1_pocei"]
-[ext_resource type="Texture2D" path="res://assets/enemies/golem_left.png" id="2_a68ff"]
-[ext_resource type="Texture2D" path="res://assets/enemies/golem_right.png" id="3_txh10"]
-[ext_resource type="Texture2D" path="res://assets/enemies/golem_back.png" id="4_6sb2i"]
+[ext_resource type="Texture2D" uid="uid://cl04owpqhgkl7" path="res://assets/enemies/golem_front.png" id="1_pocei"]
+[ext_resource type="Texture2D" uid="uid://ds5q0pubuu1qi" path="res://assets/enemies/golem_left.png" id="2_a68ff"]
+[ext_resource type="Texture2D" uid="uid://n5ovagm0evyn" path="res://assets/enemies/golem_right.png" id="3_txh10"]
+[ext_resource type="Texture2D" uid="uid://b86aod4vvrftc" path="res://assets/enemies/golem_back.png" id="4_6sb2i"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_wfnhf"]
 atlas = ExtResource("1_pocei")

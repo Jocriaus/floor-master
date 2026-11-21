@@ -11,6 +11,8 @@ const GAME := "res://game.tscn"
 @onready var quit_button: Button = %QuitButton
 @onready var records_label: Label = %RecordsLabel
 @onready var settings: SettingsScreen = $Settings
+@onready var hero_button: Button = %HeroButton
+@onready var home: HomeScreen = $Home
 
 
 func _ready() -> void:
@@ -23,6 +25,14 @@ func _ready() -> void:
 	quit_button.pressed.connect(get_tree().quit)
 	settings.closed.connect(_on_settings_closed)
 	settings.hide()
+	hero_button.pressed.connect(func() -> void:
+		menu.hide()
+		home.open())
+	home.closed.connect(func() -> void:
+		menu.show()
+		records_label.text = _records_text()
+		hero_button.grab_focus())
+	home.hide()
 	records_label.text = _records_text()
 	Music.play(&"title")
 	new_run_button.grab_focus()
@@ -41,11 +51,13 @@ static func seed_from_text(text: String) -> int:
 
 func _records_text() -> String:
 	var r: Dictionary = Save.records
+	var who := Save.hero_name if Save.hero_name != "" else "Hero"
 	if r["runs"] == 0:
-		return "No runs yet. Good luck."
+		return "%s has no runs yet. Good luck." % who
 	var text := "Runs %d    Wins %d    Best floor %d    Kills %d" % [r["runs"], r["wins"], r["best_floor"], r["kills"]]
 	if r["fastest_win"] > 0.0:
 		text += "    Fastest win %s" % Save.time_text(r["fastest_win"])
+	text += "\nToday's daily: %s" % Save.daily_text()
 	return text
 
 

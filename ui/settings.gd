@@ -12,6 +12,7 @@ var _waiting_device := Save.Device.KEYBOARD
 var _buttons := {}                          # [action, device] -> Button
 
 @onready var fullscreen_check: CheckButton = %FullscreenCheck
+@onready var effects_check: CheckButton = %EffectsCheck
 @onready var volume_slider: HSlider = %VolumeSlider
 @onready var music_slider: HSlider = %MusicSlider
 @onready var sfx_slider: HSlider = %SfxSlider
@@ -25,6 +26,10 @@ func _ready() -> void:
 	fullscreen_check.button_pressed = Save.fullscreen
 	volume_slider.value = Save.master_volume
 	fullscreen_check.toggled.connect(_on_fullscreen_toggled)
+	effects_check.button_pressed = Save.screen_shake
+	effects_check.toggled.connect(func(on: bool) -> void:
+		Save.screen_shake = on
+		Save.hit_pause = on)
 	music_slider.value = Save.music_volume
 	sfx_slider.value = Save.sfx_volume
 	volume_slider.value_changed.connect(_on_volume_changed)

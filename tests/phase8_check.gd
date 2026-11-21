@@ -56,8 +56,12 @@ func _run() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Save.settings_path))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Save.records_path))
 	Save.reset_bindings()
-	for key: String in Save.records:
-		Save.records[key] = 0.0 if key == "fastest_win" else 0
+	for key: String in Save.records:                 # back to empty, each value keeping its type
+		match typeof(Save.records[key]):
+			TYPE_STRING: Save.records[key] = ""
+			TYPE_BOOL: Save.records[key] = false
+			TYPE_FLOAT: Save.records[key] = 0.0
+			_: Save.records[key] = 0
 	_binding_checks()
 	await _settings_screen_checks()
 	await _title_checks()
@@ -175,7 +179,7 @@ func _title_checks() -> void:
 	add_child(title)
 	await _frames(2)
 	_check("the title screen opens with New run focused and no records",
-		title.new_run_button.has_focus() and title.records_label.text.begins_with("No runs yet"), title.records_label.text)
+		title.new_run_button.has_focus() and title.records_label.text.contains("no runs yet"), title.records_label.text)
 	title.settings_button.pressed.emit()
 	_check("Settings opens over the title", title.settings.visible and not title.menu.visible)
 	title.settings.back_button.pressed.emit()

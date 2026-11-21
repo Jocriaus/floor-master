@@ -17,6 +17,8 @@ var kills := 0
 var relics: Array[StringName] = []
 ## True when the seed came from today's date, the same for every player.
 var daily := false
+## The weapon in hand: a key of Weapons.ALL.
+var weapon: StringName = Weapons.STARTING
 var time := 0.0               # seconds played, pauses not counted
 
 
@@ -36,6 +38,7 @@ func start_new(seed_override := -1) -> void:
 	time = 0.0
 	relics.clear()
 	_offered.clear()
+	set_weapon(Weapons.STARTING)
 	Events.relics_changed.emit()
 	Events.xp_changed.emit(xp, xp_needed(), level)
 	Events.inventory_changed.emit(coins, health_potions, mana_potions)
@@ -88,6 +91,11 @@ func take_potion(kind: Pickup.Kind) -> bool:
 			return false
 	Events.inventory_changed.emit(coins, health_potions, mana_potions)
 	return true
+
+
+func set_weapon(id: StringName) -> void:
+	weapon = id
+	Events.weapon_changed.emit(id)
 
 
 # ---------------------------------------------------------------- relics

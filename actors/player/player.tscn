@@ -9,6 +9,8 @@
 [ext_resource type="Resource" path="res://actors/player/player_stats.tres" id="6"]
 [ext_resource type="Script" path="res://actors/player/slash_ring.gd" id="7"]
 [ext_resource type="Script" path="res://actors/status.gd" id="8"]
+[ext_resource type="Script" path="res://actors/player/slash_fx.gd" id="9"]
+[ext_resource type="Script" path="res://actors/player/sparkles.gd" id="10"]
 
 [sub_resource type="CircleShape2D" id="power"]
 radius = 42.0
@@ -83,3 +85,10 @@ disabled = true
 [node name="PowerRing" type="Node2D" parent="."]
 position = Vector2(0, -12)
 script = ExtResource("7")
+
+[node name="SlashFx" type="Node2D" parent="."]
+position = Vector2(0, -12)
+script = ExtResource("9")
+
+[node name="Sparkles" type="Node2D" parent="."]
+script = ExtResource("10")

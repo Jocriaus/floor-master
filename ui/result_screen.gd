@@ -24,7 +24,11 @@ func _ready() -> void:
 
 
 func open(won: bool, new_best: bool) -> void:
-	heading.text = "Victory!" if won else "You fell on floor %d" % Run.floor_num
+	var who := Save.hero_name if Save.hero_name != "" else "You"
+	if won:
+		heading.text = "Victory!" if Save.hero_name == "" else "%s wins!" % who
+	else:
+		heading.text = "%s fell on floor %d" % [who, Run.floor_num]
 	heading.add_theme_color_override("font_color", WON_COLOR if won else LOST_COLOR)
 	var lines := PackedStringArray([
 		"Floor reached   %d of %d%s" % [Run.floor_num, Run.FINAL_FLOOR, "   (new best)" if new_best else ""],
@@ -34,6 +38,8 @@ func open(won: bool, new_best: bool) -> void:
 		"Time   %s" % Save.time_text(Run.time),
 		"Seed   %d%s" % [Run.run_seed, "   (daily run)" if Run.daily else ""],
 	])
+	if Run.daily:
+		lines.append("Best daily today   %s" % Save.daily_text())
 	stats_label.text = "\n".join(lines)
 	show()
 	new_run_button.grab_focus()

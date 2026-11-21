@@ -4,7 +4,7 @@ extends Area2D
 
 signal bought(item: ShopItem)
 
-enum Kind { HEALTH_POTION, MANA_POTION, MAX_HP, MAX_MANA }
+enum Kind { HEALTH_POTION, MANA_POTION, MAX_HP, MAX_MANA, WEAPON }
 
 const HEALTH_POTION_ART := preload("res://assets/items/health_potion.png")
 const MANA_POTION_ART := preload("res://assets/items/mana_potion.png")
@@ -22,6 +22,9 @@ const CANNOT_AFFORD := Color(1.0, 0.4, 0.35)
 ## Set before the item enters the tree.
 @export var kind := Kind.HEALTH_POTION
 
+## For Kind.WEAPON: which one, a key of Weapons.ALL.
+var weapon_id: StringName = &""
+
 var price := 0
 
 @onready var sprite: Sprite2D = $Sprite2D
@@ -29,9 +32,13 @@ var price := 0
 
 
 func _ready() -> void:
-	var offer: Dictionary = OFFERS[kind]
-	price = offer["price"]
-	sprite.texture = offer["art"]
+	if kind == Kind.WEAPON:
+		price = Weapons.ALL[weapon_id]["price"]
+		sprite.texture = Weapons.ALL[weapon_id]["icon"]
+	else:
+		var offer: Dictionary = OFFERS[kind]
+		price = offer["price"]
+		sprite.texture = offer["art"]
 	price_label.text = str(price)
 	body_entered.connect(_on_body_entered)
 	# a slow bob so the goods read as something to take
@@ -44,13 +51,16 @@ func _on_body_entered(body: Node2D) -> void:
 	var player := body as Player
 	if player == null:
 		return
-	if not Run.spend_coins(price):
+	# the weapon already in hand is refused before any coins change hands
+	if (kind == Kind.WEAPON and Run.weapon == weapon_id) or not Run.spend_coins(price):
 		Sfx.play(&"deny")
 		price_label.modulate = CANNOT_AFFORD
 		create_tween().tween_property(price_label, "modulate", Color.WHITE, 0.6)
 		return
-	var amount: int = OFFERS[kind]["amount"]
+	var amount: int = OFFERS[kind]["amount"] if kind != Kind.WEAPON else 0
 	match kind:
+		Kind.WEAPON:
+			Run.set_weapon(weapon_id)           # replaces the one in hand
 		Kind.HEALTH_POTION:
 			Run.collect(Pickup.Kind.HEALTH_POTION, amount)
 		Kind.MANA_POTION:

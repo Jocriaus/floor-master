@@ -39,6 +39,9 @@ func take_hit(damage: float, from: Vector2, knockback := 0.0,
 	hit.emit(damage, from, knockback)
 	if health:
 		health.damage(damage)
+		# for the floating numbers: above the middle of whatever was hit
+		var at := (get_child(0) as Node2D).global_position if get_child_count() > 0 else global_position
+		Events.damage_dealt.emit(at, damage, collision_layer == 8)      # layer 8 is the player's
 	if status and effect != Status.Kind.NONE:
 		status.apply(effect, effect_time, effect_strength)
 	return true

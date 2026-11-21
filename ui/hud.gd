@@ -4,6 +4,9 @@ extends Control
 
 const BAR_TIME := 0.15               # seconds a bar takes to slide to its new value
 const TOAST_TIME := 3.0              # seconds a message stays up
+const LOW_HEALTH := 0.3              # share of health below which the screen edges glow red
+const HEALTH_COLOR := Color(1.0, 1.0, 0.96)
+const LOW_HEALTH_COLOR := Color(1.0, 0.4, 0.35)
 const RELIC_ICON := preload("res://ui/relic_icon.gd")
 
 @onready var health_bar: TextureProgressBar = %HealthBar
@@ -22,6 +25,10 @@ const RELIC_ICON := preload("res://ui/relic_icon.gd")
 @onready var status_label: Label = %StatusLabel
 @onready var relic_row: HBoxContainer = %RelicRow
 @onready var toast: Label = %Toast
+@onready var weapon_icon: TextureRect = %WeaponIcon
+@onready var vignette: ColorRect = %Vignette
+
+var _pulse: Tween
 
 var _toast_tween: Tween
 @onready var boss_bar: TextureProgressBar = %BossBar
@@ -38,6 +45,10 @@ func _ready() -> void:
 	Events.player_status_changed.connect(_on_status_changed)
 	Events.relics_changed.connect(_show_relics)
 	Events.relic_gained.connect(_on_relic_gained)
+	Events.weapon_changed.connect(_on_weapon_changed)
+	Events.levelled_up.connect(func(level: int) -> void: show_toast("Level %d\nHealth and mana restored" % level))
+	weapon_icon.texture = Weapons.ALL[Run.weapon]["icon"]
+	vignette.material.set_shader_parameter(&"strength", 0.0)
 	_show_relics()
 	_show_key_hints()
 	_on_xp_changed(Run.xp, Run.xp_needed(), Run.level)
@@ -52,6 +63,7 @@ func _slide(bar: TextureProgressBar, value: float, max_value: float) -> void:
 func _on_hp_changed(hp: float, max_hp: float) -> void:
 	_slide(health_bar, hp, max_hp)
 	health_label.text = "%d/%d" % [ceili(hp), ceili(max_hp)]
+	_warn_low_health(hp > 0.0 and hp < max_hp * LOW_HEALTH)
 
 
 func _on_mana_changed(mana: float, max_mana: float) -> void:
@@ -134,3 +146,28 @@ func show_toast(text: String) -> void:
 	_toast_tween.tween_property(toast, "modulate:a", 1.0, 0.2)
 	_toast_tween.tween_interval(TOAST_TIME)
 	_toast_tween.tween_property(toast, "modulate:a", 0.0, 0.5)
+
+
+## Below 30% health the number turns red and the edges of the screen pulse red.
+func _warn_low_health(low: bool) -> void:
+	health_label.modulate = LOW_HEALTH_COLOR if low else HEALTH_COLOR
+	if low == (_pulse != null):
+		return
+	if _pulse:
+		_pulse.kill()
+		_pulse = null
+		vignette.material.set_shader_parameter(&"strength", 0.0)
+	else:
+		_pulse = create_tween().set_loops()
+		_pulse.tween_property(vignette.material, "shader_parameter/strength", 0.75, 0.5)
+		_pulse.tween_property(vignette.material, "shader_parameter/strength", 0.3, 0.5)
+
+
+func is_warning_low_health() -> bool:
+	return _pulse != null
+
+
+func _on_weapon_changed(id: StringName) -> void:
+	weapon_icon.texture = Weapons.ALL[id]["icon"]
+	if id != Weapons.STARTING:
+		show_toast("%s\n%s" % [Weapons.title(id), Weapons.text(id)])

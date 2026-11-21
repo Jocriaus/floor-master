@@ -5,6 +5,8 @@ const FLASH_SHADER := preload("res://actors/hit_flash.gdshader")
 const HEAL_COLOR := Color(0.45, 1.0, 0.5)
 const MANA_COLOR := Color(0.45, 0.65, 1.0)
 const DASH_ALPHA := 0.55            # how see-through the player is while dashing
+const KNOCKBACK_DECAY := 900.0      # px/s of shove lost per second
+const GOLD := Color(1.0, 0.85, 0.35)
 const DIR_NAMES := {
 	Vector2.DOWN: "down", Vector2.UP: "up",
 	Vector2.LEFT: "left", Vector2.RIGHT: "right",
@@ -31,6 +33,8 @@ var _damage_mod := 1.0
 var _regen_mod := 1.0
 var _dash_cooldown_mod := 1.0
 var _heal_on_kill := 0.0
+var _weapon: Dictionary = Weapons.ALL[Weapons.STARTING]
+var _knock := Vector2.ZERO
 
 @onready var sprite: AnimatedSprite2D = $AnimatedSprite2D
 @onready var health: Health = $Health
@@ -41,6 +45,8 @@ var _heal_on_kill := 0.0
 @onready var power_hitbox: Hitbox = $PowerHitbox
 @onready var power_shape: CollisionShape2D = $PowerHitbox/CollisionShape2D
 @onready var power_ring: Node2D = $PowerRing
+@onready var slash_fx: Node2D = $SlashFx
+@onready var sparkles: Node2D = $Sparkles
 
 
 func _ready() -> void:
@@ -63,6 +69,10 @@ func _ready() -> void:
 	Events.relics_changed.connect(_apply_relics)
 	Events.relic_gained.connect(_on_relic_gained)
 	Events.enemy_died.connect(_on_enemy_died)
+	Events.weapon_changed.connect(func(_id: StringName) -> void: _apply_relics())
+	var look: Dictionary = Save.look()              # the colours chosen on the hero screen
+	_flash.set_shader_parameter(&"hue_shift", look["hue"])
+	_flash.set_shader_parameter(&"saturation", look["saturation"])
 	_flash.shader = FLASH_SHADER
 	sprite.material = _flash
 	sprite.play("idle")
@@ -85,6 +95,7 @@ func _physics_process(delta: float) -> void:
 		return
 	_cooldown = maxf(_cooldown - delta, 0.0)
 	_dash_cooldown = maxf(_dash_cooldown - delta, 0.0)
+	_knock = _knock.move_toward(Vector2.ZERO, KNOCKBACK_DECAY * delta)
 	if mana < max_mana:
 		mana = minf(mana + stats.mana_regen * _regen_mod * delta, max_mana)
 		if int(mana) != _mana_shown:          # the HUD shows whole numbers; no need to tell it every frame
@@ -104,7 +115,7 @@ func _physics_process(delta: float) -> void:
 	if Input.is_action_just_pressed("dash") and _dash_cooldown == 0.0:
 		_start_dash(input)
 		return
-	velocity = input * stats.speed * _speed_mod * status.speed_multiplier()
+	velocity = input * stats.speed * _speed_mod * status.speed_multiplier() + _knock
 	move_and_slide()
 
 	if _cooldown == 0.0:
@@ -137,11 +148,13 @@ func _end_dash() -> void:
 
 
 func _slash() -> void:
-	_cooldown = stats.slash_cooldown
+	_cooldown = stats.slash_cooldown * _weapon["cooldown"]
 	_slashing = true
-	slash_hitbox.damage = stats.slash_damage * Run.level * _damage_mod   # from the base every time, never from itself
+	# from the base every time, never from itself
+	slash_hitbox.damage = stats.slash_damage * Run.level * _damage_mod * _weapon["damage"]
 	slash_hitbox.inflict_strength = stats.burn_dps * Run.level
-	slash_hitbox.position = Vector2(0, -12) + facing * stats.slash_offset
+	slash_hitbox.position = Vector2(0, -12) + facing * _weapon["offset"]
+	slash_fx.play(facing, _weapon["offset"] + _weapon["radius"], _weapon["color"])
 	sprite.play("slash_" + DIR_NAMES[facing])
 	sprite.frame = 0                                   # restart if the same slash was still playing
 	Sfx.play(&"slash")
@@ -157,6 +170,7 @@ func _power_slash() -> void:
 	sprite.play("slash_idle")
 	sprite.frame = 0
 	power_ring.play(stats.power_radius)
+	Events.shake.emit(2.0)
 	Sfx.play(&"power_slash")
 	_swing(power_shape)
 
@@ -174,6 +188,7 @@ func drink_health_potion() -> bool:
 		return false
 	health.heal(stats.health_potion_heal)
 	Sfx.play(&"drink")
+	sparkles.burst(HEAL_COLOR, 7)
 	_flash_once(HEAL_COLOR, 0.8, 0.3)
 	return true
 
@@ -183,6 +198,7 @@ func drink_mana_potion() -> bool:
 		return false
 	mana = minf(mana + stats.mana_potion_restore, max_mana)
 	Sfx.play(&"drink")
+	sparkles.burst(MANA_COLOR, 7)
 	_announce_mana()
 	_flash_once(MANA_COLOR, 0.8, 0.3)
 	return true
@@ -200,8 +216,11 @@ func raise_max_mana(amount: float) -> void:
 	_announce_mana()
 
 
-## Reads what the held relics change, once, into plain variables.
+## Reads what the held relics and the weapon change, once, into plain variables.
 func _apply_relics() -> void:
+	_weapon = Weapons.ALL[Run.weapon]
+	(slash_shape.shape as CircleShape2D).radius = _weapon["radius"]
+	slash_hitbox.knockback = stats.slash_knockback * _weapon["knockback"]
 	_speed_mod = Run.mod(&"speed")
 	_damage_mod = Run.mod(&"slash_damage")
 	_regen_mod = Run.mod(&"mana_regen")
@@ -220,6 +239,7 @@ func _on_relic_gained(id: StringName) -> void:
 	var extra_hp: float = Relics.ALL[id].get("add", {}).get("max_hp", 0.0)
 	if extra_hp > 0.0:
 		raise_max_hp(extra_hp)
+	sparkles.burst(GOLD)
 
 
 func _on_enemy_died(_enemy: Enemy) -> void:
@@ -269,8 +289,10 @@ func _on_status_changed() -> void:
 	Events.player_status_changed.emit(status)
 
 
-func _on_hit(damage: float, _from: Vector2, _knockback: float) -> void:
+func _on_hit(damage: float, from: Vector2, knockback: float) -> void:
 	Events.player_hit.emit(damage)
+	if knockback > 0.0 and not from.is_equal_approx(global_position):
+		_knock = from.direction_to(global_position) * knockback
 	# white flash, then a blink for as long as the mercy time protects the player
 	_flash_once(Color.WHITE, 1.0, 0.15)
 	var blink := create_tween().set_loops(3)
@@ -283,6 +305,7 @@ func _on_levelled_up(level: int) -> void:
 	max_mana += stats.mana_per_level
 	mana = max_mana
 	_announce_mana()
+	sparkles.burst(GOLD)
 
 
 func _on_died() -> void:

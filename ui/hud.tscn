@@ -11,6 +11,11 @@
 [ext_resource type="Texture2D" path="res://assets/items/coin.png" id="9"]
 [ext_resource type="Texture2D" path="res://assets/items/health_potion.png" id="10"]
 [ext_resource type="Texture2D" path="res://assets/items/mana_potion.png" id="11"]
+[ext_resource type="Texture2D" path="res://assets/weapons/sword.png" id="12"]
+[ext_resource type="Shader" path="res://ui/vignette.gdshader" id="13"]
+
+[sub_resource type="ShaderMaterial" id="vignette"]
+shader = ExtResource("13")
 
 [node name="Hud" type="Control"]
 layout_mode = 3
@@ -39,7 +44,7 @@ anchor_top = 1.0
 anchor_bottom = 1.0
 offset_left = 2.0
 offset_top = -38.0
-offset_right = 148.0
+offset_right = 174.0
 offset_bottom = -2.0
 grow_vertical = 0
 mouse_filter = 2
@@ -322,3 +327,29 @@ offset_right = 160.0
 offset_bottom = 96.0
 grow_horizontal = 2
 horizontal_alignment = 1
+
+[node name="WeaponIcon" type="TextureRect" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 152.0
+offset_top = -22.0
+offset_right = 168.0
+offset_bottom = -6.0
+grow_vertical = 0
+mouse_filter = 2
+texture = ExtResource("12")
+
+[node name="Vignette" type="ColorRect" parent="."]
+unique_name_in_owner = true
+z_index = -1
+material = SubResource("vignette")
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2

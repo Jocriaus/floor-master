@@ -1,9 +1,9 @@
-[gd_scene load_steps=13 format=3]
+[gd_scene format=3 uid="uid://dq2jd8rvod1o5"]
 
-[ext_resource type="Script" path="res://game.gd" id="1"]
-[ext_resource type="Script" path="res://dungeon/dungeon_builder.gd" id="2"]
+[ext_resource type="Script" uid="uid://buvpvxtek8y0l" path="res://game.gd" id="1"]
+[ext_resource type="Script" uid="uid://b37e021ca32io" path="res://dungeon/dungeon_builder.gd" id="2"]
 [ext_resource type="PackedScene" path="res://actors/player/player.tscn" id="3"]
-[ext_resource type="Script" path="res://ui/minimap.gd" id="4"]
+[ext_resource type="Script" uid="uid://bicmwthxxupd5" path="res://ui/minimap.gd" id="4"]
 [ext_resource type="PackedScene" path="res://dungeon/templates/room_template_start.tscn" id="5"]
 [ext_resource type="PackedScene" path="res://dungeon/templates/room_template_1.tscn" id="6"]
 [ext_resource type="PackedScene" path="res://dungeon/templates/room_template_2.tscn" id="7"]
@@ -13,18 +13,19 @@
 [ext_resource type="PackedScene" path="res://dungeon/templates/room_template_boss.tscn" id="11"]
 [ext_resource type="PackedScene" path="res://ui/hud.tscn" id="12"]
 [ext_resource type="PackedScene" path="res://actors/enemies/golem.tscn" id="13"]
+[ext_resource type="PackedScene" path="res://ui/pause_menu.tscn" id="14"]
+[ext_resource type="PackedScene" path="res://ui/result_screen.tscn" id="15"]
 [ext_resource type="PackedScene" path="res://actors/enemies/bone_warden.tscn" id="16"]
 [ext_resource type="PackedScene" path="res://actors/enemies/night_mother.tscn" id="17"]
 [ext_resource type="PackedScene" path="res://actors/enemies/ember_skull.tscn" id="18"]
 [ext_resource type="PackedScene" path="res://actors/enemies/floor_master.tscn" id="19"]
-[ext_resource type="PackedScene" path="res://ui/pause_menu.tscn" id="14"]
-[ext_resource type="PackedScene" path="res://ui/result_screen.tscn" id="15"]
+[ext_resource type="Script" uid="uid://dp50h61ls1y80" path="res://ui/damage_numbers.gd" id="20"]
 
-[node name="Game" type="Node2D"]
+[node name="Game" type="Node2D" unique_id=1571104624]
 y_sort_enabled = true
 script = ExtResource("1")
 
-[node name="Dungeon" type="Node2D" parent="."]
+[node name="Dungeon" type="Node2D" parent="." unique_id=1295724682]
 y_sort_enabled = true
 script = ExtResource("2")
 start_template = ExtResource("5")
@@ -32,16 +33,16 @@ combat_templates = Array[PackedScene]([ExtResource("6"), ExtResource("7"), ExtRe
 boss_template = ExtResource("11")
 bosses = Array[PackedScene]([ExtResource("16"), ExtResource("17"), ExtResource("13"), ExtResource("18"), ExtResource("19")])
 
-[node name="Player" parent="." instance=ExtResource("3")]
+[node name="Player" parent="." unique_id=224703904 instance=ExtResource("3")]
 
-[node name="Camera2D" type="Camera2D" parent="."]
+[node name="Camera2D" type="Camera2D" parent="." unique_id=89999270]
 position = Vector2(320, 180)
 
-[node name="HUD" type="CanvasLayer" parent="."]
+[node name="HUD" type="CanvasLayer" parent="." unique_id=1036275862]
 
-[node name="Hud" parent="HUD" instance=ExtResource("12")]
+[node name="Hud" parent="HUD" unique_id=544604961 instance=ExtResource("12")]
 
-[node name="Minimap" type="Control" parent="HUD"]
+[node name="Minimap" type="Control" parent="HUD" unique_id=1805284877]
 layout_mode = 3
 anchors_preset = 1
 anchor_left = 1.0
@@ -53,10 +54,10 @@ offset_bottom = 60.0
 grow_horizontal = 0
 script = ExtResource("4")
 
-[node name="Transition" type="CanvasLayer" parent="."]
+[node name="Transition" type="CanvasLayer" parent="." unique_id=722190910]
 layer = 5
 
-[node name="Fade" type="ColorRect" parent="Transition"]
+[node name="Fade" type="ColorRect" parent="Transition" unique_id=434735554]
 modulate = Color(1, 1, 1, 0)
 anchors_preset = 15
 anchor_right = 1.0
@@ -66,6 +67,9 @@ grow_vertical = 2
 mouse_filter = 2
 color = Color(0, 0, 0, 1)
 
-[node name="PauseMenu" parent="." instance=ExtResource("14")]
+[node name="PauseMenu" parent="." unique_id=1408767616 instance=ExtResource("14")]
 
-[node name="ResultScreen" parent="." instance=ExtResource("15")]
+[node name="ResultScreen" parent="." unique_id=1988726988 instance=ExtResource("15")]
+
+[node name="DamageNumbers" type="Node2D" parent="." unique_id=1809738882]
+script = ExtResource("20")

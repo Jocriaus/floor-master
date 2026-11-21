@@ -33,13 +33,31 @@ const JOY_AXIS_NAMES := {
 }
 const MOUSE_NAMES := {MOUSE_BUTTON_LEFT: "Mouse left", MOUSE_BUTTON_RIGHT: "Mouse right", MOUSE_BUTTON_MIDDLE: "Mouse middle"}
 
+## The colour schemes of the hero screen. hue is a turn of the colour wheel
+## (0 to 1); saturation below 1 washes the colours out.
+const LOOKS: Array[Dictionary] = [
+	{"title": "Classic", "hue": 0.0, "saturation": 1.0},
+	{"title": "Moss", "hue": 0.22, "saturation": 1.0},
+	{"title": "Frost", "hue": 0.5, "saturation": 1.0},
+	{"title": "Violet", "hue": 0.7, "saturation": 1.0},
+	{"title": "Rose", "hue": 0.9, "saturation": 1.0},
+	{"title": "Ghost", "hue": 0.0, "saturation": 0.15},
+]
+
 var fullscreen := false
+## Camera shake, and the split-second pause when a blow lands.
+var screen_shake := true
+var hit_pause := true
+## The player's hero: a name, and an index into LOOKS.
+var hero_name := ""
+var hero_look := 0
 var master_volume := 1.0
 var music_volume := 0.7
 var sfx_volume := 1.0
 ## Which kind of device the player touched last. The HUD shows hints for it.
 var last_device := Device.KEYBOARD
-var records := {"runs": 0, "wins": 0, "best_floor": 0, "best_level": 0, "kills": 0, "fastest_win": 0.0}
+var records := {"runs": 0, "wins": 0, "best_floor": 0, "best_level": 0, "kills": 0, "fastest_win": 0.0,
+	"daily_date": "", "daily_floor": 0, "daily_won": false, "daily_time": 0.0}
 
 var _defaults := {}                # action -> the events from project.godot
 
@@ -53,6 +71,8 @@ func _ready() -> void:
 		_defaults[action] = InputMap.action_get_events(action)
 	_load_settings()
 	_load_records()
+	if DisplayServer.get_name() == "headless":
+		hit_pause = false                   # the checks count frames; they switch it on when they test it
 	apply_display_and_sound()
 
 
@@ -159,6 +179,19 @@ static func event_from_data(data: Dictionary) -> InputEvent:
 	return null
 
 
+func look() -> Dictionary:
+	return LOOKS[clampi(hero_look, 0, LOOKS.size() - 1)]
+
+
+## Today's best daily run in words, for the menus.
+func daily_text() -> String:
+	if records["daily_date"] != Time.get_date_string_from_system(true):
+		return "not played"
+	if records["daily_won"]:
+		return "won in %s" % time_text(records["daily_time"])
+	return "floor %d" % records["daily_floor"]
+
+
 # ---------------------------------------------------------------- settings
 
 func apply_display_and_sound() -> void:
@@ -182,6 +215,10 @@ func _set_bus(bus: StringName, volume: float) -> void:
 func save_settings() -> void:
 	var file := ConfigFile.new()
 	file.set_value("display", "fullscreen", fullscreen)
+	file.set_value("display", "screen_shake", screen_shake)
+	file.set_value("display", "hit_pause", hit_pause)
+	file.set_value("hero", "name", hero_name)
+	file.set_value("hero", "look", hero_look)
 	file.set_value("sound", "master_volume", master_volume)
 	file.set_value("sound", "music_volume", music_volume)
 	file.set_value("sound", "sfx_volume", sfx_volume)
@@ -198,6 +235,10 @@ func _load_settings() -> void:
 	if file.load(settings_path) != OK:
 		return
 	fullscreen = bool(file.get_value("display", "fullscreen", false))
+	screen_shake = bool(file.get_value("display", "screen_shake", true))
+	hit_pause = bool(file.get_value("display", "hit_pause", true))
+	hero_name = str(file.get_value("hero", "name", "")).left(14)
+	hero_look = clampi(int(file.get_value("hero", "look", 0)), 0, LOOKS.size() - 1)
 	master_volume = clampf(float(file.get_value("sound", "master_volume", 1.0)), 0.0, 1.0)
 	music_volume = clampf(float(file.get_value("sound", "music_volume", 0.7)), 0.0, 1.0)
 	sfx_volume = clampf(float(file.get_value("sound", "sfx_volume", 1.0)), 0.0, 1.0)
@@ -233,11 +274,33 @@ func record_run(won: bool) -> bool:
 		records["wins"] += 1
 		if records["fastest_win"] <= 0.0 or Run.time < records["fastest_win"]:
 			records["fastest_win"] = Run.time
+	if Run.daily:
+		_record_daily(won)
 	var file := ConfigFile.new()
 	for key: String in records:
 		file.set_value("records", key, records[key])
 	file.save(records_path)
 	return best
+
+
+## Keeps the best attempt at today's daily dungeon: a win beats any loss, a
+## faster win beats a slower one, and among losses the deeper floor counts.
+func _record_daily(won: bool) -> void:
+	var today := Time.get_date_string_from_system(true)
+	if records["daily_date"] != today:
+		records["daily_date"] = today
+		records["daily_floor"] = 0
+		records["daily_won"] = false
+		records["daily_time"] = 0.0
+	var better := false
+	if won:
+		better = not records["daily_won"] or Run.time < records["daily_time"]
+	else:
+		better = not records["daily_won"] and Run.floor_num > int(records["daily_floor"])
+	if better:
+		records["daily_floor"] = Run.floor_num
+		records["daily_won"] = won
+		records["daily_time"] = Run.time
 
 
 func _load_records() -> void:

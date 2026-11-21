@@ -79,13 +79,17 @@ func _build_object(name: String, spec: Dictionary) -> void:
 	root.set("solid", spec["collider"])
 
 	if spec["collider"]:
-		# the bottom 60% of the art blocks movement; the top can overlap things behind it
+		# The bottom 60% of the art blocks movement; the top can overlap things
+		# behind it, as with a statue or a barrel. Tables are the exception: they
+		# are seen from above, so walking into any part of one would put the
+		# player under the tabletop. They are solid over (nearly) their whole surface.
+		var flat := name.begins_with("table")
 		var body := StaticBody2D.new()
 		body.name = "Body"
 		var shape := CollisionShape2D.new()
 		shape.name = "CollisionShape2D"
 		var rect_shape := RectangleShape2D.new()
-		rect_shape.size = Vector2(roundf(bounds.size.x * 0.85), roundf(bounds.size.y * 0.6))
+		rect_shape.size = Vector2(roundf(bounds.size.x * 0.85), roundf(bounds.size.y * (0.94 if flat else 0.6)))
 		shape.shape = rect_shape
 		shape.position = Vector2(roundf(bounds.get_center().x), -rect_shape.size.y / 2.0)
 		root.add_child(body)

@@ -1,16 +1,14 @@
-[gd_resource type="Theme" load_steps=8 format=3]
+[gd_resource type="Theme" format=3 uid="uid://x3hv0s0xur4m"]
 
-[sub_resource type="StyleBoxFlat" id="button"]
-content_margin_left = 8.0
-content_margin_top = 3.0
-content_margin_right = 8.0
-content_margin_bottom = 3.0
-bg_color = Color(0.13, 0.14, 0.19, 0.95)
+[ext_resource type="FontFile" uid="uid://cm7ao6jhiel5l" path="res://assets/fonts/silkscreen.ttf" id="1"]
+
+[sub_resource type="StyleBoxFlat" id="focus"]
+draw_center = false
 border_width_left = 1
 border_width_top = 1
 border_width_right = 1
 border_width_bottom = 1
-border_color = Color(0.36, 0.38, 0.46, 1)
+border_color = Color(0.95, 0.78, 0.3, 1)
 
 [sub_resource type="StyleBoxFlat" id="button_hover"]
 content_margin_left = 8.0
@@ -24,6 +22,18 @@ border_width_right = 1
 border_width_bottom = 1
 border_color = Color(0.62, 0.65, 0.75, 1)
 
+[sub_resource type="StyleBoxFlat" id="button"]
+content_margin_left = 8.0
+content_margin_top = 3.0
+content_margin_right = 8.0
+content_margin_bottom = 3.0
+bg_color = Color(0.13, 0.14, 0.19, 0.95)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.36, 0.38, 0.46, 1)
+
 [sub_resource type="StyleBoxFlat" id="button_pressed"]
 content_margin_left = 8.0
 content_margin_top = 3.0
@@ -36,25 +46,7 @@ border_width_right = 1
 border_width_bottom = 1
 border_color = Color(0.95, 0.78, 0.3, 1)
 
-[sub_resource type="StyleBoxFlat" id="focus"]
-draw_center = false
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.95, 0.78, 0.3, 1)
-
-[sub_resource type="StyleBoxFlat" id="panel"]
-content_margin_left = 10.0
-content_margin_top = 8.0
-content_margin_right = 10.0
-content_margin_bottom = 8.0
-bg_color = Color(0.07, 0.08, 0.11, 0.94)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.36, 0.38, 0.46, 1)
+[sub_resource type="StyleBoxEmpty" id="none"]
 
 [sub_resource type="StyleBoxFlat" id="field"]
 content_margin_left = 6.0
@@ -68,9 +60,20 @@ border_width_right = 1
 border_width_bottom = 1
 border_color = Color(0.36, 0.38, 0.46, 1)
 
-[sub_resource type="StyleBoxEmpty" id="none"]
+[sub_resource type="StyleBoxFlat" id="panel"]
+content_margin_left = 10.0
+content_margin_top = 8.0
+content_margin_right = 10.0
+content_margin_bottom = 8.0
+bg_color = Color(0.07, 0.08, 0.11, 0.94)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.36, 0.38, 0.46, 1)
 
 [resource]
+default_font = ExtResource("1")
 default_font_size = 8
 Button/colors/font_color = Color(0.9, 0.9, 0.86, 1)
 Button/colors/font_focus_color = Color(1, 1, 0.96, 1)

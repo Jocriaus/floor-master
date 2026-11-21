@@ -29,7 +29,7 @@ const STAIRS := preload("res://objects/stairs.tscn")
 const RELIC := preload("res://objects/relic_pickup.tscn")
 const CRATE := preload("res://objects/props/crate.tscn")
 const BASEMENT_TINT := Color(0.55, 0.55, 0.72)
-const SHOP_SPOTS: Array[Vector2] = [Vector2(250, 200), Vector2(320, 200), Vector2(390, 200)]
+const SHOP_SPOTS: Array[Vector2] = [Vector2(215, 200), Vector2(285, 200), Vector2(355, 200), Vector2(425, 200)]
 
 ## Background variants (the three Closed Room images). One is picked per room.
 @export var backgrounds: Array[Texture2D] = []
@@ -166,6 +166,11 @@ func _add_special_contents() -> void:
 				item.kind = kinds[i]
 				item.position = _free_spot(SHOP_SPOTS[i])
 				sorted.add_child(item)
+			var weapon: ShopItem = SHOP_ITEM.instantiate()
+			weapon.kind = ShopItem.Kind.WEAPON
+			weapon.weapon_id = Weapons.FOR_SALE[rng.randi() % Weapons.FOR_SALE.size()]
+			weapon.position = _free_spot(SHOP_SPOTS[3])
+			sorted.add_child(weapon)
 
 
 ## The hatch lies somewhere in the middle of the room with a crate on top.
@@ -407,6 +412,9 @@ func _fill_from_template() -> void:
 			continue
 		var scene := point.pick(rng)
 		if scene == null:
+			continue
+		# a plain chest as furniture beside the real one (or the goods) only confuses
+		if (data["type"] == "treasure" or data["type"] == "shop") and scene.resource_path.ends_with("props/chest.tscn"):
 			continue
 		var prop: Prop = scene.instantiate()
 		prop.position = point.position + Vector2(0.0, prop.base_offset)

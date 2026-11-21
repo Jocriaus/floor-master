@@ -42,6 +42,7 @@ func _on_hit(_damage: float, _from: Vector2, _knockback: float) -> void:
 	_hurtbox.set_deferred("monitorable", false)
 	($Body/CollisionShape2D as CollisionShape2D).set_deferred("disabled", true)
 	Sfx.play(&"prop_break")
+	Events.shake.emit(1.5)
 	_throw_debris()
 	broken.emit(self)
 	var tween := create_tween()

@@ -7,23 +7,23 @@
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_uekby"]
 size = Vector2(41, 38)
 
-[node name="Column1" type="Node2D" unique_id=941445811]
+[node name="Column1" type="Node2D" unique_id=397257833]
 script = ExtResource("1_sit8i")
 base_offset = 32.0
 solid = true
 
-[node name="Column" type="Sprite2D" parent="." unique_id=959392051]
+[node name="Column" type="Sprite2D" parent="." unique_id=48222633]
 position = Vector2(0, -32)
 scale = Vector2(1.5, 2)
 texture = ExtResource("2_teucp")
 
-[node name="Columntop" type="Sprite2D" parent="." unique_id=402016932]
+[node name="Columntop" type="Sprite2D" parent="." unique_id=929945954]
 position = Vector2(0, -32)
 scale = Vector2(1.5, 2)
 texture = ExtResource("3_fdt5n")
 
-[node name="Body" type="StaticBody2D" parent="." unique_id=20547797]
+[node name="Body" type="StaticBody2D" parent="." unique_id=710555516]
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="Body" unique_id=1246449948]
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Body" unique_id=1308823934]
 position = Vector2(0, -19)
 shape = SubResource("RectangleShape2D_uekby")

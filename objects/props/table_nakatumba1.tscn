@@ -5,23 +5,23 @@
 [ext_resource type="Texture2D" path="res://assets/props/table_nakatumba1_paa.png" id="3_x4s2n"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_68mqh"]
-size = Vector2(89, 117)
+size = Vector2(89, 183)
 
-[node name="TableNakatumba1" type="Node2D" unique_id=862884230]
+[node name="TableNakatumba1" type="Node2D" unique_id=1998517571]
 script = ExtResource("1_sgjqg")
 base_offset = 98.0
 solid = true
 
-[node name="TableNakatumba1" type="Sprite2D" parent="." unique_id=1189620569]
+[node name="TableNakatumba1" type="Sprite2D" parent="." unique_id=1119383806]
 position = Vector2(0, -98)
 texture = ExtResource("2_0d2lt")
 
-[node name="TableNakatumba1Paa" type="Sprite2D" parent="." unique_id=1866722821]
+[node name="TableNakatumba1Paa" type="Sprite2D" parent="." unique_id=91996309]
 position = Vector2(0, -98)
 texture = ExtResource("3_x4s2n")
 
-[node name="Body" type="StaticBody2D" parent="." unique_id=2051861784]
+[node name="Body" type="StaticBody2D" parent="." unique_id=190668949]
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="Body" unique_id=500543269]
-position = Vector2(0, -58.5)
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Body" unique_id=1155257188]
+position = Vector2(0, -91.5)
 shape = SubResource("RectangleShape2D_68mqh")

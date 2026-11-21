@@ -3,20 +3,20 @@
 [ext_resource type="Texture2D" path="res://assets/props/crate.png" id="1_ofluo"]
 [ext_resource type="Script" path="res://objects/breakable.gd" id="1_tyntw"]
 
-[sub_resource type="RectangleShape2D" id="RectangleShape2D_nhmab"]
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_tyntw"]
 size = Vector2(27, 19)
 
-[node name="Crate" type="Node2D" unique_id=1287146163]
+[node name="Crate" type="Node2D" unique_id=17711347]
 script = ExtResource("1_tyntw")
 base_offset = 16.0
 solid = true
 
-[node name="Crate" type="Sprite2D" parent="." unique_id=1771532003]
+[node name="Crate" type="Sprite2D" parent="." unique_id=685483649]
 position = Vector2(0, -16)
 texture = ExtResource("1_ofluo")
 
-[node name="Body" type="StaticBody2D" parent="." unique_id=63201561]
+[node name="Body" type="StaticBody2D" parent="." unique_id=1912304121]
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="Body" unique_id=824738763]
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Body" unique_id=1848265290]
 position = Vector2(0, -9.5)
-shape = SubResource("RectangleShape2D_nhmab")
+shape = SubResource("RectangleShape2D_tyntw")

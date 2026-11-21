@@ -107,6 +107,7 @@ func _start_windup() -> void:
 func _strike() -> void:
 	super()
 	Sfx.play(&"boss_slam")
+	Events.shake.emit(5.0)
 	if raging:
 		_cooldown *= rage_cooldown
 	queue_redraw()

@@ -1,27 +1,43 @@
 extends Node2D
-## The expanding ring drawn for a moment when the player uses the power slash.
+## The burst of light of the power slash: a ring with runes that widens around
+## the player. Its frames lie side by side in one image.
 
-const TIME := 0.22
-const COLOR := Color(0.55, 0.75, 1.0)
+const SHEET := preload("res://assets/fx/magic_burst.png")
+const FRAME := 96
+const FRAMES := 6
+const TIME := 0.32
+const DRAWN_RADIUS := 44.0         # the ring's radius on the last frame, in pixels
 
-var _radius := 0.0
-var _alpha := 0.0
+var _age := TIME
 
 
+func _ready() -> void:
+	hide()
+
+
+## `radius` is how far the power slash reaches, so the art matches the hit.
 func play(radius: float) -> void:
-	_radius = radius * 0.4
-	_alpha = 0.9
-	var tween := create_tween().set_parallel()
-	tween.tween_property(self, "_radius", radius, TIME).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
-	tween.tween_property(self, "_alpha", 0.0, TIME)
+	scale = Vector2.ONE * radius / DRAWN_RADIUS
+	_age = 0.0
+	show()
+	queue_redraw()
 
 
-func _process(_delta: float) -> void:
-	if _alpha > 0.0 or visible:
-		visible = _alpha > 0.0
-		queue_redraw()
+func is_playing() -> bool:
+	return _age < TIME
+
+
+func _process(delta: float) -> void:
+	if not is_playing():
+		return
+	_age += delta
+	if not is_playing():
+		hide()
+	queue_redraw()
 
 
 func _draw() -> void:
-	if _alpha > 0.0:
-		draw_arc(Vector2.ZERO, _radius, 0.0, TAU, 32, Color(COLOR, _alpha), 3.0)
+	if not is_playing():
+		return
+	var frame := mini(int(_age / TIME * FRAMES), FRAMES - 1)
+	draw_texture_rect_region(SHEET, Rect2(Vector2(-FRAME, -FRAME) / 2.0, Vector2(FRAME, FRAME)), Rect2(frame * FRAME, 0, FRAME, FRAME))
