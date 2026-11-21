@@ -1,0 +1,358 @@
+@@chapter overview | Start here | Overview
+<p class="lede">This is the build manual for Floor Master, a roguelite dungeon crawler made in Godot 4 from the art and numbers of the Unity prototype. It is also a course: each chapter builds one part of the game and explains the Godot feature behind it, the code, the alternatives, and why this one was picked.</p>
+
+:::note
+<p><b>Status:</b> this manual is written ahead of the build. The Godot project doesn't exist yet, and none of the code here has been run. It targets Godot 4.3 or newer. Expect small fixes as each phase is built; when that happens, the chapter gets corrected.</p>
+:::
+
+<h2>The game in one paragraph</h2>
+<p>You enter a dungeon floor built from a seed. Each room fills one screen. Doors lock when you walk in and open when every enemy is dead. You gain XP and coins, find a treasure room and a shop, and fight a boss at the far end of the floor. Beat it and a secret door leads down. Die, and you keep half your coins for permanent upgrades. The original plan covers 3 floors and one boss. The expansion adds 4 more bosses, 2 more floors, new mechanics, and sound.</p>
+
+<h2>What's in the manual</h2>
+<div class="cards">
+  <div class="card"><h3>Foundations</h3><ul>
+    <li><a href="#unity-source">What came from Unity</a></li>
+    <li><a href="#mental-model">How Godot thinks</a></li>
+    <li><a href="#editor">The editor</a></li>
+    <li><a href="#gdscript">Learning GDScript</a></li>
+  </ul></div>
+  <div class="card"><h3>Build the game</h3><ul>
+    <li><a href="#setup">Project setup</a> to <a href="#saving">saving</a>, 13 chapters</li>
+    <li>Follows the 8 phases of the original plan</li>
+    <li>Full scripts with line-by-line notes</li>
+  </ul></div>
+  <div class="card"><h3>After the original plan</h3><ul>
+    <li><a href="#audio">Sound and music</a></li>
+    <li><a href="#feel">Game feel</a> and <a href="#mechanics">new mechanics</a></li>
+    <li><a href="#bosses">Five bosses</a></li>
+    <li><a href="#design">Design improvements</a></li>
+    <li><a href="#leaderboard">Daily seed and leaderboard</a></li>
+  </ul></div>
+  <div class="card"><h3>Ship and reference</h3><ul>
+    <li><a href="#debugging">Debugging</a>, <a href="#testing">testing and CI</a>, <a href="#export">export</a></li>
+    <li><a href="#roadmap">Roadmap with checklists</a></li>
+    <li><a href="#glossary">Glossary</a> and <a href="#resources">where to learn more</a></li>
+  </ul></div>
+</div>
+
+<h2>Which Godot feature builds which part of the game</h2>
+<table>
+  <thead><tr><th>Game feature</th><th>Godot feature</th><th>Chapter</th></tr></thead>
+  <tbody>
+    <tr><td>Sharp pixel art at any window size</td><td>Viewport stretch mode, integer scaling, nearest filter</td><td><a href="#setup">Project setup</a></td></tr>
+    <tr><td>Walk and slash animations</td><td><code>AnimatedSprite2D</code>, <code>SpriteFrames</code></td><td><a href="#animation">Sprites and animation</a></td></tr>
+    <tr><td>Player movement and collisions</td><td><code>CharacterBody2D</code>, <code>move_and_slide()</code>, Input Map</td><td><a href="#player">The player</a></td></tr>
+    <tr><td>Hits, damage, death</td><td><code>Area2D</code>, collision layers, signals</td><td><a href="#combat">Combat parts</a></td></tr>
+    <tr><td>Rooms with random furniture</td><td>Scenes, <code>Marker2D</code>, <code>PackedScene</code>, Y-sort</td><td><a href="#rooms">Rooms and props</a></td></tr>
+    <tr><td>A new map per run</td><td><code>RandomNumberGenerator</code>, <code>Dictionary</code>, <code>Vector2i</code></td><td><a href="#generator">The map generator</a></td></tr>
+    <tr><td>Doors and screen-by-screen camera</td><td><code>AtlasTexture</code>, <code>Camera2D</code>, <code>Tween</code></td><td><a href="#builder">Building the floor</a></td></tr>
+    <tr><td>Enemies that walk around furniture</td><td><code>AStarGrid2D</code>, <code>Timer</code></td><td><a href="#pathfinding">Pathfinding</a></td></tr>
+    <tr><td>Enemy behaviour and stats</td><td><code>Resource</code>, enums, <code>match</code>, shaders</td><td><a href="#enemies">Enemies</a></td></tr>
+    <tr><td>HUD, minimap, menus, pause</td><td><code>CanvasLayer</code>, <code>Control</code> nodes, <code>_draw()</code>, <code>process_mode</code></td><td><a href="#hud">HUD and menus</a></td></tr>
+    <tr><td>Run state across floors</td><td>Autoloads (singletons), signal bus</td><td><a href="#run">Run, floors and the boss</a></td></tr>
+    <tr><td>Coins kept between runs</td><td><code>FileAccess</code>, <code>JSON</code>, <code>user://</code></td><td><a href="#saving">Saving</a></td></tr>
+    <tr><td>Sound and music</td><td><code>AudioStreamPlayer</code>, audio buses</td><td><a href="#audio">Sound and music</a></td></tr>
+    <tr><td>Boss attack patterns</td><td>Inheritance, <code>Callable</code>, <code>await</code>, custom drawing</td><td><a href="#bosses">Bosses</a></td></tr>
+    <tr><td>Online leaderboard</td><td><code>HTTPRequest</code></td><td><a href="#leaderboard">Daily seed and leaderboard</a></td></tr>
+  </tbody>
+</table>
+
+@@chapter how-to-read | Start here | How to read this manual
+<p class="lede">The manual is written for one reader with two backgrounds: someone who builds web backends for a living and plays games for fun. Each chapter uses both.</p>
+
+<h2>The two lenses</h2>
+:::backend
+<p>Blue boxes map a Godot idea to something you already use: event emitters, singletons, DTOs, the request cycle, CI. They also flag where the analogy breaks, which is where backend habits cause bugs in game code.</p>
+:::
+:::gamer
+<p>Amber boxes explain a design choice from the player's side: why an enemy pauses before it hits, why a dash makes you untouchable for a moment, why a seed matters. You've felt all of these while playing. The boxes name them.</p>
+:::
+
+<h2>What every build chapter contains</h2>
+<ol>
+  <li><b>What we're building</b>, in game terms.</li>
+  <li><b>Godot features used</b>, as a row of tags.</li>
+  <li><b>The scene tree</b>, showing which nodes make up the thing.</li>
+  <li><b>The script</b>, in full, with the file path as its title.</li>
+  <li><b>How the code works</b>, block by block.</li>
+  <li><b>Alternatives</b> in a table, with the chosen one marked and the reason.</li>
+  <li><b>Try it</b>: a small change to make yourself. This is where the learning happens.</li>
+</ol>
+
+<h2>Two ways through</h2>
+<ul>
+  <li><b>Build along.</b> Read <a href="#mental-model">How Godot thinks</a>, <a href="#editor">The editor</a> and <a href="#gdscript">Learning GDScript</a>, then go chapter by chapter with Godot open. Tick tasks off in the <a href="#roadmap">Roadmap</a>.</li>
+  <li><b>Look things up.</b> Use the feature table on the <a href="#overview">Overview</a> to jump to the chapter for a Godot feature you want to understand.</li>
+</ul>
+
+<h2>Conventions</h2>
+<ul>
+  <li>File paths start with `res://`, Godot's name for the project folder. `user://` is the per-user save folder.</li>
+  <li>Scene trees are drawn as indented text. The node's name comes first and its type follows in brackets.</li>
+  <li>Editor click-paths look like this: <b>Project → Project Settings → Display → Window</b>.</li>
+  <li>GDScript uses tabs for indentation. Copy code with the Copy button so the tabs survive.</li>
+  <li>Sizes are in pixels of the 640 × 360 game screen. One Unity unit was 25 px.</li>
+</ul>
+
+@@chapter unity-source | Foundations | What came from Unity
+<p class="lede">Only the PNG files and the numbers come across. Unity's scenes, prefabs, `.anim` clips and C# scripts can't be imported into Godot, so each one is rebuilt as a Godot scene or script using the values listed here.</p>
+
+<h2>Assets</h2>
+<table>
+  <thead><tr><th>Unity asset</th><th>Size</th><th>Becomes in Godot</th></tr></thead>
+  <tbody>
+    <tr><td>Player sheets: idle, front, back, left, right, and slash in each direction</td><td class="num">64 px frames<br>4–6 per sheet</td><td>One `SpriteFrames` with 10 animations on an `AnimatedSprite2D`</td></tr>
+    <tr><td>Bat, skeleton, skull fire, golem: front, back, left, right</td><td class="num">16–32 px frames<br>3 per sheet</td><td>One `SpriteFrames` per enemy with 4 walk animations</td></tr>
+    <tr><td>Floor 1 Closed Room, plus variants 2 and 3</td><td class="num">640 × 360</td><td>Room background, picked at random. One room fills the screen exactly.</td></tr>
+    <tr><td>Floor 1 Left Right Bot, Floor 1 below no bot</td><td class="num">640 × 360</td><td>Front wall layers drawn above the player, so the player walks behind the lower wall edge</td></tr>
+    <tr><td>Room Templates 1–5, Room Templates Boss</td><td class="num">6 layouts</td><td>6 template scenes with `Marker2D` spawn points</td></tr>
+    <tr><td>11 props (barrel, crate, chest, column, tables, chairs, knight, weapon rack)</td><td class="num">mostly 32 px</td><td>Scenes with a `StaticBody2D` so they block movement and pathfinding</td></tr>
+    <tr><td>25 decorations (rugs, paintings, flags, candles, plates, glasses)</td><td class="num">various</td><td>Scenes with no collision. In the expansion, several double as relic icons.</td></tr>
+    <tr><td>Secret door</td><td class="num">64 × 64</td><td>Top-wall doorway, the exit to the next floor, and later the entrance to secret rooms</td></tr>
+    <tr><td>Coin, health potion, mana potion</td><td class="num">16 × 16</td><td>Pickups using `Area2D`</td></tr>
+    <tr><td>Health, mana and EXP bars, empty bar, health and mana icons</td><td class="num">64 × 8, 16 × 16</td><td>`TextureProgressBar` nodes in the HUD</td></tr>
+  </tbody>
+</table>
+:::note
+<p>The room images have no doorways. "Left Right Bot" and "below no bot" are see-through wall layers, not rooms with openings. Doors are made in Godot by cropping pieces of the room image itself. See <a href="#builder">Building the floor</a>.</p>
+<p>Unity used a different pixels-per-unit for each enemy (8 to 25), so they don't share a pixel scale. To keep the sizes the Unity game showed, each one is scaled by a whole number in Godot.</p>
+:::
+
+<h2>Stats</h2>
+<p>Speeds and ranges are converted at 25 px per Unity unit, which is the room art's scale. Health and damage use the Unity scripts' level formulas: health = base + 20 × level, damage = base + 10 × level. Enemy level equals the floor number.</p>
+<table>
+  <thead><tr><th>Actor</th><th>Base HP</th><th>Base dmg</th><th>Reach</th><th>Speed</th><th>XP</th><th>Scale</th><th>Floor 1 HP / dmg</th></tr></thead>
+  <tbody>
+    <tr><td>Player</td><td class="num">100</td><td class="num">10</td><td class="num">25 px</td><td class="num">125 px/s</td><td class="num">n/a</td><td class="num">×1</td><td class="num">100 / 10</td></tr>
+    <tr><td>Bat</td><td class="num">20</td><td class="num">10</td><td class="num">8 px</td><td class="num">75 px/s</td><td class="num">10</td><td class="num">×2</td><td class="num">40 / 20</td></tr>
+    <tr><td>Skeleton</td><td class="num">20</td><td class="num">10</td><td class="num">10 px</td><td class="num">75 px/s</td><td class="num">20</td><td class="num">×2</td><td class="num">40 / 20</td></tr>
+    <tr><td>Skull fire</td><td class="num">20</td><td class="num">20</td><td class="num">11 px</td><td class="num">75 px/s</td><td class="num">15</td><td class="num">×1</td><td class="num">40 / 30</td></tr>
+    <tr><td>Golem (boss)</td><td class="num">280</td><td class="num">50</td><td class="num">43 px</td><td class="num">75 px/s</td><td class="num">50</td><td class="num">×3</td><td class="num">300 / 60</td></tr>
+  </tbody>
+</table>
+<ul>
+  <li><b>Player attack:</b> 2 slashes per second, damage = 10 × level.</li>
+  <li><b>Enemy attack:</b> a 2 second cooldown after each hit.</li>
+  <li><b>Levelling:</b> the next level needs level × 100 XP. Each level-up adds level × 50 max health.</li>
+  <li><b>Animation speed:</b> the Unity clips play at 5–15 frames per second.</li>
+</ul>
+
+<h2>Unity bugs that the Godot version must not repeat</h2>
+<table>
+  <thead><tr><th>Unity bug</th><th>What it teaches</th><th>Godot fix</th></tr></thead>
+  <tbody>
+    <tr><td>`AstarPath.active.Scan()` every frame</td><td>Expensive work belongs in setup, not in the frame loop</td><td>Build each room's path grid once, in `_ready()`</td></tr>
+    <tr><td>`attackDamage = attackDamage * playerLevel` in `Update`</td><td>Derived values must be computed from a base, never from themselves</td><td>`damage = 10.0 * Run.level`, set when slashing</td></tr>
+    <tr><td>A new cooldown coroutine started every frame</td><td>Timers need one owner</td><td>A single `_cooldown` float counted down in `_physics_process`</td></tr>
+    <tr><td>XP set instead of added; level-up only on exact match</td><td>Use `+=` and `>=`, and carry the remainder</td><td>`Run.add_xp()` with a `while` loop</td></tr>
+    <tr><td>`FindGameObjectWithTag` every frame</td><td>Look things up once and keep the reference</td><td>`@onready var player = get_tree().get_first_node_in_group("player")`</td></tr>
+    <tr><td>Diagonal movement was 41% faster</td><td>Raw axis input needs normalising</td><td>`Input.get_vector()` returns a vector capped at length 1</td></tr>
+  </tbody>
+</table>
+
+<h2>Unity ideas and their Godot equivalents</h2>
+<table>
+  <thead><tr><th>Unity</th><th>Godot</th></tr></thead>
+  <tbody>
+    <tr><td>GameObject with components</td><td>A node, with child nodes doing the job of components</td></tr>
+    <tr><td>Prefab</td><td>Scene (`.tscn`), created with `instantiate()`</td></tr>
+    <tr><td>`MonoBehaviour`</td><td>A GDScript attached to a node</td></tr>
+    <tr><td>`Start`, `Update`, `FixedUpdate`</td><td>`_ready`, `_process`, `_physics_process`</td></tr>
+    <tr><td>Animator controller and `.anim` clips</td><td>`AnimatedSprite2D` with `SpriteFrames`</td></tr>
+    <tr><td>`Rigidbody2D.MovePosition`</td><td>`CharacterBody2D.move_and_slide()`</td></tr>
+    <tr><td>`Physics2D.OverlapCircleAll` with a LayerMask</td><td>A hitbox `Area2D` on collision layers</td></tr>
+    <tr><td>A* Pathfinding Project</td><td>Built-in `AStarGrid2D`</td></tr>
+    <tr><td>Tags</td><td>Groups</td></tr>
+    <tr><td>ScriptableObject</td><td>`Resource`</td></tr>
+    <tr><td>Coroutines with `WaitForSeconds`</td><td>`await get_tree().create_timer(2.0).timeout`</td></tr>
+    <tr><td>`DontDestroyOnLoad` singletons</td><td>Autoloads</td></tr>
+  </tbody>
+</table>
+
+@@chapter mental-model | Foundations | How Godot thinks
+<p class="lede">Godot has four ideas that everything else is made from: nodes, scenes, signals and resources. Learn these four and the rest of the engine is vocabulary.</p>
+
+<h2>1. Nodes: everything is a tree</h2>
+<p>A running Godot game is one tree of nodes. A node has a name, a type, a parent and children. The type decides what it can do: a `Sprite2D` draws a texture, a `CollisionShape2D` defines a shape, a `Timer` counts down, an `AudioStreamPlayer` plays a sound. You don't write a class that does everything. You assemble small nodes and add a script to the one that coordinates them.</p>
+```text The player, as a tree
+Player               [CharacterBody2D]   moves and collides; has player.gd
+├─ AnimatedSprite2D  [AnimatedSprite2D]  draws the walk and slash frames
+├─ CollisionShape2D  [CollisionShape2D]  the body's shape for walls
+├─ Health            [Node]              hp, max_hp, signals; has health.gd
+├─ Hurtbox           [Area2D]            where the player can be hit
+│  └─ CollisionShape2D
+└─ SlashHitbox       [Area2D]            where the slash deals damage
+   └─ CollisionShape2D
+```
+<p>Children move with their parent. Move the `Player` and its sprite, shapes and hitbox all move. Free the `Player` and they are all freed.</p>
+:::backend
+<p>The node tree is close to the DOM, or to a component tree in React. A node's script is the component's logic. Child nodes are composition. The difference is lifetime: nodes aren't garbage collected. A node lives until something calls `queue_free()` on it or on one of its ancestors.</p>
+:::
+
+<h2>2. Scenes: a saved branch of the tree</h2>
+<p>A scene is a tree of nodes saved to a `.tscn` file. The player above is `player.tscn`. A bat is `bat.tscn`. A whole room is `room.tscn`, and it contains door scenes inside it. Scenes nest. You create copies at runtime by loading the file and calling `instantiate()`.</p>
+```gdscript
+const BAT := preload("res://actors/enemies/bat.tscn")
+
+func spawn_bat(at: Vector2) -> void:
+	var bat := BAT.instantiate()     # make a copy of the scene's tree
+	bat.position = at                # set it up while it's still outside the tree
+	add_child(bat)                   # now it enters the tree and its _ready() runs
+```
+:::backend
+<p>A scene is a class and `instantiate()` is `new`. A scene is also a template you edit visually, so the constructor arguments are the values you set in the Inspector. `preload` is a compile-time import; `load` is a runtime one.</p>
+:::
+
+<h2>3. Signals: how nodes talk without knowing each other</h2>
+<p>A signal is a named event a node can emit. Other nodes connect a function to it. The emitter doesn't know who is listening.</p>
+```gdscript
+# health.gd
+signal died
+
+func damage(amount: float) -> void:
+	hp -= amount
+	if hp <= 0.0:
+		died.emit()
+
+# enemy.gd
+func _ready() -> void:
+	$Health.died.connect(_on_died)
+```
+<p>The rule used throughout this project is <b>call down, signal up</b>. A parent calls functions on its children, because it knows what they are. A child emits signals, because it shouldn't know what its parent is. This keeps every scene reusable: `Health` works on the player, on a bat, on a barrel.</p>
+:::backend
+<p>Signals are an in-process event emitter, the same shape as Node's `EventEmitter` or a C# event. They are synchronous: `emit()` runs every connected function before it returns. There is no queue and no retry. The project also has one global bus, the `Events` autoload, for events that many unrelated systems care about. That one is your message broker, minus the durability.</p>
+:::
+
+<h2>4. Resources: data as files</h2>
+<p>A resource is a data object that can be saved to disk and edited in the Inspector. Textures, sounds, fonts and animations are resources. You can define your own. Enemy stats are one:</p>
+```gdscript res://actors/enemies/enemy_stats.gd
+class_name EnemyStats
+extends Resource
+
+@export var base_hp := 20.0
+@export var base_damage := 10.0
+@export var reach := 10.0
+@export var speed := 75.0
+@export var xp := 10
+```
+<p>Each enemy scene points at an `EnemyStats` file such as `bat_stats.tres`. Tuning the bat means editing that file in the Inspector, with no code change.</p>
+:::backend
+<p>A custom `Resource` is a typed config object or a DTO, with a free admin UI (the Inspector). One catch: a resource file is loaded once and shared. If two bats modify `stats.base_hp` at runtime, they change it for every bat. Treat resources as read-only config and keep live state on nodes.</p>
+:::
+
+<h2>The frame loop</h2>
+<p>A backend waits for a request. A game runs a loop, about 60 times a second, whether or not anything happened. Each pass, Godot calls two functions on every node that defines them:</p>
+<table>
+  <thead><tr><th>Function</th><th>When</th><th>Use it for</th></tr></thead>
+  <tbody>
+    <tr><td>`_physics_process(delta)`</td><td>Fixed rate, 60 per second by default</td><td>Movement, collisions, anything gameplay depends on</td></tr>
+    <tr><td>`_process(delta)`</td><td>Once per drawn frame, rate varies</td><td>Visual things: camera shake, UI animation</td></tr>
+  </tbody>
+</table>
+<p>`delta` is the time since the last call, in seconds. Multiply speeds by it so the game runs the same on a slow machine: `position += velocity * delta`. Other lifecycle functions fire on events: `_ready()` once when the node and all its children have entered the tree, `_input(event)` for input, `_exit_tree()` on removal.</p>
+:::backend
+<p>Think of `_physics_process` as a handler that is called 60 times a second with no request body. Anything slow inside it drops frames for everyone. You have a budget of about 16 ms for the whole tree. This is why the Unity bug of rescanning the path graph every frame was so costly, and why enemies here recompute their path on a 0.3 second timer.</p>
+:::
+:::gamer
+<p>When a game "feels floaty" or "feels tight", much of that is whether movement and hits are resolved on the fixed physics tick, and how many frames pass between pressing a button and seeing the result. This project reads input and moves the player in the same physics tick, so the delay is one frame.</p>
+:::
+
+<h2>Autoloads: the globals</h2>
+<p>An autoload is a node Godot creates at startup and keeps alive across scene changes. You reach it by name from any script. This project has three in the original plan: `Run` (state of the current run), `Events` (the signal bus), `Save` (the save file). The expansion adds `Sfx` and `Music`.</p>
+:::backend
+<p>Autoloads are singletons registered in a container at boot. The same warnings apply as in a backend: they are global mutable state, so keep them few and give each a narrow job. `Run` here is session state. `Save` is the repository. `Events` is the bus.</p>
+:::
+
+<h2>Where each idea shows up in this project</h2>
+<table>
+  <thead><tr><th>Idea</th><th>Examples in Floor Master</th></tr></thead>
+  <tbody>
+    <tr><td>Node composition</td><td>`Health`, `Hurtbox` and `Hitbox` reused on the player, enemies, bosses and barrels</td></tr>
+    <tr><td>Scenes</td><td>Rooms, doors, each enemy, each prop, each pickup, the HUD</td></tr>
+    <tr><td>Signals</td><td>`Health.died`, `Room.cleared`, everything on `Events`</td></tr>
+    <tr><td>Resources</td><td>`EnemyStats`, `LootTable`, `Relic`, `SpriteFrames`, every texture and sound</td></tr>
+    <tr><td>Autoloads</td><td>`Run`, `Events`, `Save`, `Sfx`, `Music`</td></tr>
+    <tr><td>Groups</td><td>`"player"`, `"enemies"`, `"blocks_path"`</td></tr>
+  </tbody>
+</table>
+
+@@chapter editor | Foundations | The editor
+<p class="lede">Godot is one download of about 100 MB with no installer and no account. This chapter gets it running and names the panels the rest of the manual refers to.</p>
+
+<h2>Install</h2>
+<ol>
+  <li>Download the current stable Godot 4 from <a href="https://godotengine.org/download">godotengine.org/download</a>. Take the standard build. The ".NET" build is only for C#.</li>
+  <li>Unzip it anywhere. Run the executable. This opens the Project Manager.</li>
+  <li>Click <b>Create</b>, choose an empty folder named `floor-master-godot`, pick the <b>Compatibility</b> renderer, and create the project.</li>
+</ol>
+:::why
+<p><b>Compatibility renderer.</b> Godot offers three renderers. Forward+ and Mobile target modern 3D. Compatibility uses OpenGL, runs on old laptops and in browsers, and is all a 2D pixel game needs.</p>
+:::
+
+<h2>The panels</h2>
+<table>
+  <thead><tr><th>Panel</th><th>Where</th><th>What it's for</th></tr></thead>
+  <tbody>
+    <tr><td>Scene dock</td><td>Top left</td><td>The node tree of the scene you're editing. Add nodes with <kbd>Ctrl+A</kbd>.</td></tr>
+    <tr><td>FileSystem dock</td><td>Bottom left</td><td>The project folder, `res://`. Drag files from here into the scene or the Inspector.</td></tr>
+    <tr><td>Viewport</td><td>Centre</td><td>The 2D canvas. Switch between <b>2D</b>, <b>Script</b> and others with the tabs at the top.</td></tr>
+    <tr><td>Inspector</td><td>Right</td><td>Properties of the selected node or resource. `@export` variables from your scripts appear here.</td></tr>
+    <tr><td>Node dock</td><td>Right, tab beside Inspector</td><td>The selected node's signals and groups. Double-click a signal to connect it.</td></tr>
+    <tr><td>Bottom panel</td><td>Bottom</td><td>Output (prints and errors), Debugger, Audio (buses), Animation, SpriteFrames, Shader editor.</td></tr>
+  </tbody>
+</table>
+
+<h2>Keys worth learning on day one</h2>
+<table>
+  <thead><tr><th>Key</th><th>Does</th></tr></thead>
+  <tbody>
+    <tr><td><kbd>F5</kbd></td><td>Run the project from its main scene</td></tr>
+    <tr><td><kbd>F6</kbd></td><td>Run the scene you're editing. Use this constantly to test one scene alone.</td></tr>
+    <tr><td><kbd>F8</kbd></td><td>Stop</td></tr>
+    <tr><td><kbd>Ctrl+A</kbd></td><td>Add a child node</td></tr>
+    <tr><td><kbd>Ctrl+S</kbd></td><td>Save the scene</td></tr>
+    <tr><td><kbd>Ctrl+click</kbd> on a name in code</td><td>Jump to its definition or its documentation</td></tr>
+    <tr><td><kbd>F1</kbd></td><td>Search the built-in class reference. It works offline.</td></tr>
+    <tr><td><kbd>Ctrl+Shift+F</kbd></td><td>Search in all files</td></tr>
+  </tbody>
+</table>
+
+<h2>The loop you'll repeat a thousand times</h2>
+<ol>
+  <li>Make a new scene. Pick a root node type that matches the thing (`CharacterBody2D` for an actor, `Area2D` for a pickup, `Control` for UI).</li>
+  <li>Add child nodes. Set their properties in the Inspector.</li>
+  <li>Right-click the root, <b>Attach Script</b>. Write the behaviour.</li>
+  <li>Save the scene. Press <kbd>F6</kbd> to run it alone.</li>
+  <li>Instance it into a bigger scene by dragging the `.tscn` file from the FileSystem dock into the tree.</li>
+</ol>
+:::backend
+<p>Running one scene with <kbd>F6</kbd> is the game equivalent of a unit test harness. A well-made scene runs alone. If a scene only works inside the full game, it has a hidden dependency, the same smell as a class that can't be constructed in a test.</p>
+:::
+
+<h2>While the game runs</h2>
+<ul>
+  <li>The Scene dock gains a <b>Remote</b> tab showing the live tree. Click any node to see and edit its values while the game runs.</li>
+  <li><b>Debug → Visible Collision Shapes</b> draws every hitbox. Turn it on whenever a hit doesn't register.</li>
+  <li>Scripts and scenes you save while the game runs are reloaded live in most cases.</li>
+</ul>
+
+<h2>Files Godot creates</h2>
+<table>
+  <thead><tr><th>File</th><th>What it is</th><th>In git?</th></tr></thead>
+  <tbody>
+    <tr><td>`project.godot`</td><td>Project settings, as readable text</td><td>Yes</td></tr>
+    <tr><td>`*.tscn`, `*.tres`</td><td>Scenes and resources, as readable text</td><td>Yes</td></tr>
+    <tr><td>`*.gd`</td><td>Scripts</td><td>Yes</td></tr>
+    <tr><td>`*.import`</td><td>Import settings for each asset, such as the loop flag on a music file</td><td>Yes</td></tr>
+    <tr><td>`*.gd.uid`</td><td>Stable IDs for scripts (Godot 4.4 and newer)</td><td>Yes</td></tr>
+    <tr><td>`.godot/`</td><td>Cache of imported assets. Rebuilt on open.</td><td>No</td></tr>
+  </tbody>
+</table>
+```ini .gitignore
+.godot/
+build/
+*.translation
+```
+:::backend
+<p>Scenes are text, so they diff and merge. A `.tscn` file reads like an INI file listing nodes and their non-default properties. Reviewing a scene change in a pull request is possible, and reading one is a good way to see what the editor did when you clicked something.</p>
+:::

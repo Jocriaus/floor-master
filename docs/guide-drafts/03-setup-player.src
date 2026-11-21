@@ -1,0 +1,344 @@
+@@chapter setup | Build the game | Project setup
+<p class="lede">Phase 1. A new Godot project configured for pixel art, with the Unity sprites imported, input actions defined, and collision layers named. No gameplay yet.</p>
+:::uses Project Settings | Stretch mode | Texture filter | Input Map | Collision layers | Autoload
+
+<h2>Screen settings</h2>
+<p>The room art is 640 × 360. Make that the game's resolution and let Godot scale it up by whole numbers, so a pixel is always a square block of screen pixels.</p>
+<p>Open <b>Project → Project Settings</b> and turn on <b>Advanced Settings</b> at the top right.</p>
+<table>
+  <thead><tr><th>Setting</th><th>Value</th><th>Why</th></tr></thead>
+  <tbody>
+    <tr><td>Display → Window → Size → Viewport Width / Height</td><td class="num">640 / 360</td><td>The game's real resolution. One room = one screen.</td></tr>
+    <tr><td>Display → Window → Size → Window Width / Height Override</td><td class="num">1280 / 720</td><td>The window opens at 2× so it isn't tiny on a desktop</td></tr>
+    <tr><td>Display → Window → Stretch → Mode</td><td>`viewport`</td><td>Render at 640 × 360, then scale the finished image</td></tr>
+    <tr><td>Display → Window → Stretch → Aspect</td><td>`keep`</td><td>Black bars instead of distortion on odd window shapes</td></tr>
+    <tr><td>Display → Window → Stretch → Scale Mode</td><td>`integer`</td><td>Only 1×, 2×, 3×… so pixels never blur or wobble</td></tr>
+    <tr><td>Rendering → Textures → Canvas Textures → Default Texture Filter</td><td>`Nearest`</td><td>No smoothing when sprites are scaled. Unity's "Point" filter.</td></tr>
+    <tr><td>Rendering → 2D → Snap 2D Transforms to Pixel</td><td>On</td><td>Sprites sit on whole pixels, which stops shimmering while moving</td></tr>
+  </tbody>
+</table>
+<table>
+  <thead><tr><th>Stretch mode</th><th>What it does</th><th>Verdict</th></tr></thead>
+  <tbody>
+    <tr><td>`disabled`</td><td>No scaling. A bigger window shows more world.</td><td>Wrong for one-room-per-screen</td></tr>
+    <tr><td>`canvas_items`</td><td>Scales every item and renders at the window's resolution. Smooth sub-pixel movement and sharp text.</td><td>Good for HD 2D. Makes pixel art look uneven when things rotate or move slowly.</td></tr>
+    <tr class="chosen"><td>`viewport` (chosen)</td><td>Renders the game at 640 × 360 and scales that image up.</td><td>The authentic pixel-art look. Everything lands on the same pixel grid.</td></tr>
+  </tbody>
+</table>
+
+<h2>Import the art</h2>
+<p>Godot imports any file you put in the project folder. Copy the PNGs out of the Unity project and rename them as you go. Unity's `.meta` files are not needed.</p>
+```bash Run from the folder that contains both projects (Git Bash)
+SRC="floor-master-v0-0-1/Assets/Art"
+DST="floor-master-godot/assets"
+mkdir -p "$DST"/{player,enemies,rooms,props,decor,items,ui}
+
+# copy one folder, lower-casing names and turning spaces and dashes into underscores
+copy_clean() {
+  for f in "$1"/*.png; do
+    name=$(basename "$f" .png | tr 'A-Z' 'a-z' | sed -E 's/[ -]+/_/g; s/_+$//')
+    cp "$f" "$2/$name.png"
+  done
+}
+copy_clean "$SRC/Player"            "$DST/player"
+copy_clean "$SRC/Enemies/bat"       "$DST/enemies"
+copy_clean "$SRC/Enemies/skeleton"  "$DST/enemies"
+copy_clean "$SRC/Enemies/skull fire" "$DST/enemies"
+copy_clean "$SRC/Enemies/Golem"     "$DST/enemies"
+copy_clean "$SRC/Floor/Room"        "$DST/rooms"
+copy_clean "$SRC/Floor/Props"       "$DST/props"
+copy_clean "$SRC/Floor/Untouchable" "$DST/decor"
+copy_clean "$SRC/items"             "$DST/items"
+copy_clean "$SRC/Symbol"            "$DST/ui"
+```
+<p>After this, `Floor 1 below no bot .png` is `floor_1_below_no_bot.png` and `Character sprite-slash-left.png` is `character_sprite_slash_left.png`. Switch back to Godot and it imports everything. Because the default filter is Nearest, every sprite is already crisp.</p>
+:::why
+<p><b>Rename now.</b> Godot paths are case-sensitive on export even when your Windows disk isn't. A file that loads in the editor as `Golem-front.png` can fail in an exported build if the code says `golem-front.png`. Lowercase snake_case everywhere removes the whole class of bug.</p>
+:::
+
+<h2>Input Map</h2>
+<p>Scripts never ask "is W pressed". They ask "is `move_up` pressed", and the Input Map decides which keys that means. Open <b>Project Settings → Input Map</b>, type a name, press Add, then the + beside it to bind keys.</p>
+<table>
+  <thead><tr><th>Action</th><th>Keys</th><th>Added in</th></tr></thead>
+  <tbody>
+    <tr><td>`move_up`, `move_down`, `move_left`, `move_right`</td><td>W A S D and the arrow keys</td><td>Original plan</td></tr>
+    <tr><td>`slash`</td><td>Left mouse button, J</td><td>Original plan</td></tr>
+    <tr><td>`power_slash`</td><td>Right mouse button, K</td><td>Original plan</td></tr>
+    <tr><td>`use_health_potion`, `use_mana_potion`</td><td>Q, E</td><td>Original plan</td></tr>
+    <tr><td>`pause`</td><td>Escape</td><td>Original plan</td></tr>
+    <tr><td>`dash`</td><td>Space, Shift</td><td>Expansion</td></tr>
+  </tbody>
+</table>
+:::backend
+<p>The Input Map is a routing table. Actions are route names, keys are the bindings, and gameplay code depends only on the names. Adding gamepad support later means adding bindings in this table, with no code change.</p>
+:::
+
+<h2>Collision layers</h2>
+<p>Every physics object is <i>on</i> some layers and <i>scans</i> some layers (its mask). Two objects interact only if one's mask includes a layer the other is on. Name the layers in <b>Project Settings → Layer Names → 2D Physics</b>:</p>
+<table>
+  <thead><tr><th>Layer</th><th>Name</th><th>Who is on it</th><th>Who scans it</th></tr></thead>
+  <tbody>
+    <tr><td class="num">1</td><td>world</td><td>Walls, props, locked doors</td><td>Player body, enemy bodies</td></tr>
+    <tr><td class="num">2</td><td>player</td><td>The player's body</td><td>Room triggers, pickups, enemy bodies</td></tr>
+    <tr><td class="num">3</td><td>enemy</td><td>Enemy bodies</td><td>Player body, other enemy bodies</td></tr>
+    <tr><td class="num">4</td><td>player_hurtbox</td><td>The player's hurtbox</td><td>Enemy hitboxes and projectiles</td></tr>
+    <tr><td class="num">5</td><td>enemy_hurtbox</td><td>Enemy hurtboxes, breakable props</td><td>The player's slash hitbox</td></tr>
+    <tr><td class="num">6</td><td>pickup</td><td>Coins and potions</td><td>Nothing. Pickups scan layer 2 themselves.</td></tr>
+  </tbody>
+</table>
+:::backend
+<p>Layers and masks are a pub-sub topic filter, evaluated by the physics engine. "On layer 5" is publishing on a topic. "Mask includes 5" is subscribing to it. The player's slash subscribes only to enemy hurtboxes, so it can never hit the player or a wall, and no `if` statement is needed to make that true.</p>
+:::
+
+<h2>Folders</h2>
+```text res://
+assets/        player/ enemies/ rooms/ props/ decor/ items/ ui/     PNGs from Unity
+autoload/      run.gd  events.gd  save.gd                            globals
+dungeon/       dungeon_generator.gd  dungeon_builder.gd  room.tscn  door.tscn  templates/
+actors/        health.gd  hitbox.gd  hurtbox.gd  player/  enemies/
+objects/       props/  decor/  pickups/  chest.tscn  exit_door.tscn
+ui/            hud.tscn  minimap.gd  title.tscn  pause.tscn  game_over.tscn
+tests/         test_dungeon_generator.gd
+game.tscn      the play scene: dungeon + player + camera + HUD
+main.tscn      the first scene: title screen
+```
+:::why
+<p><b>Folders by feature, not by file type.</b> `player.tscn`, `player.gd` and the player's sprite frames sit together. A folder called `scripts/` with 60 files in it tells you nothing. This is the same argument as feature folders against `controllers/ models/ views/` in a web project.</p>
+:::
+
+<h2>Autoloads</h2>
+<p>Create three empty scripts in `autoload/`, each starting with `extends Node`. Register them in <b>Project Settings → Globals → Autoload</b> with these exact names: `Events`, `Run`, `Save`. They are filled in over the next chapters. `Events` goes first in the list, because the others use it.</p>
+```gdscript res://autoload/events.gd
+extends Node
+## The global signal bus. Nothing but signal declarations.
+
+signal floor_started(floor_num: int, layout: Dictionary)
+signal room_entered(room: Room)
+signal room_cleared(room: Room)
+signal enemy_killed(enemy: Enemy)
+signal boss_spawned(boss: Enemy)
+signal boss_killed
+signal player_hp_changed(hp: float, max_hp: float)
+signal player_mana_changed(mana: float, max_mana: float)
+signal player_hit(damage: float)
+signal player_died
+signal xp_changed(xp: int, needed: int, level: int)
+signal levelled_up(level: int)
+signal coins_changed(coins: int)
+signal potions_changed(health_potions: int, mana_potions: int)
+signal pickup_collected(kind: String)
+```
+:::try
+<p>Make a scene with one `Sprite2D`, drag `assets/rooms/floor_1_closed_room.png` onto its Texture, untick <b>Offset → Centered</b>, and press <kbd>F6</kbd>. Resize the window. The room should fill it in steps (1×, 2×, 3×) with black bars between sizes and no blur. That is Phase 1's "done when".</p>
+:::
+
+@@chapter animation | Build the game | Sprites and animation
+<p class="lede">The Unity project has 26 sprite sheets: strips of frames side by side. This chapter turns them into named animations.</p>
+:::uses AnimatedSprite2D | SpriteFrames | Sprite2D | AtlasTexture
+
+<h2>How a sprite sheet becomes an animation</h2>
+<p>`character_sprite_left.png` is 256 × 64: four 64 × 64 frames in a row. An `AnimatedSprite2D` node holds a `SpriteFrames` resource. That resource is a list of named animations, and each animation is a list of frames with a speed.</p>
+<ol>
+  <li>Add an `AnimatedSprite2D` to the scene.</li>
+  <li>In the Inspector, click <b>Sprite Frames → New SpriteFrames</b>, then click it again to open the SpriteFrames panel at the bottom.</li>
+  <li>Rename the `default` animation to `walk_left`.</li>
+  <li>Click the grid icon, <b>Add frames from sprite sheet</b>. Pick the PNG.</li>
+  <li>Set <b>Horizontal</b> to the number of frames (4) and <b>Vertical</b> to 1. Click <b>Select All</b>, then <b>Add Frames</b>.</li>
+  <li>Set the FPS box to the Unity clip's rate. Toggle the loop button.</li>
+  <li>Repeat for each animation. Save the resource to a file (click the down arrow beside it, <b>Save As</b>) so it can be reused.</li>
+</ol>
+
+<h2>The player's animations</h2>
+<table>
+  <thead><tr><th>Animation</th><th>Sheet</th><th>Frames</th><th>FPS</th><th>Loop</th></tr></thead>
+  <tbody>
+    <tr><td>`idle`</td><td>character_sprite_idle</td><td class="num">5</td><td class="num">5</td><td>Yes</td></tr>
+    <tr><td>`walk_down`</td><td>character_sprite_front</td><td class="num">4</td><td class="num">10</td><td>Yes</td></tr>
+    <tr><td>`walk_up`</td><td>character_sprite_back</td><td class="num">4</td><td class="num">10</td><td>Yes</td></tr>
+    <tr><td>`walk_left`, `walk_right`</td><td>character_sprite_left, _right</td><td class="num">4</td><td class="num">10</td><td>Yes</td></tr>
+    <tr><td>`slash_idle`</td><td>character_sprite_slash_idle</td><td class="num">5</td><td class="num">15</td><td><b>No</b></td></tr>
+    <tr><td>`slash_down`, `slash_up`</td><td>character_sprite_slash_front, _back</td><td class="num">6</td><td class="num">15</td><td><b>No</b></td></tr>
+    <tr><td>`slash_left`, `slash_right`</td><td>character_sprite_slash_left, _right</td><td class="num">6</td><td class="num">15</td><td><b>No</b></td></tr>
+  </tbody>
+</table>
+<p>Unity called the directions front and back. Here they are `down` and `up`, to match the direction the character moves on screen. Slash animations must not loop, because the script waits for the `animation_finished` signal, which a looping animation never emits. Check each Unity clip's sample rate when you set the FPS; the table shows the rates found in the project's clips.</p>
+
+<h2>Enemy animations</h2>
+<p>Each enemy has four 3-frame sheets. Make one `SpriteFrames` per enemy with `walk_down`, `walk_up`, `walk_left`, `walk_right` at 10 FPS, looping. Set the `AnimatedSprite2D`'s <b>Transform → Scale</b> to the whole number from the <a href="#unity-source">stats table</a>: bat 2, skeleton 2, skull fire 1, golem 3.</p>
+
+<h2>Playing animations from code</h2>
+```gdscript
+@onready var sprite: AnimatedSprite2D = $AnimatedSprite2D
+
+sprite.play("walk_left")              # start, or do nothing if already playing it
+sprite.animation_finished.connect(_on_animation_finished)   # fires for non-looping animations
+sprite.flip_h = true                  # mirror horizontally
+sprite.speed_scale = 1.5              # play 50% faster
+```
+
+<h2>Alternatives</h2>
+<table>
+  <thead><tr><th>Option</th><th>What it is</th><th>Verdict</th></tr></thead>
+  <tbody>
+    <tr class="chosen"><td>`AnimatedSprite2D` (chosen)</td><td>Flip-book animation from frames. One call to play.</td><td>Exactly what these sheets are. Least setup.</td></tr>
+    <tr><td>`Sprite2D` + `AnimationPlayer`</td><td>A timeline that can animate any property of any node: the sprite's frame, a hitbox's position, a sound, a function call.</td><td>More powerful. Worth it when a hit must land on a specific frame. Used for bosses in the expansion.</td></tr>
+    <tr><td>`AnimationTree`</td><td>A state machine and blend tree on top of `AnimationPlayer`. The closest thing to Unity's Animator controller.</td><td>Built for blending 3D or skeletal animation. Heavy for 4-direction flip-books.</td></tr>
+  </tbody>
+</table>
+:::gamer
+<p>Frame rate of an animation is a feel decision. The walk at 10 FPS reads as a steady march. The slash at 15 FPS over 6 frames lasts 0.4 seconds, a little shorter than the 0.5 second cooldown, so the swing finishes just before you can swing again and attacks chain without a dead frame.</p>
+:::
+:::try
+<p>Set `walk_down` to 4 FPS, then 20, and run the scene each time. Then try `sprite.speed_scale = velocity.length() / SPEED` so the legs slow down when the character does.</p>
+:::
+
+@@chapter player | Build the game | The player
+<p class="lede">Phase 2. The Unity player rebuilt: 4-way movement at 125 px/s, a slash in the facing direction twice a second, health, and death.</p>
+:::uses CharacterBody2D | move_and_slide() | Input.get_vector() | Area2D | Groups | await
+
+<h2>Scene</h2>
+```text res://actors/player/player.tscn
+Player               [CharacterBody2D]   layer: 2 player   mask: 1 world, 3 enemy
+├─ AnimatedSprite2D                      the SpriteFrames from the last chapter, offset so the feet are at (0, 0)
+├─ CollisionShape2D                      CapsuleShape2D or small RectangleShape2D around the feet, about 16 × 10
+├─ Health            [Node]              health.gd, max_hp 100
+├─ Hurtbox           [Area2D]            layer: 4 player_hurtbox   mask: none
+│  └─ CollisionShape2D                   covers the body, about 18 × 30
+└─ SlashHitbox       [Area2D]            hitbox.gd   layer: none   mask: 5 enemy_hurtbox
+   └─ CollisionShape2D                   CircleShape2D, radius 25, starts disabled
+```
+<p>Two shapes do two jobs. The small one at the feet collides with walls and furniture, so the character can walk "behind" a table with their head overlapping it. The taller hurtbox is where attacks land.</p>
+
+<h2>Script</h2>
+```gdscript res://actors/player/player.gd
+class_name Player
+extends CharacterBody2D
+
+const SPEED := 125.0            # Unity moveSpeed 5 × 25 px
+const SLASH_COOLDOWN := 0.5     # Unity attackRate: 2 per second
+const SLASH_OFFSET := 20.0      # how far in front of the player the hit circle sits
+const DIR_NAMES := {
+	Vector2.DOWN: "down", Vector2.UP: "up",
+	Vector2.LEFT: "left", Vector2.RIGHT: "right",
+}
+
+var facing := Vector2.DOWN
+var _cooldown := 0.0
+var _slashing := false
+var _dead := false
+
+@onready var sprite: AnimatedSprite2D = $AnimatedSprite2D
+@onready var health: Health = $Health
+@onready var hurtbox: Hurtbox = $Hurtbox
+@onready var slash_hitbox: Hitbox = $SlashHitbox
+@onready var slash_shape: CollisionShape2D = $SlashHitbox/CollisionShape2D
+
+
+func _ready() -> void:
+	add_to_group("player")
+	slash_shape.disabled = true
+	health.changed.connect(_on_health_changed)
+	health.died.connect(_on_died)
+	hurtbox.hit.connect(_on_hit)
+	sprite.animation_finished.connect(_on_animation_finished)
+	Events.levelled_up.connect(_on_levelled_up)
+
+
+func _physics_process(delta: float) -> void:
+	if _dead:
+		return
+	var input := Input.get_vector("move_left", "move_right", "move_up", "move_down")
+	if input != Vector2.ZERO and not _slashing:
+		facing = _snap_to_4(input)
+	velocity = input * SPEED
+	move_and_slide()
+
+	_cooldown = maxf(_cooldown - delta, 0.0)
+	if Input.is_action_pressed("slash") and _cooldown == 0.0:
+		_slash()
+	_update_animation(input)
+
+
+func _slash() -> void:
+	_cooldown = SLASH_COOLDOWN
+	_slashing = true
+	slash_hitbox.damage = 10.0 * Run.level           # computed from the base every time
+	slash_hitbox.position = facing * SLASH_OFFSET
+	sprite.play("slash_" + DIR_NAMES[facing])
+	slash_shape.disabled = false                      # the hit circle exists...
+	await get_tree().create_timer(0.12).timeout
+	slash_shape.disabled = true                       # ...for 0.12 seconds
+
+
+func _update_animation(input: Vector2) -> void:
+	if _slashing:
+		return
+	if input == Vector2.ZERO:
+		sprite.play("idle")
+	else:
+		sprite.play("walk_" + DIR_NAMES[facing])
+
+
+func _snap_to_4(v: Vector2) -> Vector2:
+	if absf(v.x) > absf(v.y):
+		return Vector2(signf(v.x), 0.0)
+	return Vector2(0.0, signf(v.y))
+
+
+func _on_animation_finished() -> void:
+	_slashing = false
+
+
+func _on_health_changed(hp: float, max_hp: float) -> void:
+	Events.player_hp_changed.emit(hp, max_hp)
+
+
+func _on_hit(damage: float, _from: Vector2, _knockback: float) -> void:
+	Events.player_hit.emit(damage)
+
+
+func _on_levelled_up(level: int) -> void:
+	health.set_max(health.max_hp + level * 50.0, true)   # Unity: maxHealth += level * 50
+
+
+func _on_died() -> void:
+	_dead = true
+	velocity = Vector2.ZERO
+	hurtbox.invulnerable = true
+	Events.player_died.emit()
+```
+
+<h2>How it works</h2>
+<h3>Movement</h3>
+<p>`Input.get_vector()` reads four actions and returns a `Vector2` whose length never exceeds 1. Holding right gives `(1, 0)`. Holding right and down gives about `(0.71, 0.71)`, so diagonal speed equals straight speed. The Unity version read raw axes and moved 41% faster diagonally.</p>
+<p>`velocity` is a built-in property of `CharacterBody2D`. `move_and_slide()` moves the body by `velocity` for this tick, and when it hits something on its mask it slides along the surface instead of stopping dead. It already multiplies by `delta`, so you don't.</p>
+
+<h3>The slash</h3>
+<p>The hit is an `Area2D` with a circle shape that is switched on for 0.12 seconds. While it's on, the physics engine reports every enemy hurtbox that overlaps it, once each, and `hitbox.gd` (next chapter) applies the damage. Moving the circle to `facing * 20` puts it in front of the character, the job Unity's `attackPoint` did.</p>
+<p>`_cooldown` is a float counted down every tick. One variable, one owner. Compare this with the Unity enemy, which started a new coroutine every frame.</p>
+
+<h3>`await` in `_slash()`</h3>
+<p>The function pauses at `await` and the game carries on. 0.12 seconds later it resumes and disables the shape. Because the cooldown (0.5 s) is longer than the wait, two slashes can never overlap.</p>
+
+<h3>Groups</h3>
+<p>`add_to_group("player")` tags the node. Enemies find the player with `get_tree().get_first_node_in_group("player")`, once, in their `_ready()`. Nothing holds a hard path to the player node.</p>
+
+<h2>Alternatives</h2>
+<table>
+  <thead><tr><th>Decision</th><th>Options</th><th>Chosen and why</th></tr></thead>
+  <tbody>
+    <tr><td>Body type</td><td>`CharacterBody2D`: you set velocity, it handles collisions.<br>`RigidBody2D`: the physics engine moves it with forces.<br>`Area2D` moved by hand: no collision response.</td><td><b>`CharacterBody2D`.</b> A top-down hero should stop the instant you let go. Rigid bodies drift and bounce, which is right for crates and wrong for a player.</td></tr>
+    <tr><td>Reading input</td><td>Poll in `_physics_process` with `Input.is_action_pressed`.<br>React in `_unhandled_input(event)`.</td><td><b>Polling</b> for movement and held attacks, since they're continuous. Events are used for one-shot presses like pause, in the HUD chapter.</td></tr>
+    <tr><td>Detecting slash hits</td><td>An `Area2D` enabled briefly.<br>A one-off shape query: `get_world_2d().direct_space_state.intersect_shape()`, the direct equivalent of Unity's `OverlapCircleAll`.</td><td><b>`Area2D`.</b> It's visible in the editor, shows up with Visible Collision Shapes, and reuses the same `Hitbox` script as projectiles and boss attacks.</td></tr>
+    <tr><td>Facing</td><td>Last movement direction.<br>Toward the mouse cursor.</td><td><b>Movement direction</b>, as in Unity, and it works on a gamepad. Mouse aim is a 3-line change: `facing = _snap_to_4(get_global_mouse_position() - global_position)`.</td></tr>
+  </tbody>
+</table>
+:::gamer
+<p>The hit circle is 25 px in radius and centred 20 px ahead, so it reaches 45 px forward and also covers a little behind the player. That generosity is deliberate. Players forgive a hit that looked like a near miss. They don't forgive a miss that looked like a hit.</p>
+:::
+:::backend
+<p>`_physics_process` here is a pure function of input plus a little state, called 60 times a second. There's no "on key down, start moving" handler mutating state somewhere else. Polling avoids a whole family of stuck-key bugs, for the same reason that deriving a view from state is safer than patching it with events.</p>
+:::
+:::try
+<p>Change `SPEED` to 200 and feel the difference. Then make the player slow down while slashing: use `velocity = input * SPEED * (0.4 if _slashing else 1.0)`. Committing to an attack is a classic action-game trade-off.</p>
+:::
