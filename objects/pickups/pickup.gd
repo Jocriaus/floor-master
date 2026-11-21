@@ -28,4 +28,5 @@ func _on_body_entered(body: Node2D) -> void:
 	if not body is Player:
 		return
 	Run.collect(kind, amount)
+	Sfx.play(&"pickup_coin" if kind == Kind.COIN else &"pickup_potion")
 	queue_free()

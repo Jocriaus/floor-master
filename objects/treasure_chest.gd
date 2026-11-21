@@ -26,6 +26,7 @@ func _on_hit(_damage: float, _from: Vector2, _knockback: float) -> void:
 	if is_open:
 		return
 	is_open = true
+	Sfx.play(&"chest_open")
 	hurtbox.set_deferred("monitorable", false)
 	# a squash, then the chest stays behind, darker, as a sign it is empty
 	var tween := create_tween()

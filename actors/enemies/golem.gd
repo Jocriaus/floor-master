@@ -67,6 +67,7 @@ func _begin_charge() -> void:
 	_charge_dir = global_position.direction_to(target.global_position)
 	_face(_charge_dir)
 	_set_flash(WINDUP_COLOR, 0.6, charge_windup + 0.1)
+	Sfx.play(&"boss_charge")
 	queue_redraw()
 
 
@@ -105,6 +106,7 @@ func _start_windup() -> void:
 
 func _strike() -> void:
 	super()
+	Sfx.play(&"boss_slam")
 	if raging:
 		_cooldown *= rage_cooldown
 	queue_redraw()

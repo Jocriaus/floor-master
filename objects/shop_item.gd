@@ -45,6 +45,7 @@ func _on_body_entered(body: Node2D) -> void:
 	if player == null:
 		return
 	if not Run.spend_coins(price):
+		Sfx.play(&"deny")
 		price_label.modulate = CANNOT_AFFORD
 		create_tween().tween_property(price_label, "modulate", Color.WHITE, 0.6)
 		return
@@ -58,5 +59,6 @@ func _on_body_entered(body: Node2D) -> void:
 			player.raise_max_hp(amount)
 		Kind.MAX_MANA:
 			player.raise_max_mana(amount)
+	Sfx.play(&"buy")
 	bought.emit(self)
 	queue_free()

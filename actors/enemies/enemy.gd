@@ -214,6 +214,7 @@ func _on_attack_area_exited(area: Area2D) -> void:
 
 func _on_hit(_damage: float, from: Vector2, knockback: float) -> void:
 	_set_flash(Color.WHITE, 1.0, 0.15)
+	Sfx.play(&"enemy_hit")
 	var body_centre := global_position + Vector2(0.0, -stats.body_height)
 	_knock = from.direction_to(body_centre) * knockback * stats.knockback_taken
 	if stats.stun_on_hit and (state == State.CHASING or state == State.WINDING_UP):

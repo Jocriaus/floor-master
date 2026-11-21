@@ -13,6 +13,8 @@ var _buttons := {}                          # [action, device] -> Button
 
 @onready var fullscreen_check: CheckButton = %FullscreenCheck
 @onready var volume_slider: HSlider = %VolumeSlider
+@onready var music_slider: HSlider = %MusicSlider
+@onready var sfx_slider: HSlider = %SfxSlider
 @onready var grid: GridContainer = %BindingGrid
 @onready var hint: Label = %Hint
 @onready var reset_button: Button = %ResetButton
@@ -23,7 +25,11 @@ func _ready() -> void:
 	fullscreen_check.button_pressed = Save.fullscreen
 	volume_slider.value = Save.master_volume
 	fullscreen_check.toggled.connect(_on_fullscreen_toggled)
+	music_slider.value = Save.music_volume
+	sfx_slider.value = Save.sfx_volume
 	volume_slider.value_changed.connect(_on_volume_changed)
+	music_slider.value_changed.connect(_on_music_changed)
+	sfx_slider.value_changed.connect(_on_sfx_changed)
 	reset_button.pressed.connect(_on_reset_pressed)
 	back_button.pressed.connect(close)
 	Events.bindings_changed.connect(_refresh)
@@ -140,6 +146,17 @@ func _on_fullscreen_toggled(on: bool) -> void:
 func _on_volume_changed(value: float) -> void:
 	Save.master_volume = value
 	Save.apply_display_and_sound()
+
+
+func _on_music_changed(value: float) -> void:
+	Save.music_volume = value
+	Save.apply_display_and_sound()
+
+
+func _on_sfx_changed(value: float) -> void:
+	Save.sfx_volume = value
+	Save.apply_display_and_sound()
+	Sfx.play(&"pickup_coin")                    # a sample, so the player hears the new level
 
 
 func _on_reset_pressed() -> void:

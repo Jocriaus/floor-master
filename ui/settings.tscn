@@ -45,7 +45,7 @@ horizontal_alignment = 1
 
 [node name="Options" type="HBoxContainer" parent="Center/Panel/Rows"]
 layout_mode = 2
-theme_override_constants/separation = 10
+theme_override_constants/separation = 6
 
 [node name="FullscreenCheck" type="CheckButton" parent="Center/Panel/Rows/Options"]
 unique_name_in_owner = true
@@ -58,7 +58,33 @@ text = "Volume"
 
 [node name="VolumeSlider" type="HSlider" parent="Center/Panel/Rows/Options"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(90, 0)
+custom_minimum_size = Vector2(46, 0)
+layout_mode = 2
+size_flags_vertical = 4
+max_value = 1.0
+step = 0.05
+value = 1.0
+
+[node name="MusicLabel" type="Label" parent="Center/Panel/Rows/Options"]
+layout_mode = 2
+text = "Music"
+
+[node name="MusicSlider" type="HSlider" parent="Center/Panel/Rows/Options"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(46, 0)
+layout_mode = 2
+size_flags_vertical = 4
+max_value = 1.0
+step = 0.05
+value = 0.7
+
+[node name="SfxLabel" type="Label" parent="Center/Panel/Rows/Options"]
+layout_mode = 2
+text = "Sounds"
+
+[node name="SfxSlider" type="HSlider" parent="Center/Panel/Rows/Options"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(46, 0)
 layout_mode = 2
 size_flags_vertical = 4
 max_value = 1.0

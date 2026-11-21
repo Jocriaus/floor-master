@@ -35,6 +35,8 @@ const MOUSE_NAMES := {MOUSE_BUTTON_LEFT: "Mouse left", MOUSE_BUTTON_RIGHT: "Mous
 
 var fullscreen := false
 var master_volume := 1.0
+var music_volume := 0.7
+var sfx_volume := 1.0
 ## Which kind of device the player touched last. The HUD shows hints for it.
 var last_device := Device.KEYBOARD
 var records := {"runs": 0, "wins": 0, "best_floor": 0, "best_level": 0, "kills": 0, "fastest_win": 0.0}
@@ -160,17 +162,29 @@ static func event_from_data(data: Dictionary) -> InputEvent:
 # ---------------------------------------------------------------- settings
 
 func apply_display_and_sound() -> void:
-	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(master_volume, 0.0001)))
-	AudioServer.set_bus_mute(0, master_volume <= 0.0)
+	_set_bus(&"Master", master_volume)
+	_set_bus(&"Music", music_volume)
+	_set_bus(&"SFX", sfx_volume)
 	if DisplayServer.get_name() != "headless":
 		DisplayServer.window_set_mode(
 			DisplayServer.WINDOW_MODE_FULLSCREEN if fullscreen else DisplayServer.WINDOW_MODE_WINDOWED)
+
+
+## Sliders give 0 to 1; buses want decibels. 0 mutes the bus outright.
+func _set_bus(bus: StringName, volume: float) -> void:
+	var index := AudioServer.get_bus_index(bus)
+	if index < 0:
+		return
+	AudioServer.set_bus_volume_db(index, linear_to_db(maxf(volume, 0.0001)))
+	AudioServer.set_bus_mute(index, volume <= 0.0)
 
 
 func save_settings() -> void:
 	var file := ConfigFile.new()
 	file.set_value("display", "fullscreen", fullscreen)
 	file.set_value("sound", "master_volume", master_volume)
+	file.set_value("sound", "music_volume", music_volume)
+	file.set_value("sound", "sfx_volume", sfx_volume)
 	for action in REMAPPABLE:
 		var events := []
 		for event in InputMap.action_get_events(action):
@@ -185,6 +199,8 @@ func _load_settings() -> void:
 		return
 	fullscreen = bool(file.get_value("display", "fullscreen", false))
 	master_volume = clampf(float(file.get_value("sound", "master_volume", 1.0)), 0.0, 1.0)
+	music_volume = clampf(float(file.get_value("sound", "music_volume", 0.7)), 0.0, 1.0)
+	sfx_volume = clampf(float(file.get_value("sound", "sfx_volume", 1.0)), 0.0, 1.0)
 	for action in REMAPPABLE:
 		var stored: Variant = file.get_value("bindings", action, null)
 		if not stored is Array:

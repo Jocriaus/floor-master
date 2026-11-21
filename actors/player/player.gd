@@ -92,6 +92,7 @@ func _slash() -> void:
 	slash_hitbox.position = Vector2(0, -12) + facing * stats.slash_offset
 	sprite.play("slash_" + DIR_NAMES[facing])
 	sprite.frame = 0                                   # restart if the same slash was still playing
+	Sfx.play(&"slash")
 	_swing(slash_shape)
 
 
@@ -104,6 +105,7 @@ func _power_slash() -> void:
 	sprite.play("slash_idle")
 	sprite.frame = 0
 	power_ring.play(stats.power_radius)
+	Sfx.play(&"power_slash")
 	_swing(power_shape)
 
 
@@ -119,6 +121,7 @@ func drink_health_potion() -> bool:
 	if _dead or health.hp >= health.max_hp or not Run.take_potion(Pickup.Kind.HEALTH_POTION):
 		return false
 	health.heal(stats.health_potion_heal)
+	Sfx.play(&"drink")
 	_flash_once(HEAL_COLOR, 0.8, 0.3)
 	return true
 
@@ -127,6 +130,7 @@ func drink_mana_potion() -> bool:
 	if _dead or mana >= max_mana or not Run.take_potion(Pickup.Kind.MANA_POTION):
 		return false
 	mana = minf(mana + stats.mana_potion_restore, max_mana)
+	Sfx.play(&"drink")
 	_announce_mana()
 	_flash_once(MANA_COLOR, 0.8, 0.3)
 	return true

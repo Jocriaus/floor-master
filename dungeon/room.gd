@@ -169,6 +169,7 @@ func start_fight(player: Player) -> void:
 		mark_cleared()
 	else:
 		lock_doors()
+		Sfx.play(&"door_lock")
 
 
 func _spawn_enemies(player: Player) -> void:

@@ -21,6 +21,7 @@ func _ready() -> void:
 	settings.closed.connect(_on_settings_closed)
 	settings.hide()
 	records_label.text = _records_text()
+	Music.play(&"title")
 	new_run_button.grab_focus()
 
 
