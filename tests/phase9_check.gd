@@ -2,6 +2,7 @@ extends Node
 ## Automated check of Phase 9 (sound effects, music, volume buses).
 ## It cannot hear; it checks that the right sound is asked for at the right moment.
 ## Run: godot --headless --path . res://tests/phase9_check.tscn
+## (at normal speed, not with --fixed-fps: the gap that stops a sound repeating is real time)
 
 var _failures := 0
 
@@ -104,6 +105,10 @@ func _run() -> void:
 	OS.set_environment("RUN_SEED", "12")
 	var game: Node2D = load("res://game.tscn").instantiate()
 	add_child(game)
+	await _frames(5)
+	# this check is about the Golem, which now guards floor 3: put it on every floor here
+	game.dungeon.bosses.assign([load("res://actors/enemies/golem.tscn")])
+	game.start_floor()
 	await _frames(5)
 	var player: Player = game.player
 	_check("starting a floor switches to the dungeon music", Music.current == &"dungeon")

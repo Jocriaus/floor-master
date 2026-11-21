@@ -3,12 +3,18 @@ extends Area2D
 ## Something thrown at the player: flies straight, hurts on touch, and breaks
 ## on walls and furniture. A dashing player lets it pass through.
 
+enum Look { BONE, FIRE, BLADE }
+
 const LIFETIME := 4.0
 const SPIN := 14.0                 # radians per second
-const COLOR := Color(0.93, 0.93, 0.85)
+const BONE_COLOR := Color(0.93, 0.93, 0.85)
+const FIRE_COLOR := Color(1.0, 0.5, 0.1)
+const FIRE_CORE := Color(1.0, 0.9, 0.4)
+const BLADE_COLOR := Color(0.75, 0.45, 1.0)
 
 var velocity := Vector2.ZERO
 var damage := 10.0
+var look := Look.BONE
 var inflicts := Status.Kind.NONE
 var inflict_time := 0.0
 var inflict_strength := 0.0
@@ -31,12 +37,20 @@ func _physics_process(delta: float) -> void:
 	queue_redraw()
 
 
-## A small spinning bone: a bar with a knob at each end.
 func _draw() -> void:
-	draw_set_transform(Vector2.ZERO, _angle)
-	draw_rect(Rect2(-5, -1, 10, 2), COLOR)
-	draw_circle(Vector2(-5, 0), 2.0, COLOR)
-	draw_circle(Vector2(5, 0), 2.0, COLOR)
+	match look:
+		Look.BONE:                           # a spinning bar with a knob at each end
+			draw_set_transform(Vector2.ZERO, _angle)
+			draw_rect(Rect2(-5, -1, 10, 2), BONE_COLOR)
+			draw_circle(Vector2(-5, 0), 2.0, BONE_COLOR)
+			draw_circle(Vector2(5, 0), 2.0, BONE_COLOR)
+		Look.FIRE:                           # a flickering ball
+			draw_circle(Vector2.ZERO, 4.5 + sin(_angle) * 0.8, FIRE_COLOR)
+			draw_circle(Vector2.ZERO, 2.2, FIRE_CORE)
+		Look.BLADE:                          # a sliver pointing the way it flies
+			draw_set_transform(Vector2.ZERO, velocity.angle())
+			draw_colored_polygon(PackedVector2Array([Vector2(7, 0), Vector2(0, 3), Vector2(-6, 0), Vector2(0, -3)]), BLADE_COLOR)
+			draw_line(Vector2(-5, 0), Vector2(6, 0), Color.WHITE, 1.0)
 
 
 func _on_area_entered(area: Area2D) -> void:

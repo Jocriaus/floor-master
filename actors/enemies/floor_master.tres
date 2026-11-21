@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="EnemyStats" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://actors/enemies/enemy_stats.gd" id="1"]
+[ext_resource type="SpriteFrames" path="res://actors/player/player_frames.tres" id="2"]
+
+[resource]
+script = ExtResource("1")
+display_name = "The Floor Master"
+frames = ExtResource("2")
+sprite_scale = 1.5
+hover = -24.0
+glow = Color(0.3, 0.05, 0.45, 0.6)
+spawn_time = 1.2
+base_hp = 420.0
+base_damage = 15.0
+attack_reach = 28.0
+attack_cooldown = 1.4
+attack_windup = 0.4
+xp = 150
+speed = 95.0
+knockback_taken = 0.0
+stun_on_hit = false
+hurt_radius = 18.0
+feet_radius = 8.0
+body_height = 22.0
+coin_chance = 1.0
+coins_min = 10
+coins_max = 15
+health_potion_chance = 1.0

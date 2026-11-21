@@ -183,6 +183,12 @@ func _hide_a_hatch() -> void:
 	crate.broken.connect(func(_prop: Breakable) -> void: hatch.reveal())
 
 
+## Puts something flat on the floor (drawn under actors), at a position in room pixels.
+func add_to_floor(node: Node2D, local_pos: Vector2) -> void:
+	node.position = local_pos
+	floor_layer.add_child(node)
+
+
 ## Puts a barrel or crate into the room after it was built, at a position in
 ## room pixels, and tells the path grid about it.
 func add_breakable(scene: PackedScene, local_pos: Vector2) -> Breakable:

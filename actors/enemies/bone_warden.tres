@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="EnemyStats" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://actors/enemies/enemy_stats.gd" id="1"]
+[ext_resource type="SpriteFrames" path="res://actors/enemies/skeleton_frames.tres" id="2"]
+
+[resource]
+script = ExtResource("1")
+display_name = "Bone Warden"
+frames = ExtResource("2")
+sprite_scale = 4.0
+spawn_time = 1.2
+base_hp = 160.0
+base_damage = 15.0
+attack_reach = 34.0
+attack_windup = 0.55
+xp = 50
+speed = 55.0
+knockback_taken = 0.0
+stun_on_hit = false
+hurt_radius = 26.0
+feet_radius = 12.0
+body_height = 30.0
+coin_chance = 1.0
+coins_min = 10
+coins_max = 15
+health_potion_chance = 1.0

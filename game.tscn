@@ -13,6 +13,10 @@
 [ext_resource type="PackedScene" path="res://dungeon/templates/room_template_boss.tscn" id="11"]
 [ext_resource type="PackedScene" path="res://ui/hud.tscn" id="12"]
 [ext_resource type="PackedScene" path="res://actors/enemies/golem.tscn" id="13"]
+[ext_resource type="PackedScene" path="res://actors/enemies/bone_warden.tscn" id="16"]
+[ext_resource type="PackedScene" path="res://actors/enemies/night_mother.tscn" id="17"]
+[ext_resource type="PackedScene" path="res://actors/enemies/ember_skull.tscn" id="18"]
+[ext_resource type="PackedScene" path="res://actors/enemies/floor_master.tscn" id="19"]
 [ext_resource type="PackedScene" path="res://ui/pause_menu.tscn" id="14"]
 [ext_resource type="PackedScene" path="res://ui/result_screen.tscn" id="15"]
 
@@ -26,7 +30,7 @@ script = ExtResource("2")
 start_template = ExtResource("5")
 combat_templates = Array[PackedScene]([ExtResource("6"), ExtResource("7"), ExtResource("8"), ExtResource("9"), ExtResource("10")])
 boss_template = ExtResource("11")
-bosses = Array[PackedScene]([ExtResource("13")])
+bosses = Array[PackedScene]([ExtResource("16"), ExtResource("17"), ExtResource("13"), ExtResource("18"), ExtResource("19")])
 
 [node name="Player" parent="." instance=ExtResource("3")]
 

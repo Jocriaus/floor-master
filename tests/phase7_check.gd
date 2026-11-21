@@ -135,6 +135,10 @@ func _game_checks() -> void:
 	var game: Node2D = load("res://game.tscn").instantiate()
 	add_child(game)
 	await _frames(5)
+	# this check is about the Golem, which now guards floor 3: put it on every floor here
+	game.dungeon.bosses.assign([load("res://actors/enemies/golem.tscn")])
+	game.start_floor()
+	await _frames(5)
 	var player: Player = game.player
 	var hud: Control = game.get_node("HUD/Hud")
 	player.hurtbox.invulnerable = true

@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="EnemyStats" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://actors/enemies/enemy_stats.gd" id="1"]
+[ext_resource type="SpriteFrames" path="res://actors/enemies/bat_frames.tres" id="2"]
+
+[resource]
+script = ExtResource("1")
+display_name = "Night Mother"
+frames = ExtResource("2")
+sprite_scale = 5.0
+hover = 6.0
+spawn_time = 1.2
+base_hp = 200.0
+base_damage = 10.0
+attack_reach = 34.0
+attack_windup = 0.5
+xp = 60
+speed = 70.0
+flies = true
+knockback_taken = 0.0
+stun_on_hit = false
+hurt_radius = 30.0
+body_height = 36.0
+coin_chance = 1.0
+coins_min = 10
+coins_max = 15
+health_potion_chance = 1.0
