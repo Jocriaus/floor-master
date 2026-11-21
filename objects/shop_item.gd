@@ -18,6 +18,7 @@ const OFFERS := {
 	Kind.MAX_MANA: {"art": CRYSTAL_ART, "price": 15, "amount": 15},
 }
 const CANNOT_AFFORD := Color(1.0, 0.4, 0.35)
+const SHINE := preload("res://objects/shine_material.tres")
 
 ## Set before the item enters the tree.
 @export var kind := Kind.HEALTH_POTION
@@ -40,6 +41,7 @@ func _ready() -> void:
 		price = offer["price"]
 		sprite.texture = offer["art"]
 	price_label.text = str(price)
+	sprite.material = SHINE
 	body_entered.connect(_on_body_entered)
 	# a slow bob so the goods read as something to take
 	var bob := create_tween().set_loops()

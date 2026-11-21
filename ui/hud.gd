@@ -8,6 +8,7 @@ const LOW_HEALTH := 0.3              # share of health below which the screen ed
 const HEALTH_COLOR := Color(1.0, 1.0, 0.96)
 const LOW_HEALTH_COLOR := Color(1.0, 0.4, 0.35)
 const RELIC_ICON := preload("res://ui/relic_icon.gd")
+const BAR_SHINE := preload("res://ui/bar_shine.gdshader")
 
 @onready var health_bar: TextureProgressBar = %HealthBar
 @onready var health_label: Label = %HealthLabel
@@ -49,6 +50,13 @@ func _ready() -> void:
 	Events.levelled_up.connect(func(level: int) -> void: show_toast("Level %d\nHealth and mana restored" % level))
 	weapon_icon.texture = Weapons.ALL[Run.weapon]["icon"]
 	vignette.material.set_shader_parameter(&"strength", 0.0)
+	# each bar gets its own copy of the glint, started at a different moment
+	var bars: Array[TextureProgressBar] = [health_bar, mana_bar, xp_bar, boss_bar]
+	for i in bars.size():
+		var glint := ShaderMaterial.new()
+		glint.shader = BAR_SHINE
+		glint.set_shader_parameter(&"offset", i * 0.27)
+		bars[i].material = glint
 	_show_relics()
 	_show_key_hints()
 	_on_xp_changed(Run.xp, Run.xp_needed(), Run.level)

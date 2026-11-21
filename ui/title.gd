@@ -2,8 +2,13 @@ extends Control
 ## The first screen: start a run (optionally with a chosen seed), settings, quit.
 
 const GAME := "res://game.tscn"
+const LOGO := preload("res://ui/logo.gdshader")
+const FOG := preload("res://ui/fog.gdshader")
 
 @onready var menu: Control = %Menu
+@onready var logo: Label = $Menu/Name
+
+var fog: ColorRect
 @onready var seed_edit: LineEdit = %SeedEdit
 @onready var new_run_button: Button = %NewRunButton
 @onready var daily_button: Button = %DailyButton
@@ -17,6 +22,7 @@ const GAME := "res://game.tscn"
 
 func _ready() -> void:
 	get_tree().paused = false                   # in case we arrived from the pause menu
+	_dress_up()
 	new_run_button.pressed.connect(_on_new_run_pressed)
 	seed_edit.text_submitted.connect(func(_text: String) -> void: _on_new_run_pressed())
 	daily_button.pressed.connect(_on_daily_pressed)
@@ -36,6 +42,29 @@ func _ready() -> void:
 	records_label.text = _records_text()
 	Music.play(&"title")
 	new_run_button.grab_focus()
+
+
+## The two shaders of this screen: fog over the background, gold on the logo.
+func _dress_up() -> void:
+	fog = ColorRect.new()
+	fog.set_anchors_preset(Control.PRESET_FULL_RECT)
+	fog.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var fog_material := ShaderMaterial.new()
+	fog_material.shader = FOG
+	fog.material = fog_material
+	add_child(fog)
+	move_child(fog, $Background.get_index() + 1)        # over the background, under the menu
+
+	var gold := ShaderMaterial.new()
+	gold.shader = LOGO
+	logo.material = gold
+	# the gradient needs to know where the letters are on the screen; that is
+	# only known once the menu has been laid out, one frame from now
+	await get_tree().process_frame
+	var area := logo.get_global_rect()
+	var screen_height := get_viewport_rect().size.y
+	gold.set_shader_parameter(&"top_y", (area.position.y + area.size.y * 0.2) / screen_height)
+	gold.set_shader_parameter(&"bottom_y", (area.position.y + area.size.y * 0.85) / screen_height)
 
 
 ## A typed seed may be a number or any text; text is turned into a number,

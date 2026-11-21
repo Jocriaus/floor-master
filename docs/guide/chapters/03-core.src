@@ -1,0 +1,235 @@
+@@chapter setup | Build the game | Project setup
+<p class="lede">Before any gameplay, four things are decided once in Project Settings: how the picture is scaled, what the player's buttons are called, which things can collide with which, and which scripts exist globally. All four live in `project.godot`, a text file.</p>
+:::uses Project Settings | stretch mode | texture filter | Input Map | collision layers | autoloads
+
+<h2>Screen: a small picture, scaled up</h2>
+<p>The art was drawn for one room filling a 640 × 360 screen. The game renders at exactly that size and lets Godot enlarge the finished picture to the window.</p>
+<table>
+  <thead><tr><th>Setting</th><th>Value</th><th>Effect</th></tr></thead>
+  <tbody>
+    <tr><td>`display/window/size/viewport_width`, `height`</td><td>640 × 360</td><td>The game's own resolution. Every position in code is in these pixels.</td></tr>
+    <tr><td>`window_width_override`, `height_override`</td><td>1280 × 720</td><td>The window opens at twice that size.</td></tr>
+    <tr><td>`display/window/stretch/mode`</td><td>`viewport`</td><td>Render at 640 × 360, then scale the result. Pixels stay square and equal.</td></tr>
+    <tr><td>`stretch/scale_mode`</td><td>`integer`</td><td>Only scale by whole numbers (2×, 3×), with black bars for the remainder.</td></tr>
+    <tr><td>`rendering/textures/canvas_textures/default_texture_filter`</td><td>Nearest</td><td>No smoothing when a texture is enlarged.</td></tr>
+    <tr><td>`rendering/2d/snap/snap_2d_transforms_to_pixel`</td><td>On</td><td>Sprites sit on whole pixels, so moving things don't shimmer.</td></tr>
+  </tbody>
+</table>
+<table>
+  <thead><tr><th>Stretch mode</th><th>What it does</th><th>Fits</th></tr></thead>
+  <tbody>
+    <tr class="chosen"><td>`viewport` (chosen)</td><td>Renders small, scales the image</td><td>Pixel art that must stay on one pixel grid</td></tr>
+    <tr><td>`canvas_items`</td><td>Renders at window size, scales positions</td><td>High-resolution 2D and UI; rotated pixel art looks smooth, which is wrong here</td></tr>
+    <tr><td>`disabled`</td><td>One game pixel is one screen pixel</td><td>Tools and desktop apps</td></tr>
+  </tbody>
+</table>
+:::gamer
+<p>This is why the game looks like one coherent piece of pixel art even when a weapon rotates: the rotation happens on the small picture, so the result is still made of the same chunky pixels.</p>
+:::
+
+<h2>Input Map: name the action, not the key</h2>
+<p>Code never asks "is W pressed". It asks "is `move_up` pressed", and the Input Map says which keys, mouse buttons, controller buttons and stick directions count as `move_up`.</p>
+<table>
+  <thead><tr><th>Action</th><th>Keyboard and mouse</th><th>Controller</th></tr></thead>
+  <tbody>
+    <tr><td>`move_up`, `move_down`, `move_left`, `move_right`</td><td>W A S D, arrow keys</td><td>Left stick, D-pad</td></tr>
+    <tr><td>`slash`</td><td>Left mouse, J</td><td>X</td></tr>
+    <tr><td>`power_slash`</td><td>Right mouse, K</td><td>Y</td></tr>
+    <tr><td>`dash`</td><td>Space, Shift</td><td>A</td></tr>
+    <tr><td>`use_health_potion`, `use_mana_potion`</td><td>Q, E</td><td>LB, RB</td></tr>
+    <tr><td>`pause`</td><td>Esc</td><td>Start</td></tr>
+  </tbody>
+</table>
+<p>Each action has a deadzone of 0.3, so a stick that doesn't rest exactly at centre does nothing. Movement reads all four directions in one call that returns a vector no longer than 1, which is why walking diagonally is not faster:</p>
+```gdscript
+var input := Input.get_vector("move_left", "move_right", "move_up", "move_down")
+```
+:::backend
+<p>The Input Map is a routing table. Actions are route names, bound events are the paths that reach them. Handlers depend on the name, so rebinding a key (the <a href="#menus">settings screen</a> does this at runtime) touches no gameplay code.</p>
+:::
+
+<h2>Collision layers: who can touch whom</h2>
+<p>Every physics object is <i>on</i> some layers and <i>looks at</i> others (its mask). A pair interacts when one's mask includes a layer the other is on. Naming the layers in Project Settings makes the checkboxes in the Inspector readable.</p>
+<table>
+  <thead><tr><th>Layer</th><th>Name</th><th>On it</th><th>Looked at by</th></tr></thead>
+  <tbody>
+    <tr><td class="num">1</td><td>world</td><td>Walls, solid furniture, locked doors</td><td>Player, walking enemies, thrown bones</td></tr>
+    <tr><td class="num">2</td><td>player</td><td>The player's body</td><td>Room triggers, pickups, shop goods, stairs</td></tr>
+    <tr><td class="num">3</td><td>enemy</td><td>Enemy bodies</td><td>Nothing: the player walks through enemies</td></tr>
+    <tr><td class="num">4</td><td>player_hurtbox</td><td>The area where the player can be hit</td><td>Enemy attacks, projectiles, fire patches</td></tr>
+    <tr><td class="num">5</td><td>enemy_hurtbox</td><td>The area where an enemy, barrel or chest can be hit</td><td>The player's weapon and power slash</td></tr>
+    <tr><td class="num">6</td><td>pickup</td><td>Coins and potions</td><td>Nothing</td></tr>
+  </tbody>
+</table>
+:::note
+<p>In scene files and code a layer is a bit, so layer 4 is the number 8 and layer 5 is 16. `collision_mask = 16` means "looks at layer 5 only". The Inspector shows the checkboxes; the files show the sum.</p>
+:::
+:::why
+<p><b>Separate layers for bodies and hurtboxes.</b> A body decides what blocks movement. A hurtbox decides what can be damaged. Keeping them apart let the player walk through enemies (no body collision) while still hitting them (weapon looks at `enemy_hurtbox`), and let a barrel be hit by the same weapon without any special case.</p>
+:::
+
+<h2>Autoloads: the five globals</h2>
+<p>Listed under Project Settings → Globals. Godot creates each at startup, before any scene, in this order:</p>
+<table>
+  <thead><tr><th>Name</th><th>Job</th><th>Chapter</th></tr></thead>
+  <tbody>
+    <tr><td>`Events`</td><td>A list of signals that unrelated systems use to talk</td><td><a href="#hud">HUD</a></td></tr>
+    <tr><td>`Run`</td><td>The state of the current run: seed, floor, level, XP, coins, relics, weapon</td><td><a href="#hud">HUD</a>, <a href="#mechanics">mechanics</a></td></tr>
+    <tr><td>`Save`</td><td>Settings, key bindings, records, the hero's name and colours</td><td><a href="#menus">Menus and saving</a></td></tr>
+    <tr><td>`Sfx`, `Music`</td><td>Play sounds and tracks</td><td><a href="#audio">Sound and music</a></td></tr>
+  </tbody>
+</table>
+:::src autoload/events.gd The whole signal bus: autoload/events.gd
+
+<h2>Importing the art</h2>
+<p>Dropping a PNG into the project folder is all it takes. Godot writes a `.import` file beside it with the import settings and keeps a converted copy in the hidden `.godot/` folder. Because the project-wide filter is Nearest, no per-image setting was needed. The one exception is the font: its `.import` file turns off antialiasing and hinting so the pixel font stays crisp.</p>
+:::try
+<p>Open Project → Project Settings → Display → Window and set the stretch mode to `canvas_items`. Run the game, swing the greataxe, and look at the edges of the rotating weapon: they are now smooth instead of pixelated. Set it back.</p>
+:::
+
+@@chapter player | Build the game | The player
+<p class="lede">The player is one scene: a body that moves and collides, an animated sprite, and a handful of small helper nodes. Its script reads input, moves, attacks, and plays the right animation.</p>
+:::uses CharacterBody2D | move_and_slide() | AnimatedSprite2D | SpriteFrames | AtlasTexture | @export | @onready | Input
+
+<h2>The scene</h2>
+```text actors/player/player.tscn
+Player               [CharacterBody2D]   on layer "player", looks at "world"
+├─ AnimatedSprite2D                      the character, drawn 16 px above the feet
+├─ CollisionShape2D                      a 14 × 8 rectangle at the feet
+├─ Health            [Node]
+├─ Status            [Node]
+├─ Hurtbox           [Area2D]            16 × 28, on layer "player_hurtbox"
+├─ SlashHitbox       [Area2D]            a circle, looks at "enemy_hurtbox", normally switched off
+├─ PowerHitbox       [Area2D]            a larger circle around the player, normally switched off
+├─ PowerRing, SlashFx, Sparkles          three nodes that only draw effects
+```
+<p>The origin of the scene, its (0, 0), is at the character's feet. Everything in this game puts its origin at its base, because <a href="#rooms">drawing order</a> depends on it.</p>
+:::why
+<p><b>The body is only the feet.</b> The collision rectangle is 14 × 8 pixels, far smaller than the 40-pixel-tall character. That lets the player stand in front of a table with their head overlapping it, which is what a three-quarter view should look like. The <i>hurtbox</i> is the full body, so attacks still land where the character appears to be.</p>
+:::
+
+<h2>Movement</h2>
+<p>`CharacterBody2D` is the node for things you move by code that must not pass through walls. You set its `velocity` and call `move_and_slide()`; it moves, stops at obstacles and slides along them.</p>
+:::src actors/player/player.gd#_physics_process
+<p>Reading it top to bottom:</p>
+<ol>
+  <li>Timers count down. `maxf(x - delta, 0.0)` is the idiom for "count down to zero and stop".</li>
+  <li>Mana regenerates; the HUD is only told when the whole number changes.</li>
+  <li>While dashing nothing else happens: the dash moves the player and the function returns.</li>
+  <li>Input becomes a direction. Facing only changes when not mid-attack, so an attack finishes the way it started.</li>
+  <li>Velocity is direction × speed × modifiers, plus any knockback. `move_and_slide()` does the moving.</li>
+  <li>Attacks fire if their cooldown is over. Holding the button repeats.</li>
+  <li>The animation is chosen last, from what just happened.</li>
+</ol>
+<table>
+  <thead><tr><th>Body node</th><th>Moved by</th><th>Use for</th></tr></thead>
+  <tbody>
+    <tr class="chosen"><td>`CharacterBody2D` (chosen)</td><td>Your code, with collision handling</td><td>Players and enemies you steer directly</td></tr>
+    <tr><td>`RigidBody2D`</td><td>The physics engine: forces, mass, bouncing</td><td>Crates that tumble, balls, ragdolls</td></tr>
+    <tr><td>`StaticBody2D`</td><td>Nothing</td><td>Walls and furniture</td></tr>
+    <tr><td>`Area2D`</td><td>Your code, no collision response</td><td>Triggers, hitboxes, pickups</td></tr>
+  </tbody>
+</table>
+:::backend
+<p>`_physics_process(delta)` is called at a fixed 60 times a second. `delta` is the step in seconds (1/60). Anything that should happen "per second" is multiplied by it. `move_and_slide()` is the exception: it reads `velocity`, which is already per second, and applies `delta` itself.</p>
+:::
+
+<h2>Animation: sprite sheets to named animations</h2>
+<p>Each PNG in `assets/player/` is a strip of 64 × 64 frames. An `AnimatedSprite2D` plays animations from a `SpriteFrames` resource, which is a set of named lists of frames. Each frame is an `AtlasTexture`: a rectangle cut out of a larger image.</p>
+<p>You can build a `SpriteFrames` by hand in the editor's SpriteFrames panel. Here a short tool script does it, so adding a sheet is one line in a table:</p>
+:::src tools/build_player_frames.gd
+<p>The script extends `SceneTree`, which lets Godot run it without a scene: `godot --headless --path . --script tools/build_player_frames.gd`. It writes `player_frames.tres`, an ordinary resource you can open and adjust in the editor afterwards.</p>
+:::src actors/player/player.gd#_update_animation,_snap_to_4,_on_animation_finished
+<p>Walking and standing loop. Attack animations do not: when one ends, the sprite emits `animation_finished`, which clears `_slashing` so walking can show again.</p>
+:::note
+<p>The original art had one standing animation, facing the camera, so the character turned to face down every time they stopped. Three more (`idle_left`, `idle_right`, `idle_up`) were made from the standing pose of each walk sheet. The <a href="#art-feel">art chapter</a> shows how.</p>
+:::
+
+<h2>Attacking</h2>
+<p>An attack is a hit shape that exists for a moment. `SlashHitbox` has a circle whose `disabled` flag is normally on. To attack, the script places the circle in front of the player, sets its damage, and switches it on for 0.12 seconds. Anything with an enemy hurtbox inside it is hit once.</p>
+:::src actors/player/player.gd#_slash,_swing
+<ul>
+  <li>The damage is computed from the base value every time (`stats.slash_damage * Run.level * ...`). The Unity prototype multiplied the damage by the level <i>every frame</i>, which made it grow without limit.</li>
+  <li>`set_deferred("disabled", false)` changes the shape after the current physics step. Godot refuses to change physics shapes in the middle of one.</li>
+  <li>`await get_tree().create_timer(...).timeout` pauses <i>this function</i> and lets the rest of the game continue. The function resumes when the timer fires.</li>
+  <li>The numbers (cooldown, radius, offset, delay) come from the held weapon, covered in <a href="#art-feel">art and game feel</a>.</li>
+</ul>
+:::backend
+<p>`await` on a signal is a coroutine, the same idea as `await` on a promise. The difference is that nothing here runs on another thread: the function is parked and resumed by the main loop. If the node is freed while a function is parked, the function never resumes.</p>
+:::
+
+<h2>Tuning lives in a resource</h2>
+:::src actors/player/player_stats.gd
+<p>`@export` makes a variable editable in the Inspector and saved with the file. `@export_group` adds a heading. The player scene points at `player_stats.tres`; open it in the Inspector to change any number without touching code.</p>
+:::try
+<p>Open `actors/player/player_stats.tres`, set <b>Dash Speed</b> to 700 and run the game. Then change the feet rectangle in `player.tscn` to 40 × 40 and try to walk between two pieces of furniture. Undo both.</p>
+:::
+
+@@chapter combat | Build the game | Combat parts
+<p class="lede">Four tiny scripts handle every hit in the game. The player, all ten enemies, five bosses, barrels and the treasure chest are assembled from the same parts, so "can be hit", "can hit" and "can burn" were each written once.</p>
+:::uses Area2D | area_entered | signals | composition | export NodePath
+
+<h2>The four parts</h2>
+<table>
+  <thead><tr><th>Node</th><th>Type</th><th>Job</th></tr></thead>
+  <tbody>
+    <tr><td>`Health`</td><td>`Node`</td><td>Holds hit points. Emits `changed` and `died`.</td></tr>
+    <tr><td>`Hurtbox`</td><td>`Area2D`</td><td>The region where its owner can be hit. Passes hits to a `Health` and effects to a `Status`.</td></tr>
+    <tr><td>`Hitbox`</td><td>`Area2D`</td><td>The region that deals damage to any `Hurtbox` it touches.</td></tr>
+    <tr><td>`Status`</td><td>`Node`</td><td>Lasting effects: burning and slowed.</td></tr>
+  </tbody>
+</table>
+:::src actors/health.gd
+:::src actors/hitbox.gd
+:::src actors/hurtbox.gd
+
+<h2>How one hit travels</h2>
+<ol class="steps">
+  <li>The player's `SlashHitbox` shape is switched on. Its mask looks at layer `enemy_hurtbox`.</li>
+  <li>An enemy's `Hurtbox` is on that layer and overlaps. The engine emits `area_entered` on the hitbox.</li>
+  <li>`Hitbox._on_area_entered` checks the other area is a `Hurtbox` and calls `take_hit`.</li>
+  <li>`take_hit` refuses if the owner cannot be hit right now. Otherwise it emits `hit`, lowers the health, announces the damage for the floating numbers, and applies any effect.</li>
+  <li>The enemy's script, connected to `hit`, flashes white and is pushed back. If health reached zero, `Health` emits `died` and the enemy's script handles dying.</li>
+</ol>
+<p>Neither the hitbox nor the hurtbox knows what a player or an enemy is. The collision layers alone decide who can hit whom.</p>
+:::backend
+<p>This is composition over inheritance, and dependency injection by the editor: `Hurtbox` has `@export var health: Health`, and the scene file wires it to the sibling node. Swap the wiring and the same hurtbox damages something else.</p>
+:::
+
+<h2>Three ways of not being hit</h2>
+<table>
+  <thead><tr><th>Field on `Hurtbox`</th><th>Set by</th><th>Meaning</th></tr></thead>
+  <tbody>
+    <tr><td>`mercy_time`</td><td>The scene (0.6 s for the player, 0 for enemies)</td><td>After a hit, no further hits for this long</td></tr>
+    <tr><td>`dodging`</td><td>The player's dash</td><td>Untouchable for the length of the dash</td></tr>
+    <tr><td>`invulnerable`</td><td>Death, and the automated checks</td><td>Untouchable until cleared</td></tr>
+  </tbody>
+</table>
+:::gamer
+<p>Mercy time is why three enemies touching you at once don't delete your health bar in one frame. It is also why the player blinks after a hit: the blink lasts exactly as long as the protection.</p>
+:::
+
+<h2>Burning and slowed</h2>
+:::src actors/status.gd
+<ul>
+  <li>The node only runs `_physics_process` while an effect is active (`set_physics_process(false)` otherwise). Dozens of idle status nodes cost nothing.</li>
+  <li>Burn damage goes straight to `Health`, past the hurtbox, so mercy time and dashing don't stop a fire that is already burning.</li>
+  <li>A second application doesn't stack: the longer time and the stronger burn win.</li>
+</ul>
+:::note
+<p>The first version lost the last tick of every burn. A 2-second burn ticking every half second should deal four ticks; it dealt three, because the clock ran out on the same frame the fourth tick was due and the "still burning?" test ran first. The fix was the order of two blocks: tick, then count down. An automated check with exact numbers (20 damage expected, 15 found) is what caught it.</p>
+:::
+
+<h2>Alternatives</h2>
+<table>
+  <thead><tr><th>Approach</th><th>How</th><th>Trade-off</th></tr></thead>
+  <tbody>
+    <tr class="chosen"><td>Small nodes composed per scene (chosen)</td><td>`Health`, `Hurtbox`, `Hitbox`, `Status` as children</td><td>Each part is tiny and reusable; wiring is visible in the scene</td></tr>
+    <tr><td>One base class `Actor` with health and damage built in</td><td>Player and Enemy inherit from it (the Unity prototype did this)</td><td>Simple at first; a barrel that can be hit must then also be an "actor"</td></tr>
+    <tr><td>Physics queries each attack</td><td>`intersect_shape()` in code instead of hitbox areas</td><td>No nodes to set up, but shapes are invisible in the editor and harder to tune</td></tr>
+    <tr><td>Groups and duck typing</td><td>`if body.has_method("take_hit")`</td><td>Works, but loses type checking and autocompletion</td></tr>
+  </tbody>
+</table>
+:::try
+<p>Turn on Debug → Visible Collision Shapes and run the game. Attack and watch the weapon's circle appear for a moment. Then open `player.tscn`, select `Hurtbox` and set <b>Mercy Time</b> to 3: you are now untouchable for three seconds after every hit.</p>
+:::

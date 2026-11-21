@@ -39,6 +39,7 @@ bosses = Array[PackedScene]([ExtResource("16"), ExtResource("17"), ExtResource("
 position = Vector2(320, 180)
 
 [node name="HUD" type="CanvasLayer" parent="." unique_id=1036275862]
+layer = 2
 
 [node name="Hud" parent="HUD" unique_id=544604961 instance=ExtResource("12")]
 
@@ -73,3 +74,14 @@ color = Color(0, 0, 0, 1)
 
 [node name="DamageNumbers" type="Node2D" parent="." unique_id=1809738882]
 script = ExtResource("20")
+
+[node name="Lighting" type="CanvasLayer" parent="."]
+
+[node name="Darkness" type="ColorRect" parent="Lighting"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0, 0, 0, 0)

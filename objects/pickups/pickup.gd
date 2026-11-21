@@ -6,6 +6,8 @@ enum Kind { COIN, HEALTH_POTION, MANA_POTION }
 
 const POP_HEIGHT := 14.0
 const POP_TIME := 0.3
+## One material shared by every pickup: the shader staggers the shine by position.
+const SHINE := preload("res://objects/shine_material.tres")
 
 @export var kind := Kind.COIN
 @export var amount := 1
@@ -15,6 +17,7 @@ const POP_TIME := 0.3
 
 func _ready() -> void:
 	body_entered.connect(_on_body_entered)
+	sprite.material = SHINE
 	# hop out of the enemy, and only become collectable once landed
 	monitoring = false
 	var rest_y := sprite.position.y

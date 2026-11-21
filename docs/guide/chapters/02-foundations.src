@@ -1,0 +1,391 @@
+@@chapter mental-model | Foundations | How Godot thinks
+<p class="lede">Godot has four ideas that everything else is made from: nodes, scenes, signals and resources. Learn these four and the rest of the engine is vocabulary.</p>
+
+<h2>1. Nodes: everything is a tree</h2>
+<p>A running Godot game is one tree of nodes. A node has a name, a type, a parent and children. The type decides what it can do: a `Sprite2D` draws a texture, a `CollisionShape2D` defines a shape, a `Timer` counts down, an `AudioStreamPlayer` plays a sound. You don't write a class that does everything. You assemble small nodes and add a script to the one that coordinates them.</p>
+```text The player, as a tree
+Player               [CharacterBody2D]   moves and collides; has player.gd
+├─ AnimatedSprite2D  [AnimatedSprite2D]  draws the walk, idle and attack frames
+├─ CollisionShape2D  [CollisionShape2D]  the body's shape for walls (just the feet)
+├─ Health            [Node]              hp, max_hp, signals; has health.gd
+├─ Status            [Node]              burning, slowed; has status.gd
+├─ Hurtbox           [Area2D]            where the player can be hit
+│  └─ CollisionShape2D
+├─ SlashHitbox       [Area2D]            where the weapon deals damage
+│  └─ CollisionShape2D
+├─ PowerHitbox       [Area2D]            the circle of the power slash
+│  └─ CollisionShape2D
+├─ PowerRing         [Node2D]            draws the burst of the power slash
+├─ SlashFx           [Node2D]            draws the weapon's attack animation
+└─ Sparkles          [Node2D]            twinkles for potions and level-ups
+```
+<p>Children move with their parent. Move the `Player` and its sprite, shapes and hitbox all move. Free the `Player` and they are all freed.</p>
+:::backend
+<p>The node tree is close to the DOM, or to a component tree in React. A node's script is the component's logic. Child nodes are composition. The difference is lifetime: nodes aren't garbage collected. A node lives until something calls `queue_free()` on it or on one of its ancestors.</p>
+:::
+
+<h2>2. Scenes: a saved branch of the tree</h2>
+<p>A scene is a tree of nodes saved to a `.tscn` file. The player above is `player.tscn`. A bat is `bat.tscn`. A whole room is `room.tscn`, and it contains door scenes inside it. Scenes nest. You create copies at runtime by loading the file and calling `instantiate()`.</p>
+```gdscript
+const BAT := preload("res://actors/enemies/bat.tscn")
+
+func spawn_bat(at: Vector2) -> void:
+	var bat := BAT.instantiate()     # make a copy of the scene's tree
+	bat.position = at                # set it up while it's still outside the tree
+	add_child(bat)                   # now it enters the tree and its _ready() runs
+```
+:::backend
+<p>A scene is a class and `instantiate()` is `new`. A scene is also a template you edit visually, so the constructor arguments are the values you set in the Inspector. `preload` is a compile-time import; `load` is a runtime one.</p>
+:::
+
+<h2>3. Signals: how nodes talk without knowing each other</h2>
+<p>A signal is a named event a node can emit. Other nodes connect a function to it. The emitter doesn't know who is listening.</p>
+```gdscript
+# health.gd
+signal died
+
+func damage(amount: float) -> void:
+	hp -= amount
+	if hp <= 0.0:
+		died.emit()
+
+# enemy.gd
+func _ready() -> void:
+	$Health.died.connect(_on_died)
+```
+<p>The rule used throughout this project is <b>call down, signal up</b>. A parent calls functions on its children, because it knows what they are. A child emits signals, because it shouldn't know what its parent is. This keeps every scene reusable: `Health` works on the player, on a bat, on a barrel.</p>
+:::backend
+<p>Signals are an in-process event emitter, the same shape as Node's `EventEmitter` or a C# event. They are synchronous: `emit()` runs every connected function before it returns. There is no queue and no retry. The project also has one global bus, the `Events` autoload, for events that many unrelated systems care about. That one is your message broker, minus the durability.</p>
+:::
+
+<h2>4. Resources: data as files</h2>
+<p>A resource is a data object that can be saved to disk and edited in the Inspector. Textures, sounds, fonts and animations are resources. You can define your own. Enemy stats are one:</p>
+:::src actors/enemies/enemy_stats.gd#L1-29 actors/enemies/enemy_stats.gd (the first fields)
+<p>Each enemy scene points at an `EnemyStats` file such as `bat.tres`. Tuning the bat means editing that file in the Inspector, with no code change. Ten enemies and five bosses in this game share two scripts and differ almost only in these files.</p>
+:::backend
+<p>A custom `Resource` is a typed config object or a DTO, with a free admin UI (the Inspector). One catch: a resource file is loaded once and shared. If two bats modify `stats.base_hp` at runtime, they change it for every bat. Treat resources as read-only config and keep live state on nodes.</p>
+:::
+
+<h2>The frame loop</h2>
+<p>A backend waits for a request. A game runs a loop, about 60 times a second, whether or not anything happened. Each pass, Godot calls two functions on every node that defines them:</p>
+<table>
+  <thead><tr><th>Function</th><th>When</th><th>Use it for</th></tr></thead>
+  <tbody>
+    <tr><td>`_physics_process(delta)`</td><td>Fixed rate, 60 per second by default</td><td>Movement, collisions, anything gameplay depends on</td></tr>
+    <tr><td>`_process(delta)`</td><td>Once per drawn frame, rate varies</td><td>Visual things: camera shake, UI animation</td></tr>
+  </tbody>
+</table>
+<p>`delta` is the time since the last call, in seconds. Multiply speeds by it so the game runs the same on a slow machine: `position += velocity * delta`. Other lifecycle functions fire on events: `_ready()` once when the node and all its children have entered the tree, `_input(event)` for input, `_exit_tree()` on removal.</p>
+:::backend
+<p>Think of `_physics_process` as a handler that is called 60 times a second with no request body. Anything slow inside it drops frames for everyone. You have a budget of about 16 ms for the whole tree. This is why the Unity bug of rescanning the path graph every frame was so costly, and why enemies here recompute their path every 0.4 seconds.</p>
+:::
+:::gamer
+<p>When a game "feels floaty" or "feels tight", much of that is whether movement and hits are resolved on the fixed physics tick, and how many frames pass between pressing a button and seeing the result. This project reads input and moves the player in the same physics tick, so the delay is one frame.</p>
+:::
+
+<h2>Autoloads: the globals</h2>
+<p>An autoload is a node Godot creates at startup and keeps alive across scene changes. You reach it by name from any script. This project has five: `Events` (the signal bus), `Run` (state of the current run), `Save` (settings and records on disk), `Sfx` (sound effects) and `Music`.</p>
+:::backend
+<p>Autoloads are singletons registered in a container at boot. The same warnings apply as in a backend: they are global mutable state, so keep them few and give each a narrow job. `Run` here is session state. `Save` is the repository. `Events` is the bus. `Sfx` and `Music` are services that subscribe to the bus.</p>
+:::
+
+<h2>Where each idea shows up in this project</h2>
+<table>
+  <thead><tr><th>Idea</th><th>Examples in Floor Master</th></tr></thead>
+  <tbody>
+    <tr><td>Node composition</td><td>`Health`, `Hurtbox`, `Hitbox` and `Status` reused on the player, enemies, bosses, barrels and the treasure chest</td></tr>
+    <tr><td>Scenes</td><td>Rooms, each enemy, each prop, each pickup, the HUD, every menu</td></tr>
+    <tr><td>Signals</td><td>`Health.died`, `Room.cleared`, everything on `Events`</td></tr>
+    <tr><td>Resources</td><td>`EnemyStats`, `PlayerStats`, `SpriteFrames`, the UI `Theme`, every texture and sound</td></tr>
+    <tr><td>Autoloads</td><td>`Run`, `Events`, `Save`, `Sfx`, `Music`</td></tr>
+    <tr><td>Groups</td><td>`"player"`, `"blocks_path"`</td></tr>
+  </tbody>
+</table>
+
+@@chapter editor | Foundations | The editor
+<p class="lede">Godot is one download of about 100 MB with no installer and no account. This chapter gets it running and names the panels the rest of the manual refers to.</p>
+
+<h2>Install</h2>
+<ol>
+  <li>Download the current stable Godot 4 (this game was built with 4.7) from <a href="https://godotengine.org/download">godotengine.org/download</a>. Take the standard build. The ".NET" build is only for C#.</li>
+  <li>Unzip it anywhere. Run the executable. This opens the Project Manager.</li>
+  <li>Click <b>Create</b>, choose an empty folder, pick the <b>Compatibility</b> renderer, and create the project.</li>
+</ol>
+:::why
+<p><b>Compatibility renderer.</b> Godot offers three renderers. Forward+ and Mobile target modern 3D. Compatibility uses OpenGL, runs on old laptops and in browsers, and is all a 2D pixel game needs.</p>
+:::
+
+<h2>The panels</h2>
+<table>
+  <thead><tr><th>Panel</th><th>Where</th><th>What it's for</th></tr></thead>
+  <tbody>
+    <tr><td>Scene dock</td><td>Top left</td><td>The node tree of the scene you're editing. Add nodes with <kbd>Ctrl+A</kbd>.</td></tr>
+    <tr><td>FileSystem dock</td><td>Bottom left</td><td>The project folder, `res://`. Drag files from here into the scene or the Inspector.</td></tr>
+    <tr><td>Viewport</td><td>Centre</td><td>The 2D canvas. Switch between <b>2D</b>, <b>Script</b> and others with the tabs at the top.</td></tr>
+    <tr><td>Inspector</td><td>Right</td><td>Properties of the selected node or resource. `@export` variables from your scripts appear here.</td></tr>
+    <tr><td>Node dock</td><td>Right, tab beside Inspector</td><td>The selected node's signals and groups. Double-click a signal to connect it.</td></tr>
+    <tr><td>Bottom panel</td><td>Bottom</td><td>Output (prints and errors), Debugger, Audio (buses), Animation, SpriteFrames, Shader editor.</td></tr>
+  </tbody>
+</table>
+
+<h2>Keys worth learning on day one</h2>
+<table>
+  <thead><tr><th>Key</th><th>Does</th></tr></thead>
+  <tbody>
+    <tr><td><kbd>F5</kbd></td><td>Run the project from its main scene</td></tr>
+    <tr><td><kbd>F6</kbd></td><td>Run the scene you're editing. Use this constantly to test one scene alone.</td></tr>
+    <tr><td><kbd>F8</kbd></td><td>Stop</td></tr>
+    <tr><td><kbd>Ctrl+A</kbd></td><td>Add a child node</td></tr>
+    <tr><td><kbd>Ctrl+S</kbd></td><td>Save the scene</td></tr>
+    <tr><td><kbd>Ctrl+click</kbd> on a name in code</td><td>Jump to its definition or its documentation</td></tr>
+    <tr><td><kbd>F1</kbd></td><td>Search the built-in class reference. It works offline.</td></tr>
+    <tr><td><kbd>Ctrl+Shift+F</kbd></td><td>Search in all files</td></tr>
+  </tbody>
+</table>
+
+<h2>The loop you'll repeat a thousand times</h2>
+<ol>
+  <li>Make a new scene. Pick a root node type that matches the thing (`CharacterBody2D` for an actor, `Area2D` for a pickup, `Control` for UI).</li>
+  <li>Add child nodes. Set their properties in the Inspector.</li>
+  <li>Right-click the root, <b>Attach Script</b>. Write the behaviour.</li>
+  <li>Save the scene. Press <kbd>F6</kbd> to run it alone.</li>
+  <li>Instance it into a bigger scene by dragging the `.tscn` file from the FileSystem dock into the tree.</li>
+</ol>
+:::backend
+<p>Running one scene with <kbd>F6</kbd> is the game equivalent of a unit test harness. A well-made scene runs alone. If a scene only works inside the full game, it has a hidden dependency, the same smell as a class that can't be constructed in a test.</p>
+:::
+
+<h2>While the game runs</h2>
+<ul>
+  <li>The Scene dock gains a <b>Remote</b> tab showing the live tree. Click any node to see and edit its values while the game runs.</li>
+  <li><b>Debug → Visible Collision Shapes</b> draws every hitbox. Turn it on whenever a hit doesn't register.</li>
+  <li>Scripts and scenes you save while the game runs are reloaded live in most cases.</li>
+</ul>
+
+<h2>Files Godot creates</h2>
+<table>
+  <thead><tr><th>File</th><th>What it is</th><th>In git?</th></tr></thead>
+  <tbody>
+    <tr><td>`project.godot`</td><td>Project settings, as readable text</td><td>Yes</td></tr>
+    <tr><td>`*.tscn`, `*.tres`</td><td>Scenes and resources, as readable text</td><td>Yes</td></tr>
+    <tr><td>`*.gd`</td><td>Scripts</td><td>Yes</td></tr>
+    <tr><td>`*.import`</td><td>Import settings for each asset, such as the loop flag on a music file</td><td>Yes</td></tr>
+    <tr><td>`*.gd.uid`</td><td>Stable IDs for scripts (Godot 4.4 and newer)</td><td>Yes</td></tr>
+    <tr><td>`.godot/`</td><td>Cache of imported assets. Rebuilt on open.</td><td>No</td></tr>
+  </tbody>
+</table>
+```ini .gitignore
+.godot/
+/android/
+/build/
+```
+:::backend
+<p>Scenes are text, so they diff and merge. A `.tscn` file reads like an INI file listing nodes and their non-default properties. Reviewing a scene change in a pull request is possible, and reading one is a good way to see what the editor did when you clicked something.</p>
+:::
+
+@@chapter gdscript | Foundations | Learning GDScript
+<p class="lede">GDScript is Godot's own language. It looks like Python, has optional static types like TypeScript, and is built around nodes and signals. A working programmer can read it in an hour and write it comfortably in a week.</p>
+
+<h2>Why GDScript and not C#</h2>
+<table>
+  <thead><tr><th>Option</th><th>For</th><th>Against</th></tr></thead>
+  <tbody>
+    <tr class="chosen"><td>GDScript (chosen)</td><td>Built into the editor, no build step, instant reload, shortest code for node work, every tutorial uses it, works in web exports</td><td>Slower than C# for heavy maths, no interfaces or generics, smaller library ecosystem</td></tr>
+    <tr><td>C#</td><td>Familiar if you know Unity or .NET, faster, full .NET libraries, strong tooling</td><td>Needs the .NET build of Godot and the .NET SDK, longer compile loop, no web export in Godot 4</td></tr>
+    <tr><td>C++ via GDExtension</td><td>Maximum speed</td><td>Far too much ceremony for a 2D game of this size</td></tr>
+  </tbody>
+</table>
+<p>Nothing in this game is CPU-bound. The heaviest work is pathfinding on a 32 × 18 grid, which Godot's built-in `AStarGrid2D` does in native code. GDScript is the right size.</p>
+
+<h2>The language in one screen</h2>
+```gdscript
+class_name Bat                # optional: registers a global type name
+extends Enemy                 # every script extends something; one file = one class
+
+const DIVE_SPEED := 220.0     # := infers the type (float) and locks it
+enum State { CIRCLE, DIVE }   # State.CIRCLE == 0, State.DIVE == 1
+
+signal dived(target: Vector2) # an event this object can emit
+
+@export var dive_chance := 0.3            # editable in the Inspector
+@onready var wings: AudioStreamPlayer2D = $Wings   # resolved when the node is ready
+
+var state: State = State.CIRCLE           # explicit type
+var _timer := 0.0                         # leading underscore = private by convention
+
+func _physics_process(delta: float) -> void:   # called by the engine 60 times a second
+	_timer -= delta
+	match state:
+		State.CIRCLE:
+			if _timer <= 0.0 and randf() < dive_chance:
+				_start_dive()
+		State.DIVE:
+			pass                           # nothing to do; pass is the empty statement
+
+func _start_dive() -> void:
+	state = State.DIVE
+	dived.emit(global_position)
+	await get_tree().create_timer(0.4).timeout   # pause this function for 0.4 s
+	state = State.CIRCLE
+```
+
+:::note
+<p>`Bat` above is a made-up example to show the syntax in one place. The game's real bat has no script of its own: it is the shared `enemy.gd` plus a stats file, as the <a href="#enemies">enemies chapter</a> shows.</p>
+:::
+
+<h2>If you know Python or TypeScript</h2>
+<table>
+  <thead><tr><th>Concept</th><th>Python / TypeScript</th><th>GDScript</th></tr></thead>
+  <tbody>
+    <tr><td>Variable</td><td>`x = 5` / `let x = 5`</td><td>`var x = 5` (dynamic) or `var x := 5` (typed by inference)</td></tr>
+    <tr><td>Typed variable</td><td>`x: int = 5` / `let x: number = 5`</td><td>`var x: int = 5`</td></tr>
+    <tr><td>Constant</td><td>`X = 5` / `const x = 5`</td><td>`const X := 5`</td></tr>
+    <tr><td>Function</td><td>`def f(a: int) -> int:`</td><td>`func f(a: int) -> int:`</td></tr>
+    <tr><td>Default argument</td><td>`def f(a=2)`</td><td>`func f(a := 2)`</td></tr>
+    <tr><td>List</td><td>`list[int]` / `number[]`</td><td>`Array[int]`</td></tr>
+    <tr><td>Map</td><td>`dict` / `Record`</td><td>`Dictionary`, written `{"a": 1}`</td></tr>
+    <tr><td>Loop a range</td><td>`for i in range(10)`</td><td>`for i in 10` or `for i in range(10)`</td></tr>
+    <tr><td>String format</td><td>`f"{name}: {hp}"`</td><td>`"%s: %d" % [name, hp]`</td></tr>
+    <tr><td>Null</td><td>`None` / `null`</td><td>`null`</td></tr>
+    <tr><td>Boolean operators</td><td>`and or not` / `&& || !`</td><td>Both spellings work. Style guide prefers `and or not`.</td></tr>
+    <tr><td>Type check and cast</td><td>`isinstance(x, T)` / `x as T`</td><td>`x is T` and `x as T` (`as` gives `null` if it fails)</td></tr>
+    <tr><td>Lambda</td><td>`lambda x: x * 2` / `x => x * 2`</td><td>`func(x): return x * 2`</td></tr>
+    <tr><td>Switch</td><td>`match` / `switch`</td><td>`match`, no fallthrough, `_` is the default</td></tr>
+    <tr><td>Async wait</td><td>`await coro()`</td><td>`await some_signal` or `await some_func()`</td></tr>
+    <tr><td>Import</td><td>`import x`</td><td>None needed. `class_name` types are global. Files load with `preload("res://...")`.</td></tr>
+    <tr><td>Exceptions</td><td>`try / except`, `try / catch`</td><td><b>None.</b> See below.</td></tr>
+  </tbody>
+</table>
+
+<h2>The parts that are new</h2>
+<h3>One file is one class</h3>
+<p>A `.gd` file is a class body. Variables at the top level are fields. Functions are methods. There's no `class Foo:` line wrapping it. `extends` at the top names the parent class. `class_name` is optional and makes the type available everywhere by name.</p>
+
+<h3>Annotations</h3>
+<table>
+  <thead><tr><th>Annotation</th><th>Meaning</th></tr></thead>
+  <tbody>
+    <tr><td>`@export var speed := 75.0`</td><td>Show this variable in the Inspector and save its value in the scene file. This is how designers tune without code.</td></tr>
+    <tr><td>`@onready var s = $Sprite`</td><td>Run this assignment just before `_ready()`. Needed because child nodes don't exist yet when the script's fields are first initialised.</td></tr>
+    <tr><td>`@export_range(0, 1, 0.05)`</td><td>An export with a slider</td></tr>
+    <tr><td>`@tool`</td><td>Run this script inside the editor too</td></tr>
+  </tbody>
+</table>
+
+<h3>Getting nodes</h3>
+```gdscript
+$Sprite                        # shorthand for get_node("Sprite"): a direct child named Sprite
+$Hurtbox/CollisionShape2D      # a path through children
+%HealthBar                     # a node marked "Access as Unique Name" anywhere in this scene
+get_parent()                   # one level up. Use rarely: children shouldn't depend on parents.
+get_tree().get_first_node_in_group("player")    # look up by group, from anywhere
+```
+
+<h3>Signals</h3>
+```gdscript
+signal hp_changed(hp: float, max_hp: float)     # declare
+
+hp_changed.emit(hp, max_hp)                     # emit
+health.hp_changed.connect(_on_hp_changed)       # connect a method
+health.died.connect(func(): queue_free())       # connect a lambda
+await health.died                               # or pause until it fires
+```
+
+<h3>Properties with setters</h3>
+```gdscript
+var hp := 100.0:
+	set(value):
+		hp = clampf(value, 0.0, max_hp)
+		hp_changed.emit(hp, max_hp)
+```
+<p>Assigning `hp = 50` anywhere now clamps and emits. Use this when a value has rules that must always hold.</p>
+
+<h3>`await` pauses one function, not the game</h3>
+<p>`await` suspends the current function until a signal fires and lets the game keep running. `await get_tree().create_timer(0.4).timeout` is the standard "wait 0.4 seconds".</p>
+:::backend
+<p>It reads like `await` in JavaScript, with one difference that matters: there is no promise and no rejection. If the node is freed while a function is suspended, the function simply never resumes. After any `await`, re-check your assumptions. In this project that looks like `if state == State.DEAD: return` on the line after the wait.</p>
+:::
+
+<h2>Habits to unlearn from backend work</h2>
+<h3>There are no exceptions</h3>
+<p>GDScript has no `try`, `catch` or `throw`. An error in a script prints to the Output panel and the function stops. The game keeps running. Functions that can fail return an `Error` code or `null`, and you check it.</p>
+```gdscript
+var file := FileAccess.open("user://save.json", FileAccess.READ)
+if file == null:
+	push_error("Could not open save: %s" % error_string(FileAccess.get_open_error()))
+	return
+```
+<p>`push_error()` and `push_warning()` log with a stack trace. `assert(condition, "message")` halts in debug builds and is removed in release builds. Use it for things that must be true if your code is correct.</p>
+
+<h3>Memory: two kinds of object</h3>
+<table>
+  <thead><tr><th>Kind</th><th>Examples</th><th>Freed when</th></tr></thead>
+  <tbody>
+    <tr><td>`RefCounted`</td><td>Resources, `RandomNumberGenerator`, `AStarGrid2D`, your `DungeonGenerator`</td><td>The last reference goes away. Automatic.</td></tr>
+    <tr><td>`Node`</td><td>Everything in the scene tree</td><td>You call `queue_free()`, or its parent is freed</td></tr>
+  </tbody>
+</table>
+<p>A variable can therefore point at a node that has been freed. Check with `is_instance_valid(node)` before using a reference you kept across frames, such as an enemy's target.</p>
+
+<h3>Numbers</h3>
+<ul>
+  <li>`5 / 2` is `2`. Integer division when both sides are integers. Write `5 / 2.0` for `2.5`.</li>
+  <li>`float` is 64-bit in scripts. `Vector2` components are 32-bit.</li>
+  <li>`JSON.parse_string` turns every number into a `float`. Cast with `int()` when you load a save file.</li>
+</ul>
+
+<h3>Names that are already taken</h3>
+<p>`seed`, `floor`, `exp`, `min`, `max`, `sign`, `range`, `str` and `print` are built-in functions. Naming a variable the same shadows the function and triggers a warning. This project uses `run_seed`, `floor_num` and `xp` for that reason.</p>
+
+<h3>No interfaces, no generics</h3>
+<p>You get single inheritance and duck typing. To ask "can this thing take damage?", this project checks for a type (`if area is Hurtbox`) because the `Hurtbox` node is the interface. The alternative is `if body.has_method("take_hit")`, which works but loses autocomplete and type checks.</p>
+
+<h2>Use static types everywhere</h2>
+<p>Types are optional. Use them anyway. Typed code gets autocomplete, catches mistakes while you type, and runs faster. In <b>Project Settings → Debug → GDScript</b>, set <b>Untyped Declaration</b> to Warn. The editor will then flag every variable without a type.</p>
+```gdscript
+var enemies = []                    # untyped: anything goes, errors appear at runtime
+var enemies: Array[Enemy] = []      # typed: the editor rejects enemies.append("bat")
+```
+
+<h2>Style</h2>
+<table>
+  <thead><tr><th>Thing</th><th>Style</th><th>Example</th></tr></thead>
+  <tbody>
+    <tr><td>Files and folders</td><td>snake_case</td><td>`dungeon_generator.gd`</td></tr>
+    <tr><td>Classes and node names</td><td>PascalCase</td><td>`DungeonGenerator`, `SlashHitbox`</td></tr>
+    <tr><td>Variables and functions</td><td>snake_case</td><td>`max_hp`, `take_hit()`</td></tr>
+    <tr><td>Constants and enum values</td><td>CONSTANT_CASE</td><td>`SLASH_COOLDOWN`, `State.CHASE`</td></tr>
+    <tr><td>Signals</td><td>snake_case, past tense</td><td>`died`, `room_cleared`</td></tr>
+    <tr><td>Signal handlers</td><td>`_on_` + source + signal</td><td>`_on_health_died`</td></tr>
+    <tr><td>Indentation</td><td>Tabs</td><td></td></tr>
+  </tbody>
+</table>
+<p>Order inside a script: `class_name`, `extends`, signals, enums, constants, `@export` variables, public variables, private variables, `@onready` variables, built-in callbacks (`_ready`, `_process`), public methods, private methods.</p>
+
+<h2>A learning path that takes about two weeks of evenings</h2>
+<ol>
+  <li><b>Learn GDScript From Zero</b> (GDQuest). A free interactive course that runs in the browser. Do all of it. About 5 hours. <a href="https://gdquest.github.io/learn-gdscript/">gdquest.github.io/learn-gdscript</a></li>
+  <li><b>"Your first 2D game"</b> in the official docs. A complete tiny game in an evening. It teaches the editor loop from the previous chapter. <a href="https://docs.godotengine.org/en/stable/getting_started/first_2d_game/index.html">docs.godotengine.org</a></li>
+  <li><b>The GDScript reference and style guide</b> in the official docs. Skim once, then use it as a lookup.</li>
+  <li><b>This manual, chapter by chapter.</b> Type the code instead of pasting it for the first few chapters. Do each "Try it".</li>
+  <li><b>Read the class reference as you go.</b> <kbd>Ctrl+click</kbd> any class name in the script editor. Every node type has a page listing its properties, methods and signals. This habit replaces most web searches.</li>
+</ol>
+:::try
+<p>Open any script, type `var v := Vector2(3, 4)` and on the next line type `v.` and wait. The autocomplete list is the fastest way to discover what a type can do. Then <kbd>Ctrl+click</kbd> on `Vector2` and read the method list: `length()`, `normalized()`, `distance_to()`, `direction_to()`, `move_toward()`. Those five cover most of the maths in this game.</p>
+:::
+
+<h2>The maths you'll use</h2>
+<table>
+  <thead><tr><th>Need</th><th>Code</th></tr></thead>
+  <tbody>
+    <tr><td>Direction from A to B, length 1</td><td>`a.direction_to(b)`</td></tr>
+    <tr><td>Distance</td><td>`a.distance_to(b)`</td></tr>
+    <tr><td>Move a value toward a target at a fixed rate</td><td>`move_toward(value, target, rate * delta)`</td></tr>
+    <tr><td>Clamp</td><td>`clampf(x, 0.0, 1.0)`, `clampi(n, 0, 31)`</td></tr>
+    <tr><td>Blend between two values</td><td>`lerpf(a, b, t)`</td></tr>
+    <tr><td>Random float 0–1, random int in range</td><td>`rng.randf()`, `rng.randi_range(1, 6)`</td></tr>
+    <tr><td>Full circle in radians</td><td>`TAU`</td></tr>
+    <tr><td>A grid cell</td><td>`Vector2i(x, y)`, with `Vector2i.UP`, `.RIGHT`, `.DOWN`, `.LEFT`</td></tr>
+  </tbody>
+</table>
+<p>In Godot's 2D, <b>Y grows downward</b>. `Vector2.UP` is `(0, -1)`. A room one cell "north" has a smaller Y.</p>

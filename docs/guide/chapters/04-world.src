@@ -1,0 +1,243 @@
+@@chapter rooms | Build the game | Rooms and doors
+<p class="lede">A room is one scene, exactly one screen large. It holds a background image, walls, four doorways, a layer for furniture and actors, and a grid for pathfinding. What goes in the room comes from a template: a list of spots where one of several things appears at random.</p>
+:::uses Scenes inside scenes | Marker2D | PackedScene | y_sort_enabled | z_index | StaticBody2D | Area2D trigger | region_rect | _draw()
+
+<h2>The room scene</h2>
+```text dungeon/room.tscn
+Room        [Node2D]        room.gd; y-sort on
+├─ Background [Sprite2D]    the room image, z -10
+├─ Floor      [Node2D]      rugs, hatches, fire patches: flat things, z -5
+├─ Walls      [StaticBody2D] eight rectangles, leaving a gap on each side
+├─ Doors      [Node2D]      North, East, South, West: four Door nodes
+├─ Sorted     [Node2D]      furniture, enemies, pickups; y-sort on
+├─ FrontWalls [Node2D]      the parts of the wall drawn over actors, z 10
+└─ Trigger    [Area2D]      the inside of the room; looks at "player"
+```
+
+<h2>Templates: where things may appear</h2>
+<p>The Unity prototype had seven room layouts. Each was a list of spawners: an empty object at a position, with a list of prefabs to choose from at random. Two Node.js scripts in `tools/` read those Unity files and wrote the positions and option lists to JSON; `tools/build_rooms.gd` then built Godot scenes from the JSON. So the layouts are the original ones, converted, not retyped.</p>
+<p>In Godot a spawner is a `Marker2D` (a node that is only a position) with this script:</p>
+:::src dungeon/spawn_point.gd
+<p>A `PackedScene` is a scene file held as a value. `@export var options: Array[PackedScene]` shows up in the Inspector as a list you can drag scenes into. Listing a scene twice doubles its chance, which is how the Unity lists expressed weights.</p>
+:::src dungeon/room.gd#_fill_from_template
+<ul>
+  <li>The template is instantiated only to read its spawn points, then freed. Enemy points are kept for later; prop points are replaced by a prop at once.</li>
+  <li>Furniture that would block a doorway is dropped, as is a painting that would hang across one.</li>
+  <li>Boss rooms get no solid furniture at all: the first boss was too wide for the gaps and got stuck in testing.</li>
+  <li>`point.pick(rng)` uses the room's own random generator, which is what makes a seed repeatable (see <a href="#generator">the map generator</a>).</li>
+</ul>
+
+<h2>Drawing order: Y-sort</h2>
+<p>In a three-quarter view, whatever stands lower on the screen is nearer the camera and must be drawn on top. Godot does this when a parent has `y_sort_enabled`: its children are drawn in order of their Y position.</p>
+<ul>
+  <li>Every prop and actor has its origin at its base (the feet, the bottom of a barrel). The prop builder shifts each sprite up by half its height so this holds.</li>
+  <li>Y-sort only compares siblings, unless the parents have it on too. The player is a child of `Game` while furniture is a child of `Game/Dungeon/Room/Sorted`. Because <i>every</i> node on that chain has `y_sort_enabled`, they are sorted together as if they were siblings.</li>
+  <li>Things that must never be sorted use `z_index` instead: the background at -10, rugs at -5, the front wall strips at 10.</li>
+</ul>
+:::note
+<p>Tables caused a visible bug late in the project. A prop's collider normally covers only the bottom 60% of its art, so the player can stand "behind" a barrel and be partly hidden. The three tables are 195 pixels tall and seen from above; with a 60% collider the player could walk into the top part and end up drawn <i>under the tabletop</i>. Tables now have a collider over their whole surface. The rule: an upright object is solid at its base, a flat object is solid all over.</p>
+:::
+
+<h2>Doors made from the room image</h2>
+<p>The room art has no door openings: every wall is solid brick. A door is built from what the art does have:</p>
+:::src dungeon/door.gd#top
+<ul>
+  <li><b>Open:</b> a strip of floor, cut out of the same room image with `region_rect`, is drawn over the wall. The wall's collision has a gap there already.</li>
+  <li><b>Wall:</b> the strip is hidden and a small `StaticBody2D` fills the gap.</li>
+  <li><b>Locked:</b> the strip shows, the blocker is on, and iron bars are drawn in code.</li>
+</ul>
+:::src dungeon/door.gd#set_mode,_draw
+<p>`var mode := Mode.WALL: set = set_mode` is a property with a setter: assigning `door.mode = Door.Mode.LOCKED` runs `set_mode`, which updates the visuals. `_draw()` is called by Godot when the node needs painting; `queue_redraw()` asks for that.</p>
+
+<h2>Locking the player in</h2>
+<p>The `Trigger` area covers the inside of the room. When the player's body enters it, the room announces itself and, the first time, starts the fight:</p>
+:::src dungeon/room.gd#_on_trigger_body_entered,start_fight,lock_doors,unlock_doors,mark_cleared
+:::note
+<p>`start_fight.call_deferred(body)` matters. `body_entered` is emitted in the middle of the physics step, and Godot does not allow adding physics bodies or switching collision shapes at that moment. `call_deferred` runs the call once the step is over. If you see the error "Can't change this state while flushing queries", this is the fix.</p>
+:::
+:::gamer
+<p>The trigger is 36 pixels inside the walls, not at the doorway. By the time the doors lock you are fully in the room, so a door never closes on top of you.</p>
+:::
+
+<h2>Alternatives</h2>
+<table>
+  <thead><tr><th>Approach</th><th>How</th><th>Trade-off</th></tr></thead>
+  <tbody>
+    <tr class="chosen"><td>One image per room, props as scenes (chosen)</td><td>The Unity art is whole-room images</td><td>Uses the art as it is; rooms are all one size and shape</td></tr>
+    <tr><td>`TileMapLayer`</td><td>Rooms painted from a tileset</td><td>The standard choice for new projects: any room shape, built-in collision and navigation per tile. Needs tile art, which this project did not have.</td></tr>
+    <tr><td>Change scene per room</td><td>Each room is its own scene, swapped on exit</td><td>Simple, but no sliding camera and the player must be carried across by hand</td></tr>
+    <tr><td>`NavigationRegion2D`</td><td>A walkable polygon per room, agents steer on it</td><td>Smoother paths; more setup than a grid for rooms this simple</td></tr>
+  </tbody>
+</table>
+:::try
+<p>Open `dungeon/templates/room_template_1.tscn`. Select a spawn point and look at <b>Options</b> in the Inspector. Add `objects/props/barrel.tscn` to the list three more times, run `game.tscn` a few times, and count barrels.</p>
+:::
+
+@@chapter generator | Build the game | The map generator
+<p class="lede">Each floor is a set of rooms on a grid, grown outward from the start. The generator is plain data in, plain data out: it knows nothing about nodes, scenes or art. A second script turns its result into rooms on screen.</p>
+:::uses RandomNumberGenerator | hash() | Dictionary | Vector2i | static func | RefCounted | Camera2D | Tween | _draw()
+
+<h2>What it produces</h2>
+<p>A `Dictionary` from grid cell to room data. A cell is a `Vector2i` (a pair of integers); the start room is at (0, 0).</p>
+```text Layout for one seed (S start, B boss, T treasure, $ shop)
+        [ ]─[T]
+         │
+[$]─[ ]─[S]─[ ]─[ ]
+             │
+            [ ]─[ ]─[B]
+```
+:::src dungeon/dungeon_generator.gd
+
+<h2>How it works</h2>
+<ol class="steps">
+  <li><b>Seed.</b> A new random generator is seeded with `hash([run_seed, floor_num])`. Same run seed and floor, same sequence of "random" numbers, same map.</li>
+  <li><b>Grow.</b> Starting from (0, 0), take a room from a queue and try its four neighbours. A neighbour is added only if it is empty, would touch at most one existing room, and a coin flip says yes. The "at most one" rule is what makes corridors and branches instead of a solid block.</li>
+  <li><b>Measure.</b> A breadth-first walk from the start gives every room its distance in rooms.</li>
+  <li><b>Assign.</b> Dead ends (rooms with one neighbour) are sorted farthest first. The farthest becomes the boss room, two others the treasure room and the shop. If there are fewer than three dead ends, or the boss would be closer than 3 rooms, this layout is thrown away.</li>
+  <li><b>Retry.</b> Up to 50 attempts with the same generator, which continues its sequence, so retries are deterministic too.</li>
+  <li><b>Doors.</b> Each room's `mask` gets one bit per neighbour: north 1, east 2, south 4, west 8. A room with doors north and west has mask 9.</li>
+</ol>
+:::backend
+<p>`static func` and no nodes make this a pure function, which is why it could be tested hard: one check generates 1,500 layouts (300 seeds on each of 5 floors) and asserts every rule above in under a second. Keep generation, rules and scoring as plain data and they stay as testable as any backend code.</p>
+:::
+:::why
+<p><b>Bit masks for doors.</b> Four booleans would work. A mask is one integer, compares in one operation (`mask &amp; bit`), and the same constants name directions everywhere: `DungeonGenerator.DIRS[bit]` is the step for that side, `OPPOSITE[bit]` the side facing it.</p>
+:::
+
+<h2>Seeds that survive play order</h2>
+<p>If one random generator furnished the rooms in the order you visited them, going left first would change what is in the room on the right. So every room gets its own generator, seeded from the run seed, the floor and its cell:</p>
+:::src dungeon/dungeon_builder.gd#build
+<p>Rooms are placed 640 × 360 apart, edge to edge, so the whole floor exists at once and the player simply walks from one to the next.</p>
+:::gamer
+<p>This is what makes "same dungeon" on the result screen and the daily run possible: a seed is a complete description of a run's maps, furniture and enemies. Type the same word into the seed box as a friend and you both get the same dungeon.</p>
+:::
+
+<h2>The camera moves a screen at a time</h2>
+:::src game.gd#_physics_process,_camera_target,_slide_camera_to
+<p>The camera is not a child of the player. Each physics step the game works out which cell the player's feet are in; when that changes, a `Tween` slides the camera to the middle of the new room in a quarter of a second. A tween animates a property from its current value to a target; `set_trans` and `set_ease` shape the motion.</p>
+
+<h2>The minimap draws itself</h2>
+:::src ui/minimap.gd
+<p>The minimap is a `Control` with no children. It listens to two signals on the `Events` bus, remembers which cells were visited, and paints rectangles in `_draw()`. It never asks the dungeon anything: the layout arrives with the `floor_started` signal.</p>
+
+<h2>Alternatives</h2>
+<table>
+  <thead><tr><th>Generator</th><th>Result</th><th>Notes</th></tr></thead>
+  <tbody>
+    <tr class="chosen"><td>Growth on a grid with a neighbour limit (chosen)</td><td>Branching floors of same-size rooms</td><td>About 100 lines; easy to add rules such as "boss far away"</td></tr>
+    <tr><td>Random walk ("drunkard")</td><td>Winding paths, many loops</td><td>Even simpler; hard to guarantee dead ends for special rooms</td></tr>
+    <tr><td>Binary space partitioning</td><td>Rooms of different sizes joined by corridors</td><td>Suits tile maps, not one-screen rooms</td></tr>
+    <tr><td>Hand-made floors chosen at random</td><td>Fully designed maps</td><td>Best pacing, least variety; common for boss floors</td></tr>
+  </tbody>
+</table>
+:::try
+<p>In `_grow`, change `_neighbour_count(rooms, next) &gt; 1` to `&gt; 2` and run `game.tscn` a few times while watching the minimap: floors become blobs with loops. Then run the check, `godot --headless --path . res://tests/phase4_check.tscn`, and read which rule now fails.</p>
+:::
+
+@@chapter enemies | Build the game | Enemies
+<p class="lede">Ten kinds of enemy share one scene and, with one exception, one script. What makes a bat a bat is a data file. This chapter covers that file, the small state machine that drives every enemy, how walkers find their way, and how a room decides what to spawn.</p>
+:::uses Custom Resource | inherited scenes | enum and match | AStarGrid2D | canvas item shader | ShaderMaterial | Tween | virtual functions
+
+<h2>One scene, many stats files</h2>
+```text actors/enemies/enemy.tscn
+Enemy        [CharacterBody2D]  enemy.gd; on layer "enemy", looks at "world"
+├─ AnimatedSprite2D
+├─ CollisionShape2D             a circle at the feet
+├─ Health, Status
+├─ Hurtbox   [Area2D]           on "enemy_hurtbox"
+└─ AttackArea [Area2D]          looks at "player_hurtbox"
+```
+<p>`bat.tscn` is an <b>inherited scene</b>: it says "the same as `enemy.tscn`, but with `stats` set to `bat.tres`". The whole file is nine lines.</p>
+:::src actors/enemies/bat.tscn
+:::src actors/enemies/enemy_stats.gd
+:::src actors/enemies/skull_fire.tres One enemy as data: actors/enemies/skull_fire.tres
+<p>At start-up each enemy reads its stats and builds its shapes from them:</p>
+:::src actors/enemies/enemy.gd#_apply_stats
+:::backend
+<p>A `.tres` file is a serialized object of your class. Godot loads each one once and shares it, like a cached config row. That is why enemies never write to `stats`: a change would affect every bat. Live values (current health, cooldown) are variables on the node.</p>
+:::
+<table>
+  <thead><tr><th>Enemy</th><th>Art reused from</th><th>What its data changes</th></tr></thead>
+  <tbody>
+    <tr><td>Bat, Skeleton, Skull Fire</td><td>Their own</td><td>The Unity numbers; the bat flies, the skull fire burns</td></tr>
+    <tr><td>Bat Swarm</td><td>Bat, smaller</td><td>Weak, fast, four for the cost of one</td></tr>
+    <tr><td>Ember Bat</td><td>Bat, with an orange glow</td><td>Its bite burns</td></tr>
+    <tr><td>Wisp</td><td>Skull Fire, tinted blue</td><td>Flies, weaves from side to side, slows</td></tr>
+    <tr><td>Golemling</td><td>Golem, half size</td><td>Slow, tough, hard to push</td></tr>
+    <tr><td>Bone Thrower</td><td>Skeleton, tinted blue</td><td>The one with its own script: keeps away and throws</td></tr>
+    <tr><td>Mimic, Haunted Armour</td><td>The chest and the knight statue</td><td>Start out still, looking like furniture</td></tr>
+  </tbody>
+</table>
+
+<h2>The state machine</h2>
+<p>An enemy is always in exactly one state. An `enum` names them and a `match` in the physics step runs the code for the current one.</p>
+:::src actors/enemies/enemy.gd#_physics_process
+<table>
+  <thead><tr><th>State</th><th>Does</th><th>Leaves when</th></tr></thead>
+  <tbody>
+    <tr><td>`SPAWNING`</td><td>Fades in, harmless</td><td>Its time runs out</td></tr>
+    <tr><td>`DORMANT`</td><td>Stands still, disguised</td><td>Player near, hit, or 6 s pass</td></tr>
+    <tr><td>`CHASING`</td><td>Moves toward the player; holds still if in reach</td><td>In reach and ready: wind up</td></tr>
+    <tr><td>`WINDING_UP`</td><td>Stands still, glows red</td><td>Time runs out: strike</td></tr>
+    <tr><td>`STUNNED`</td><td>Slides from knockback</td><td>0.18 s pass</td></tr>
+    <tr><td>`SPECIAL`</td><td>Whatever a boss script says</td><td>The boss script decides</td></tr>
+    <tr><td>`DEAD`</td><td>Fades out, then frees itself</td><td>Never</td></tr>
+  </tbody>
+</table>
+:::src actors/enemies/enemy.gd#_chase,_start_windup,_strike
+:::gamer
+<p>The wind-up is the most important design change from the Unity prototype, where touching an enemy hurt instantly. Here an enemy in reach stops and glows for a third of a second before the hit lands, and the hit only lands if you are still in reach. That gap is what makes dodging a skill. Hitting an enemy during its wind-up interrupts it.</p>
+:::
+
+<h2>Finding the way: AStarGrid2D</h2>
+<p>Each room keeps a grid of 32 × 18 cells, 20 pixels each. A cell is solid if a wall or a solid prop covers it. `AStarGrid2D` is Godot's built-in shortest-path search on such a grid.</p>
+:::src dungeon/room.gd#_build_path_grid,find_path,to_grid
+:::src actors/enemies/enemy.gd#_chase_direction
+<ul>
+  <li>The grid is built once per room, and rebuilt only when a barrel or crate is smashed. The Unity prototype rescanned its path graph <i>every frame</i>.</li>
+  <li>An enemy asks for a new path every 0.4 seconds, not every frame. Each starts at a random point in that interval so a group's searches are spread over several frames.</li>
+  <li>The path is a list of cell centres. The enemy walks to the next one and, on the last stretch or when no path exists, straight at the player.</li>
+  <li>Flyers skip all of this and go straight, optionally weaving. They have no collision with furniture; the room clamps them inside its walls.</li>
+</ul>
+<table>
+  <thead><tr><th>Pathfinding</th><th>Fits</th><th>Notes</th></tr></thead>
+  <tbody>
+    <tr class="chosen"><td>`AStarGrid2D` (chosen)</td><td>Rooms that are naturally a grid</td><td>A few lines; paths run through cell centres, so movement is slightly blocky</td></tr>
+    <tr><td>`NavigationAgent2D` on a navigation polygon</td><td>Irregular spaces, smooth paths, crowd avoidance</td><td>The usual choice with tile maps; more to set up and to rebuild when props break</td></tr>
+    <tr><td>No pathfinding, steer straight</td><td>Open arenas, flyers</td><td>What the flyers do; walkers would get stuck on tables</td></tr>
+  </tbody>
+</table>
+
+<h2>Being hit: flash, knockback, death</h2>
+:::src actors/hit_flash.gdshader
+<p>A shader is a small program that runs on the graphics card for every pixel of a sprite. This one blends the texture toward a flat colour by `amount`. Flashing an enemy white is setting `amount` to 1 and tweening it back to 0. The same shader later gained a lasting glow (for the ember bat) and a recolouring step (for the player's colour schemes).</p>
+:::src actors/enemies/enemy.gd#_set_flash,_on_hit,_on_died
+:::note
+<p>Each enemy creates its <i>own</i> `ShaderMaterial` in code. A material set in the scene file would be shared by every instance, and hitting one bat would flash them all.</p>
+:::
+
+<h2>The one enemy with its own script</h2>
+<p>`Enemy` calls `_chase()` and `_strike()` on itself. A script that extends `Enemy` can replace either. The bone thrower replaces both:</p>
+:::src actors/enemies/ranged_enemy.gd
+:::src actors/enemies/projectile.gd
+:::note
+<p>The projectile is an `Area2D` that must notice walls. Its scene first had `monitorable = false` (nothing needs to detect <i>it</i>), and bones flew straight through walls: in Godot's 2D physics an area that is not monitorable does not report overlaps with static bodies. Removing that one line fixed it. An isolated test scene, a wall and a bone and nothing else, found the cause in a minute.</p>
+:::
+
+<h2>What a room spawns: a threat budget</h2>
+<p>Every enemy has a `threat` cost in its stats. A room gets a budget that grows with the floor and spends it on enemies from that floor's list.</p>
+:::src dungeon/enemy_pools.gd
+:::src dungeon/room.gd#_spawn_enemies,spawn_enemy,_pick_spawn_points
+<ul>
+  <li>Floor 1 has a budget of 4 to 5.5: three or four simple enemies. Floor 5 has 10 to 11.5, spent on heavier ones.</li>
+  <li>A weighted pick: each entry has a weight, a random number up to the total is drawn, and entries are walked until it is used up.</li>
+  <li>`stats_of` reads an enemy's stats out of the scene file's data without creating the enemy, and remembers the answer.</li>
+  <li>Any single enemy may come as an <b>elite</b> (bigger, golden, 2.5× health, 1.3× damage, triple XP) at twice the cost.</li>
+  <li>Spawn points far from the player are used first.</li>
+</ul>
+:::gamer
+<p>Disguised enemies raised a design problem: doors stay locked until everything is dead, so a mimic you never find would trap you. Two rules prevent it. A disguise drops by itself after 6 seconds, and when only disguised enemies are left in a room they all reveal themselves at once.</p>
+:::
+:::try
+<p>Open `actors/enemies/bat.tres` and set <b>Flies</b> off: bats now walk around furniture. Then duplicate `skeleton.tres` and `skeleton.tscn`, give the copy a red <b>Tint</b>, 100 base HP and a threat of 3, add it to floor 1 in `enemy_pools.gd`, and meet your own enemy.</p>
+:::

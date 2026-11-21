@@ -1,0 +1,74 @@
+
+<div class="pager" id="pager"></div>
+</main>
+</div>
+
+<script>window.Prism = window.Prism || {}; window.Prism.manual = true;</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-gdscript.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-python.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-typescript.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-json.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-bash.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-ini.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-yaml.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-c.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-glsl.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-lua.min.js"></script>
+<script>
+(function () {
+  var chapters = Array.prototype.slice.call(document.querySelectorAll('.chapter'));
+  var nav = document.getElementById('toc-nav');
+  var toc = document.getElementById('toc');
+  var pager = document.getElementById('pager');
+  var byId = {};
+  var lastPart = null;
+  chapters.forEach(function (ch, i) {
+    byId[ch.id] = i;
+    var part = ch.getAttribute('data-part');
+    if (part !== lastPart) {
+      var p = document.createElement('div'); p.className = 'part'; p.textContent = part; nav.appendChild(p); lastPart = part;
+    }
+    var a = document.createElement('a'); a.href = '#' + ch.id; a.textContent = ch.getAttribute('data-title'); a.id = 'nav-' + ch.id; nav.appendChild(a);
+  });
+  document.documentElement.classList.add('js');
+  var narrow = window.matchMedia('(max-width: 900px)');
+  function syncToc() { toc.open = !narrow.matches; }
+  syncToc();
+  if (narrow.addEventListener) narrow.addEventListener('change', syncToc);
+
+  function show(id, scroll) {
+    if (byId[id] === undefined) id = chapters[0].id;
+    var idx = byId[id];
+    chapters.forEach(function (ch, i) { ch.classList.toggle('active', i === idx); });
+    Array.prototype.forEach.call(nav.querySelectorAll('a'), function (a) {
+      if (a.id === 'nav-' + id) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+    });
+    document.getElementById('toc-summary').textContent = 'Chapters · ' + chapters[idx].getAttribute('data-title');
+    pager.innerHTML = '';
+    function link(i, cls, label) {
+      var a = document.createElement('a'); a.href = '#' + chapters[i].id; a.className = cls;
+      var s = document.createElement('small'); s.textContent = label; a.appendChild(s);
+      a.appendChild(document.createTextNode(chapters[i].getAttribute('data-title'))); pager.appendChild(a);
+    }
+    if (idx > 0) link(idx - 1, 'prev', 'Previous');
+    if (idx < chapters.length - 1) link(idx + 1, 'next', 'Next');
+    if (narrow.matches) toc.open = false;
+    if (scroll) window.scrollTo(0, 0);
+  }
+  window.addEventListener('hashchange', function () { show(location.hash.slice(1), true); });
+  show(location.hash.slice(1), false);
+
+  // code: highlight + copy
+  if (window.Prism && Prism.highlightAll) { try { Prism.highlightAll(); } catch (e) {} }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('button.copy') : null;
+    if (!b) return;
+    var code = b.closest('figure').querySelector('code');
+    var done = function () { b.textContent = 'Copied'; setTimeout(function () { b.textContent = 'Copy'; }, 1200); };
+    var fallback = function () { var r = document.createRange(); r.selectNodeContents(code); var s = getSelection(); s.removeAllRanges(); s.addRange(r); b.textContent = 'Selected'; };
+    try { navigator.clipboard.writeText(code.textContent).then(done, fallback); } catch (err) { fallback(); }
+  });
+
+})();
+</script>

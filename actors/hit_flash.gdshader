@@ -1,17 +1,26 @@
 shader_type canvas_item;
-// Blends a sprite towards one flat colour. Used for the white flash when something is hit.
+// The shader on every character sprite (player, enemies, bosses). It does five
+// separate things, each switched by its own uniform, in this order:
+//   recolour  ->  glow  ->  shimmer  ->  flash  ->  dissolve
+// With every uniform at its default the sprite is drawn exactly as its texture.
 
+// Flash: blends the sprite towards one flat colour. White for a hit, red for a wind-up.
 uniform float amount : hint_range(0.0, 1.0) = 0.0;
 uniform vec4 flash_color : source_color = vec4(1.0, 1.0, 1.0, 1.0);
-// A lasting glow: the art is blended towards glow_color by its alpha. Unlike a
-// tint (which multiplies and so cannot brighten black art) this shows on any sprite.
+// Glow: a lasting blend towards glow_color by its alpha. Unlike a tint (which
+// multiplies and so cannot brighten black art) this shows on any sprite.
 uniform vec4 glow_color : source_color = vec4(0.0, 0.0, 0.0, 0.0);
-
-// Recolours the art: hue_shift turns every colour round the colour wheel
-// (0 to 1 is one full turn), saturation below 1 washes it out. The player's
-// chosen look uses these.
+// Recolour: hue_shift turns every colour round the colour wheel (0 to 1 is one
+// full turn), saturation below 1 washes it out. The player's chosen look uses these.
 uniform float hue_shift = 0.0;
 uniform float saturation = 1.0;
+// Shimmer: a bright band that keeps travelling across the sprite. Elites use it.
+uniform float shimmer : hint_range(0.0, 1.0) = 0.0;
+uniform vec3 shimmer_color : source_color = vec3(1.0, 0.92, 0.55);
+// Dissolve: 0 draws everything, 1 nothing. In between, art pixels vanish one by
+// one in a random order, each glowing for a moment before it goes. Death uses it.
+uniform float dissolve : hint_range(0.0, 1.0) = 0.0;
+uniform vec3 ember_color : source_color = vec3(1.0, 0.75, 0.3);
 
 varying vec4 tint;
 
@@ -24,12 +33,36 @@ vec3 recolour(vec3 colour) {
 	return mix(vec3(grey), turned, saturation);
 }
 
+// A fixed pseudo-random number from 0 to 1 for a position: the same position
+// always gives the same number, which is what a shader needs instead of randf().
+float random_at(vec2 where) {
+	return fract(sin(dot(where, vec2(127.1, 311.7))) * 43758.5453);
+}
+
 void vertex() {
 	tint = COLOR;
 }
 
 void fragment() {
 	vec4 tex = texture(TEXTURE, UV);
+	// which pixel of the art this is: UV runs 0..1 over the texture, and
+	// TEXTURE_PIXEL_SIZE is the size of one of its pixels in UV
+	vec2 art_pixel = floor(UV / TEXTURE_PIXEL_SIZE);
+
 	vec3 lit = mix(recolour(tex.rgb), glow_color.rgb, glow_color.a);
-	COLOR = vec4(mix(lit, flash_color.rgb, amount), tex.a) * tint;
+
+	// a diagonal band, a few art pixels wide, moving with TIME
+	float band = sin((art_pixel.x + art_pixel.y) * 0.45 - TIME * 5.0);
+	lit += shimmer_color * shimmer * smoothstep(0.9, 1.0, band);
+
+	lit = mix(lit, flash_color.rgb, amount);
+
+	float order = random_at(art_pixel);          // this pixel's turn to vanish
+	if (order < dissolve) {
+		discard;
+	}
+	if (dissolve > 0.0 && order < dissolve + 0.15) {
+		lit = ember_color;                       // about to go: glow
+	}
+	COLOR = vec4(lit, tex.a) * tint;
 }

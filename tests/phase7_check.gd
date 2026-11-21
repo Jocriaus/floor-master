@@ -202,7 +202,7 @@ func _game_checks() -> void:
 		DungeonBuilder.cell_at(player.global_position) == Vector2i.ZERO and Run.level == level and player.health.hp == hp)
 	_check("the HUD shows the new floor", hud.floor_label.text == "Floor 2")
 	await _frames(30)
-	_check("the screen fades back in", game.fade.modulate.a == 0.0)
+	_check("the screen is uncovered again", game.wipe_progress() == 0.0)
 
 	room = _boss_room(game)
 	player.global_position = room.global_position + room._free_spot(Vector2(320, 310))

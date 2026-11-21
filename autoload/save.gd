@@ -48,6 +48,8 @@ var fullscreen := false
 ## Camera shake, and the split-second pause when a blow lands.
 var screen_shake := true
 var hit_pause := true
+## The torchlight darkness in the dungeon. Some players see better without it.
+var lighting := true
 ## The player's hero: a name, and an index into LOOKS.
 var hero_name := ""
 var hero_look := 0
@@ -217,6 +219,7 @@ func save_settings() -> void:
 	file.set_value("display", "fullscreen", fullscreen)
 	file.set_value("display", "screen_shake", screen_shake)
 	file.set_value("display", "hit_pause", hit_pause)
+	file.set_value("display", "lighting", lighting)
 	file.set_value("hero", "name", hero_name)
 	file.set_value("hero", "look", hero_look)
 	file.set_value("sound", "master_volume", master_volume)
@@ -237,6 +240,7 @@ func _load_settings() -> void:
 	fullscreen = bool(file.get_value("display", "fullscreen", false))
 	screen_shake = bool(file.get_value("display", "screen_shake", true))
 	hit_pause = bool(file.get_value("display", "hit_pause", true))
+	lighting = bool(file.get_value("display", "lighting", true))
 	hero_name = str(file.get_value("hero", "name", "")).left(14)
 	hero_look = clampi(int(file.get_value("hero", "look", 0)), 0, LOOKS.size() - 1)
 	master_volume = clampf(float(file.get_value("sound", "master_volume", 1.0)), 0.0, 1.0)

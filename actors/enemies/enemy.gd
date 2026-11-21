@@ -23,6 +23,8 @@ const ELITE_SCALE := 1.25
 const ELITE_HP := 2.5
 const ELITE_DAMAGE := 1.3
 const ELITE_XP := 3
+const ELITE_SHIMMER := 0.75
+const DISSOLVE_TIME := 0.45        # seconds a dead enemy takes to crumble away
 const ANIMS: Array[StringName] = [&"walk_right", &"walk_down", &"walk_left", &"walk_up"]
 
 @export var stats: EnemyStats
@@ -85,6 +87,8 @@ func _apply_stats() -> void:
 	_flash = ShaderMaterial.new()           # one material each, or every enemy would flash together
 	_flash.shader = FLASH_SHADER
 	_flash.set_shader_parameter(&"glow_color", stats.glow)
+	_flash.set_shader_parameter(&"shimmer", ELITE_SHIMMER if elite else 0.0)
+	_flash.set_shader_parameter(&"dissolve", 0.0)
 	sprite.material = _flash
 
 	health.max_hp = stats.max_hp(level) * (ELITE_HP if elite else 1.0)
@@ -276,6 +280,7 @@ func _on_died() -> void:
 	Run.add_xp(stats.xp_for(level) * (ELITE_XP if elite else 1))
 	died.emit(self)
 	Events.enemy_died.emit(self)
-	var fade := create_tween()
-	fade.tween_property(self, "modulate:a", 0.0, 0.35)
-	fade.tween_callback(queue_free)
+	# crumble away: the shader removes the sprite's pixels one by one
+	var crumble := create_tween()
+	crumble.tween_property(_flash, "shader_parameter/dissolve", 1.0, DISSOLVE_TIME)
+	crumble.tween_callback(queue_free)

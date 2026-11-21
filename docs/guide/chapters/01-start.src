@@ -1,0 +1,120 @@
+@@chapter overview | Start here | Overview
+<p class="lede">This is a manual for learning Godot by taking apart one finished game: Floor Master, a roguelite dungeon crawler built in Godot 4 from the art and numbers of a small Unity prototype. Every chapter takes one part of the game, names the Godot feature behind it, shows the real code, and says what else could have been used and why it wasn't.</p>
+
+:::note
+<p><b>Every code listing is the game's own code.</b> Listings titled with a file path are copied out of the project when this page is built, so they match what runs. The few short snippets without a path are illustrations and say so.</p>
+:::
+
+<h2>The game in one paragraph</h2>
+<p>You start a run and a dungeon floor is built from a seed. Each room fills one screen. Walk into a room with enemies and the doors lock until they are all dead. You gain XP, coins, potions and relics, find a treasure room, a shop and a hidden basement, and fight a boss at the far end of the floor. Its stairs lead down. There are five floors and five bosses. Die, and the result screen shows how far you got; your records and settings are kept.</p>
+
+<h2>What you'll be able to do after it</h2>
+<ul>
+  <li>Read any Godot project: scenes, nodes, scripts, resources and how they point at each other.</li>
+  <li>Write GDScript with static types, signals and `await`.</li>
+  <li>Build the common parts of a 2D action game: movement, hits, enemies, pathfinding, procedural maps, UI, saving, sound.</li>
+  <li>Check a game automatically, from the command line, the way you would test a backend.</li>
+</ul>
+
+<h2>Which Godot feature builds which part of the game</h2>
+<table>
+  <thead><tr><th>Part of the game</th><th>Godot feature</th><th>Chapter</th></tr></thead>
+  <tbody>
+    <tr><td>Sharp pixel art at any window size</td><td>Viewport stretch mode, integer scaling, nearest filter</td><td><a href="#setup">Project setup</a></td></tr>
+    <tr><td>Keyboard, mouse and controller</td><td>Input Map actions</td><td><a href="#setup">Project setup</a></td></tr>
+    <tr><td>Walking, standing and attack animations</td><td>`AnimatedSprite2D`, `SpriteFrames`, `AtlasTexture`</td><td><a href="#player">The player</a></td></tr>
+    <tr><td>Movement and walls</td><td>`CharacterBody2D`, `move_and_slide()`</td><td><a href="#player">The player</a></td></tr>
+    <tr><td>Hits, damage, death, burn, slow</td><td>`Area2D`, collision layers, signals, small reusable nodes</td><td><a href="#combat">Combat parts</a></td></tr>
+    <tr><td>Rooms with random furniture</td><td>Scenes, `Marker2D`, `PackedScene`, Y-sort</td><td><a href="#rooms">Rooms and doors</a></td></tr>
+    <tr><td>A new map every run, the same map for the same seed</td><td>`RandomNumberGenerator`, `Dictionary`, `Vector2i`, `hash()`</td><td><a href="#generator">The map generator</a></td></tr>
+    <tr><td>Screen-by-screen camera, minimap</td><td>`Camera2D`, `Tween`, `_draw()`</td><td><a href="#generator">The map generator</a></td></tr>
+    <tr><td>Enemies that walk around furniture</td><td>`AStarGrid2D`</td><td><a href="#enemies">Enemies</a></td></tr>
+    <tr><td>Ten enemies from two scripts</td><td>Custom `Resource`, enums and `match`, inherited scenes</td><td><a href="#enemies">Enemies</a></td></tr>
+    <tr><td>Hit flash, glow, recolouring</td><td>A canvas item shader</td><td><a href="#enemies">Enemies</a>, <a href="#art-feel">Art and game feel</a></td></tr>
+    <tr><td>Health bars, coins, messages</td><td>`CanvasLayer`, `Control` nodes, `Theme`, a signal bus</td><td><a href="#hud">HUD, items and shops</a></td></tr>
+    <tr><td>Bosses with warned attacks</td><td>Inheritance, virtual functions, custom drawing</td><td><a href="#bosses">Bosses and floors</a></td></tr>
+    <tr><td>Title, pause, settings, key remapping</td><td>Scene changes, `process_mode`, `InputMap` at runtime</td><td><a href="#menus">Menus and saving</a></td></tr>
+    <tr><td>Settings and records on disk</td><td>`ConfigFile`, `user://`</td><td><a href="#menus">Menus and saving</a></td></tr>
+    <tr><td>Sound effects and music</td><td>`AudioStreamPlayer`, audio buses, autoloads</td><td><a href="#audio">Sound and music</a></td></tr>
+    <tr><td>Dash, relics, breakable props, a secret basement</td><td>Data tables, composition, deterministic seeds</td><td><a href="#mechanics">Extra mechanics</a></td></tr>
+    <tr><td>Weapons with their own attack animations</td><td>Sprite sheets made in Aseprite, drawn with `_draw()`</td><td><a href="#art-feel">Art and game feel</a></td></tr>
+    <tr><td>Damage numbers, screen shake, hit-pause</td><td>Object pooling, `Camera2D.offset`, `Engine.time_scale`</td><td><a href="#art-feel">Art and game feel</a></td></tr>
+    <tr><td>Automatic checks of all of the above</td><td>Headless runs, simulated input, scenes as tests</td><td><a href="#testing">Checking the game</a></td></tr>
+  </tbody>
+</table>
+
+<h2>The project at a glance</h2>
+```text Folders
+project.godot          settings: screen, input actions, collision layer names, autoloads
+game.tscn / game.gd    the play scene: floor, player, camera, HUD
+autoload/              Events, Run, Save, Sfx, Music: the five globals
+actors/                health, hurtbox, hitbox, status; player/; enemies/ (10 enemies, 5 bosses)
+dungeon/               generator, builder, room, door, spawn points, enemy pools, room templates
+objects/               props, pickups, chest, shop item, stairs, relic, fire patch
+items/                 relics.gd and weapons.gd: the two data tables
+ui/                    HUD, minimap, title, hero page, pause, settings, result screen, theme
+assets/                images, fonts
+audio/                 sound effects and music
+art/                   Aseprite source files (not loaded by the game)
+tools/                 one-off scripts that built scenes, frames, placeholder art and sound
+tests/                 the automated checks and screenshot scenes
+docs/                  the Unity reference files and this guide
+```
+:::backend
+<p>If you come from web backends, map it like this: a <b>scene</b> is a class with a visual editor, a <b>node</b> is a component, a <b>signal</b> is an in-process event, an <b>autoload</b> is a singleton service, a <b>Resource</b> is a typed config object, and <b>`_physics_process`</b> is a handler called 60 times a second. The <a href="#mental-model">next chapters</a> make each of these precise.</p>
+:::
+:::gamer
+<p>If you play roguelites, you already know the design: room-by-room combat with locked doors, a map that reveals as you go, a shop and a secret per floor, relics that stack, a boss that telegraphs. This manual is about how each of those familiar things is put together.</p>
+:::
+
+@@chapter how-to-read | Start here | How to read this manual
+<p class="lede">The manual has four parts. Foundations explains how Godot thinks and how to read its language. The build chapters follow the order the game was made in. The last part covers checking, the mistakes made along the way, and where to go next.</p>
+
+<h2>The two lenses</h2>
+<p>Two kinds of side note recur, because you bring two kinds of knowledge:</p>
+:::backend
+<p>Blue notes translate a Godot idea into backend terms: what it resembles, and where the resemblance breaks.</p>
+:::
+:::gamer
+<p>Amber notes explain a technique by what it feels like to play, and name the design choice behind it.</p>
+:::
+<p>Three more appear where useful:</p>
+:::why
+<p>Teal notes give the reason for a choice when the alternatives were close.</p>
+:::
+:::try
+<p>Green notes are small experiments to run in the project. They are the fastest way to make a chapter stick.</p>
+:::
+:::note
+<p>Orange notes are warnings: things that went wrong while building this game, or that will surprise you.</p>
+:::
+
+<h2>What every build chapter contains</h2>
+<ol>
+  <li><b>What it does in the game</b>, in a sentence or two.</li>
+  <li><b>Godot features used</b>, as a row of labels to look up in the built-in help (<kbd>F1</kbd> in the editor).</li>
+  <li><b>How it is built</b>: the scene tree and the real code, with the reasoning.</li>
+  <li><b>Alternatives</b>: what else Godot offers for the job, as a table, with the chosen row marked.</li>
+  <li><b>Try it</b>: one or two changes to make yourself.</li>
+</ol>
+
+<h2>Two ways through</h2>
+<ul>
+  <li><b>Front to back</b>, with the project open. Read a chapter, open the files it names, run the game, do the "Try it". This takes a few evenings and leaves you able to build something similar.</li>
+  <li><b>As a reference.</b> Use the table in the <a href="#overview">overview</a> to jump from a feature you want to the chapter that builds it.</li>
+</ul>
+
+<h2>Running the project</h2>
+<ol>
+  <li>Open Godot 4.7 or newer, click <b>Import</b>, and pick the project's `project.godot`.</li>
+  <li>Press <kbd>F5</kbd>. The game starts at the title screen.</li>
+  <li>To run one scene alone, open it and press <kbd>F6</kbd>. `game.tscn` goes straight into a dungeon.</li>
+</ol>
+
+<h2>Conventions</h2>
+<ul>
+  <li>`res://` is the project folder. `user://` is a per-user folder for saves, outside the project.</li>
+  <li>Sizes are in pixels of the game's 640 × 360 screen. The Unity prototype used "units"; one unit is 25 pixels here.</li>
+  <li>Names starting with `_` are private by convention. Godot's own callbacks also start with `_` (`_ready`, `_process`), which is how you tell them from functions you call yourself.</li>
+  <li>Numbers that tune the game live in data files and tables, not in code. When a chapter says "the bat has 40 health", the number comes from a file named in that chapter.</li>
+</ul>
