@@ -1,10 +1,16 @@
-[gd_scene load_steps=9 format=3]
+[gd_scene load_steps=12 format=3]
 
 [ext_resource type="Script" path="res://actors/player/player.gd" id="1"]
 [ext_resource type="SpriteFrames" path="res://actors/player/player_frames.tres" id="2"]
 [ext_resource type="Script" path="res://actors/health.gd" id="3"]
 [ext_resource type="Script" path="res://actors/hurtbox.gd" id="4"]
 [ext_resource type="Script" path="res://actors/hitbox.gd" id="5"]
+
+[ext_resource type="Resource" path="res://actors/player/player_stats.tres" id="6"]
+[ext_resource type="Script" path="res://actors/player/slash_ring.gd" id="7"]
+
+[sub_resource type="CircleShape2D" id="power"]
+radius = 42.0
 
 [sub_resource type="RectangleShape2D" id="feet"]
 size = Vector2(14, 8)
@@ -20,6 +26,7 @@ collision_layer = 2
 collision_mask = 1
 motion_mode = 1
 script = ExtResource("1")
+stats = ExtResource("6")
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="."]
 position = Vector2(0, -16)
@@ -55,3 +62,18 @@ script = ExtResource("5")
 [node name="CollisionShape2D" type="CollisionShape2D" parent="SlashHitbox"]
 shape = SubResource("slash")
 disabled = true
+
+[node name="PowerHitbox" type="Area2D" parent="."]
+position = Vector2(0, -12)
+collision_layer = 0
+collision_mask = 16
+monitorable = false
+script = ExtResource("5")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="PowerHitbox"]
+shape = SubResource("power")
+disabled = true
+
+[node name="PowerRing" type="Node2D" parent="."]
+position = Vector2(0, -12)
+script = ExtResource("7")

@@ -1,34 +1,48 @@
 class_name Player
 extends CharacterBody2D
 
-const SPEED := 125.0            # Unity moveSpeed 5 x 25 px per unit
-const SLASH_COOLDOWN := 0.5     # Unity attackRate: 2 per second
-const SLASH_OFFSET := 20.0      # how far in front of the player the hit circle sits
-const SLASH_ACTIVE_TIME := 0.12 # how long the hit circle exists
-const BASE_DAMAGE := 10.0
 const FLASH_SHADER := preload("res://actors/hit_flash.gdshader")
+const HEAL_COLOR := Color(0.45, 1.0, 0.5)
+const MANA_COLOR := Color(0.45, 0.65, 1.0)
 const DIR_NAMES := {
 	Vector2.DOWN: "down", Vector2.UP: "up",
 	Vector2.LEFT: "left", Vector2.RIGHT: "right",
 }
 
+@export var stats: PlayerStats
+
 var facing := Vector2.DOWN
+var mana := 0.0
+var max_mana := 0.0
 
 var _cooldown := 0.0
 var _slashing := false
 var _dead := false
 var _flash := ShaderMaterial.new()
+var _flash_tween: Tween
+var _mana_shown := -1               # the whole number of mana last announced
 
 @onready var sprite: AnimatedSprite2D = $AnimatedSprite2D
 @onready var health: Health = $Health
 @onready var hurtbox: Hurtbox = $Hurtbox
 @onready var slash_hitbox: Hitbox = $SlashHitbox
 @onready var slash_shape: CollisionShape2D = $SlashHitbox/CollisionShape2D
+@onready var power_hitbox: Hitbox = $PowerHitbox
+@onready var power_shape: CollisionShape2D = $PowerHitbox/CollisionShape2D
+@onready var power_ring: Node2D = $PowerRing
 
 
 func _ready() -> void:
 	add_to_group("player")
+	health.max_hp = stats.max_hp
+	health.hp = stats.max_hp
+	max_mana = stats.max_mana
+	mana = max_mana
+	slash_hitbox.knockback = stats.slash_knockback
+	power_hitbox.knockback = stats.power_knockback
+	(power_shape.shape as CircleShape2D).radius = stats.power_radius
 	slash_shape.disabled = true
+	power_shape.disabled = true
 	health.changed.connect(_on_health_changed)
 	health.died.connect(_on_died)
 	hurtbox.hit.connect(_on_hit)
@@ -39,31 +53,109 @@ func _ready() -> void:
 	sprite.play("idle")
 
 
+## Tells listeners (the HUD) the current health and mana. Called when a floor starts.
+func announce() -> void:
+	Events.player_hp_changed.emit(health.hp, health.max_hp)
+	_announce_mana()
+
+
 func _physics_process(delta: float) -> void:
 	if _dead:
 		return
 	var input := Input.get_vector("move_left", "move_right", "move_up", "move_down")
 	if input != Vector2.ZERO and not _slashing:
 		facing = _snap_to_4(input)
-	velocity = input * SPEED
+	velocity = input * stats.speed
 	move_and_slide()
 
 	_cooldown = maxf(_cooldown - delta, 0.0)
-	if Input.is_action_pressed("slash") and _cooldown == 0.0:
-		_slash()
+	if mana < max_mana:
+		mana = minf(mana + stats.mana_regen * delta, max_mana)
+		if int(mana) != _mana_shown:          # the HUD shows whole numbers; no need to tell it every frame
+			_announce_mana()
+	if _cooldown == 0.0:
+		if Input.is_action_pressed("power_slash") and mana >= stats.power_mana_cost:
+			_power_slash()
+		elif Input.is_action_pressed("slash"):
+			_slash()
+	if Input.is_action_just_pressed("use_health_potion"):
+		drink_health_potion()
+	if Input.is_action_just_pressed("use_mana_potion"):
+		drink_mana_potion()
 	_update_animation(input)
 
 
 func _slash() -> void:
-	_cooldown = SLASH_COOLDOWN
+	_cooldown = stats.slash_cooldown
 	_slashing = true
-	slash_hitbox.damage = BASE_DAMAGE * Run.level     # from the base every time, never from itself
-	slash_hitbox.position = Vector2(0, -12) + facing * SLASH_OFFSET
+	slash_hitbox.damage = stats.slash_damage * Run.level     # from the base every time, never from itself
+	slash_hitbox.position = Vector2(0, -12) + facing * stats.slash_offset
 	sprite.play("slash_" + DIR_NAMES[facing])
 	sprite.frame = 0                                   # restart if the same slash was still playing
-	slash_shape.set_deferred("disabled", false)
-	await get_tree().create_timer(SLASH_ACTIVE_TIME, false, true).timeout
-	slash_shape.set_deferred("disabled", true)
+	_swing(slash_shape)
+
+
+func _power_slash() -> void:
+	_cooldown = stats.power_cooldown
+	_slashing = true
+	mana -= stats.power_mana_cost
+	_announce_mana()
+	power_hitbox.damage = stats.slash_damage * Run.level * stats.power_damage_multiplier
+	sprite.play("slash_idle")
+	sprite.frame = 0
+	power_ring.play(stats.power_radius)
+	_swing(power_shape)
+
+
+## Switches a hit shape on for a moment. Everything inside it is hit once.
+func _swing(shape: CollisionShape2D) -> void:
+	shape.set_deferred("disabled", false)
+	await get_tree().create_timer(stats.slash_active_time, false, true).timeout
+	shape.set_deferred("disabled", true)
+
+
+## Returns true if a potion was drunk. Nothing is wasted at full health.
+func drink_health_potion() -> bool:
+	if _dead or health.hp >= health.max_hp or not Run.take_potion(Pickup.Kind.HEALTH_POTION):
+		return false
+	health.heal(stats.health_potion_heal)
+	_flash_once(HEAL_COLOR, 0.8, 0.3)
+	return true
+
+
+func drink_mana_potion() -> bool:
+	if _dead or mana >= max_mana or not Run.take_potion(Pickup.Kind.MANA_POTION):
+		return false
+	mana = minf(mana + stats.mana_potion_restore, max_mana)
+	_announce_mana()
+	_flash_once(MANA_COLOR, 0.8, 0.3)
+	return true
+
+
+## Permanent upgrades, bought in shops.
+func raise_max_hp(amount: float) -> void:
+	health.set_max(health.max_hp + amount)
+	health.heal(amount)
+
+
+func raise_max_mana(amount: float) -> void:
+	max_mana += amount
+	mana = minf(mana + amount, max_mana)
+	_announce_mana()
+
+
+func _announce_mana() -> void:
+	_mana_shown = int(mana)
+	Events.player_mana_changed.emit(mana, max_mana)
+
+
+func _flash_once(color: Color, amount: float, time: float) -> void:
+	if _flash_tween:
+		_flash_tween.kill()
+	_flash.set_shader_parameter(&"flash_color", color)
+	_flash.set_shader_parameter(&"amount", amount)
+	_flash_tween = create_tween()
+	_flash_tween.tween_property(_flash, "shader_parameter/amount", 0.0, time)
 
 
 func _update_animation(input: Vector2) -> void:
@@ -92,16 +184,17 @@ func _on_health_changed(hp: float, max_hp: float) -> void:
 func _on_hit(damage: float, _from: Vector2, _knockback: float) -> void:
 	Events.player_hit.emit(damage)
 	# white flash, then a blink for as long as the mercy time protects the player
-	_flash.set_shader_parameter(&"amount", 1.0)
-	var flash := create_tween()
-	flash.tween_property(_flash, "shader_parameter/amount", 0.0, 0.15)
+	_flash_once(Color.WHITE, 1.0, 0.15)
 	var blink := create_tween().set_loops(3)
 	blink.tween_property(sprite, "modulate:a", 0.35, hurtbox.mercy_time / 6.0)
 	blink.tween_property(sprite, "modulate:a", 1.0, hurtbox.mercy_time / 6.0)
 
 
 func _on_levelled_up(level: int) -> void:
-	health.set_max(health.max_hp + level * 50.0, true)   # Unity: maxHealth += level * 50
+	health.set_max(health.max_hp + level * stats.hp_per_level, true)   # Unity: maxHealth += level * 50
+	max_mana += stats.mana_per_level
+	mana = max_mana
+	_announce_mana()
 
 
 func _on_died() -> void:

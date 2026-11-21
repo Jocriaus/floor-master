@@ -1,4 +1,4 @@
-[gd_scene load_steps=12 format=3]
+[gd_scene load_steps=13 format=3]
 
 [ext_resource type="Script" path="res://game.gd" id="1"]
 [ext_resource type="Script" path="res://dungeon/dungeon_builder.gd" id="2"]
@@ -11,6 +11,7 @@
 [ext_resource type="PackedScene" path="res://dungeon/templates/room_template_4.tscn" id="9"]
 [ext_resource type="PackedScene" path="res://dungeon/templates/room_template_5.tscn" id="10"]
 [ext_resource type="PackedScene" path="res://dungeon/templates/room_template_boss.tscn" id="11"]
+[ext_resource type="PackedScene" path="res://ui/hud.tscn" id="12"]
 
 [node name="Game" type="Node2D"]
 y_sort_enabled = true
@@ -29,6 +30,8 @@ boss_template = ExtResource("11")
 position = Vector2(320, 180)
 
 [node name="HUD" type="CanvasLayer" parent="."]
+
+[node name="Hud" parent="HUD" instance=ExtResource("12")]
 
 [node name="Minimap" type="Control" parent="HUD"]
 layout_mode = 3

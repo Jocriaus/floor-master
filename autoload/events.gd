@@ -6,6 +6,7 @@ signal floor_started(floor_num: int, layout: Dictionary)
 signal room_entered(room: Room)
 signal room_cleared(room: Room)
 signal player_hp_changed(hp: float, max_hp: float)
+signal player_mana_changed(mana: float, max_mana: float)
 signal player_hit(damage: float)
 signal player_died
 signal xp_changed(xp: int, needed: int, level: int)

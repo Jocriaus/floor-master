@@ -47,3 +47,25 @@ func collect(kind: Pickup.Kind, amount: int) -> void:
 		Pickup.Kind.MANA_POTION:
 			mana_potions += amount
 	Events.inventory_changed.emit(coins, health_potions, mana_potions)
+
+
+## Pays if the run has enough coins. Returns whether it did.
+func spend_coins(price: int) -> bool:
+	if coins < price:
+		return false
+	coins -= price
+	Events.inventory_changed.emit(coins, health_potions, mana_potions)
+	return true
+
+
+## Takes one potion out of the bag. Returns false if there is none.
+func take_potion(kind: Pickup.Kind) -> bool:
+	match kind:
+		Pickup.Kind.HEALTH_POTION when health_potions > 0:
+			health_potions -= 1
+		Pickup.Kind.MANA_POTION when mana_potions > 0:
+			mana_potions -= 1
+		_:
+			return false
+	Events.inventory_changed.emit(coins, health_potions, mana_potions)
+	return true

@@ -29,6 +29,7 @@ func start_floor() -> void:
 	current_cell = Vector2i.ZERO
 	camera.global_position = _camera_target(current_cell)
 	Events.floor_started.emit(Run.floor_num, layout)
+	player.announce()
 	print("floor %d, seed %d, %d rooms" % [Run.floor_num, Run.run_seed, layout.size()])
 
 

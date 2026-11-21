@@ -18,6 +18,9 @@ const SAFE_SPAWN_DISTANCE := 110.0    # enemies prefer spawn points at least thi
 const COIN := preload("res://objects/pickups/coin.tscn")
 const HEALTH_POTION := preload("res://objects/pickups/health_potion.tscn")
 const MANA_POTION := preload("res://objects/pickups/mana_potion.tscn")
+const TREASURE_CHEST := preload("res://objects/treasure_chest.tscn")
+const SHOP_ITEM := preload("res://objects/shop_item.tscn")
+const SHOP_SPOTS: Array[Vector2] = [Vector2(250, 200), Vector2(320, 200), Vector2(390, 200)]
 
 ## Background variants (the three Closed Room images). One is picked per room.
 @export var backgrounds: Array[Texture2D] = []
@@ -58,6 +61,7 @@ func _ready() -> void:
 	if template:
 		_fill_from_template()
 	_build_path_grid()
+	_add_special_contents()
 	trigger.body_entered.connect(_on_trigger_body_entered)
 
 
@@ -102,6 +106,37 @@ func find_path(from_global: Vector2, to_global: Vector2) -> PackedVector2Array:
 func to_grid(global_pos: Vector2) -> Vector2i:
 	var local := global_pos - global_position
 	return Vector2i(clampi(int(local.x / CELL), 0, GRID.x - 1), clampi(int(local.y / CELL), 0, GRID.y - 1))
+
+
+## What makes a treasure room or a shop more than a quiet room.
+func _add_special_contents() -> void:
+	match data["type"]:
+		"treasure":
+			var chest: TreasureChest = TREASURE_CHEST.instantiate()
+			chest.position = _free_spot(Vector2(320, 190))
+			chest.opened.connect(_on_chest_opened)
+			sorted.add_child(chest)
+		"shop":
+			# both potions, and one of the two upgrades
+			var kinds: Array[ShopItem.Kind] = [ShopItem.Kind.HEALTH_POTION, ShopItem.Kind.MANA_POTION,
+				ShopItem.Kind.MAX_HP if rng.randf() < 0.5 else ShopItem.Kind.MAX_MANA]
+			for i in kinds.size():
+				var item: ShopItem = SHOP_ITEM.instantiate()
+				item.kind = kinds[i]
+				item.position = _free_spot(SHOP_SPOTS[i])
+				sorted.add_child(item)
+
+
+func _on_chest_opened(chest: TreasureChest) -> void:
+	var coins := rng.randi_range(chest.coins_min, chest.coins_max)
+	for i in chest.coin_piles:
+		# spread the coins in a fan below the chest; the last pile takes the remainder
+		var share := coins / chest.coin_piles if i < chest.coin_piles - 1 else coins - (coins / chest.coin_piles) * (chest.coin_piles - 1)
+		var angle := lerpf(0.15 * PI, 0.85 * PI, float(i) / maxf(chest.coin_piles - 1, 1))
+		_add_pickup.call_deferred(COIN, chest.position + Vector2.from_angle(angle) * 26.0, share)
+	_add_pickup.call_deferred(HEALTH_POTION, chest.position + Vector2(-34, 4), 1)
+	if rng.randf() < chest.mana_potion_chance:
+		_add_pickup.call_deferred(MANA_POTION, chest.position + Vector2(34, 4), 1)
 
 
 ## The nearest point on the floor. Flying enemies pass over furniture, so

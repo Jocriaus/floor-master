@@ -5,7 +5,7 @@ extends Node2D
 const ROOM := preload("res://dungeon/room.tscn")
 
 ## Which templates each room type can use. Treasure and shop rooms borrow the
-## quiet start layout until their own contents arrive in Phase 6.
+## quiet start layout; the room itself adds the chest or the goods.
 @export var start_template: PackedScene
 @export var combat_templates: Array[PackedScene] = []
 @export var boss_template: PackedScene

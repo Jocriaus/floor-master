@@ -97,8 +97,9 @@ func _physics_process(delta: float) -> void:
 			if _state_time <= 0.0:
 				state = State.CHASING
 		State.CHASING:
-			if _in_reach and _cooldown == 0.0:
-				_start_windup()
+			if _in_reach:
+				if _cooldown == 0.0:        # otherwise hold this spot until the next attack is ready
+					_start_windup()
 			elif is_instance_valid(target):
 				walk = _chase_direction(delta) * stats.speed
 		State.WINDING_UP:
@@ -107,8 +108,9 @@ func _physics_process(delta: float) -> void:
 				_strike()
 
 	velocity = walk + _knock
-	if walk != Vector2.ZERO:
+	if state == State.CHASING:
 		velocity += _push_from_others()
+	if walk != Vector2.ZERO:
 		_face(walk)
 	move_and_slide()
 	if stats.flies and room:
