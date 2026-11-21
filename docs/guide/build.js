@@ -135,7 +135,7 @@ for (const f of files) {
       return '<h2 id="' + sectionId + '">' + inner + '</h2>';
     });
     // The search index for the docs library: for each section, the plain text of every
-    // paragraph, list item, table row and picture caption in it. Code listings are left out.
+    // paragraph, list item, table row and picture caption in it, and (below) its code listings.
     const sections = [];
     const pieces = rendered.split(/(?=<h2 id=")/);
     for (const piece of pieces) {
@@ -147,7 +147,11 @@ for (const f of files) {
         const line = plain(inner);
         if (line.length > 2) text.push(line);
       }
-      sections.push({ id: head ? head[1] : id, title: head ? plain(head[2]) : '', text });
+      // the code listings of the section, in order: caption and source, as plain text
+      const unescape = t => t.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
+      const code = [...piece.matchAll(/<figure class="code"><figcaption><span>([\s\S]*?)<\/span>[\s\S]*?<pre><code[^>]*>([\s\S]*?)<\/code><\/pre><\/figure>/g)]
+        .map(m => ({ caption: unescape(m[1]), source: unescape(m[2]) }));
+      sections.push({ id: head ? head[1] : id, title: head ? plain(head[2]) : '', text, code });
     }
     toc.push({ id, part, title, uses, sections });
     out += '\n<section class="chapter" id="' + id + '" data-part="' + esc(part) + '" data-title="' + esc(title) + '">\n' +

@@ -67,6 +67,10 @@ summary { cursor: pointer; font-family: var(--font-mono); font-size: .78rem; tex
 .section > a.snippet { display: block; font-weight: 400; font-size: .9rem; color: var(--muted); text-decoration: none; padding: .2rem .45rem; margin-left: -.45rem; border-radius: 4px; overflow-wrap: anywhere; }
 .section > a.snippet:hover { background: var(--accent-soft); color: var(--fg); text-decoration: none; }
 .more { font-family: var(--font-mono); font-size: .74rem; color: var(--muted); }
+.section > a.listing { display: grid; gap: .15rem; font-weight: 400; text-decoration: none; color: var(--muted); padding: .3rem .45rem; margin-left: -.45rem; border-radius: 4px; min-width: 0; }
+.section > a.listing:hover { background: var(--accent-soft); color: var(--fg); text-decoration: none; }
+.listing .file { font-family: var(--font-mono); font-size: .72rem; color: var(--accent); overflow-wrap: anywhere; }
+.listing code { display: block; font-family: var(--font-mono); font-size: .8rem; white-space: pre; overflow: hidden; text-overflow: ellipsis; tab-size: 2; }
 mark { background: var(--mark); color: inherit; padding: 0 .12em; border-radius: 2px; }
 .empty { color: var(--muted); padding: 1.5rem 0; }
 footer { border-top: 1px solid var(--line); padding-top: 1rem; color: var(--muted); font-size: .9rem; display: grid; gap: .4rem; }
@@ -79,12 +83,12 @@ footer code { font-family: var(--font-mono); font-size: .85em; background: var(-
   <header>
     <div class="eyebrow">Floor Master</div>
     <h1>Docs library</h1>
-    <p class="lede">Everything written about this project, in one place. Pick a document to open it, or search: the search reads every paragraph of the guide, and each result opens the guide at that section with the paragraph marked.</p>
+    <p class="lede">Everything written about this project, in one place. Pick a document to open it, or search: the search reads every paragraph and every code listing of the guide, and each result opens the guide at that section with the paragraph or the line of code marked.</p>
   </header>
 
   <div class="search">
     <label for="q">Search the library</label>
-    <input id="q" type="search" placeholder="Try: mercy time, call_deferred, y-sort, hit-pause" autocomplete="off">
+    <input id="q" type="search" placeholder="Try: mercy time, call_deferred, move_and_slide, smoothstep" autocomplete="off">
     <div class="count" id="count" aria-live="polite"></div>
   </div>
 
@@ -92,7 +96,7 @@ footer code { font-family: var(--font-mono); font-size: .85em; background: var(-
 
   <footer>
     <div>This page works straight from the files: open <code>docs/index.html</code> in a browser, or double-click <code>docs/open-docs.bat</code>.</div>
-    <div>All the words you type must appear in the same paragraph or heading. Code listings are not searched.</div>
+    <div>All the words you type must appear in the same paragraph or heading, or in the same code listing (its file name counts).</div>
     <div>To add a document, add an entry to <code>docs/library.js</code>. To rebuild the guide and its search index after changing its chapters or the game's code, run <code>node docs/guide/build.js</code> from the project folder.</div>
   </footer>
 </div>
@@ -102,6 +106,7 @@ footer code { font-family: var(--font-mono); font-size: .85em; background: var(-
 <script>
 (function () {
   var SNIPPETS_PER_SECTION = 3;      // more matches in one section are counted, not listed
+  var LINES_PER_LISTING = 3;         // matching lines shown from one code listing
   var SNIPPET_BEFORE = 60, SNIPPET_AFTER = 130;
 
   var docs = window.DOCS || [];
@@ -136,6 +141,8 @@ footer code { font-family: var(--font-mono); font-size: .85em; background: var(-
     return frag;
   }
 
+  function plural(n, word) { return n + ' ' + word + (n === 1 ? '' : 's'); }
+
   function has(text, words) {
     var lower = text.toLowerCase();
     return words.every(function (w) { return lower.indexOf(w) >= 0; });
@@ -153,8 +160,20 @@ footer code { font-family: var(--font-mono); font-size: .85em; background: var(-
   }
 
   // Where a result leads: the document, told what was searched for, at a chapter or section.
-  function address(doc, id, words) {
-    return doc.href + (words.length ? '?find=' + encodeURIComponent(words.join(' ')) : '') + '#' + id;
+  // `listing`, when given, is which code listing of the section the result is (0 = the first).
+  function address(doc, id, words, listing) {
+    var query = words.length ? '?find=' + encodeURIComponent(words.join(' ')) : '';
+    if (query && listing !== undefined) query += '&code=' + listing;
+    return doc.href + query + '#' + id;
+  }
+
+  // The lines of a listing worth showing: those with every searched word, or failing that
+  // (the words are on different lines) those with any of them.
+  function matchingLines(source, words) {
+    var lines = source.split('\n');
+    var all = lines.filter(function (l) { return has(l, words); });
+    if (all.length) return all;
+    return lines.filter(function (l) { var lower = l.toLowerCase(); return words.some(function (w) { return lower.indexOf(w) >= 0; }); });
   }
 
   // Everything in one chapter that matches: its title or features, section headings, paragraphs.
@@ -162,14 +181,20 @@ footer code { font-family: var(--font-mono); font-size: .85em; background: var(-
     var result = {
       title: has(chapter.title + ' ' + chapter.part, words),
       uses: (chapter.uses || []).filter(function (u) { return has(u, words); }),
-      sections: [], paragraphs: 0
+      sections: [], paragraphs: 0, listings: 0
     };
     (chapter.sections || []).forEach(function (section) {
       var paragraphs = (section.text || []).filter(function (t) { return has(t, words); });
       var heading = section.title !== '' && has(section.title, words);
-      if (heading || paragraphs.length) {
-        result.sections.push({ section: section, heading: heading, paragraphs: paragraphs });
+      // a listing matches when its caption and source together hold every word
+      var listings = [];
+      (section.code || []).forEach(function (c, n) {
+        if (has(c.caption + '\n' + c.source, words)) listings.push({ index: n, code: c });
+      });
+      if (heading || paragraphs.length || listings.length) {
+        result.sections.push({ section: section, heading: heading, paragraphs: paragraphs, listings: listings });
         result.paragraphs += paragraphs.length;
+        result.listings += listings.length;
       }
     });
     result.any = result.title || result.uses.length > 0 || result.sections.length > 0;
@@ -204,6 +229,21 @@ footer code { font-family: var(--font-mono); font-size: .85em; background: var(-
       if (f.paragraphs.length > SNIPPETS_PER_SECTION) {
         box.appendChild(el('div', 'more', '+ ' + (f.paragraphs.length - SNIPPETS_PER_SECTION) + ' more in this section'));
       }
+      f.listings.forEach(function (l) {
+        var item = el('a', 'listing');
+        item.href = address(doc, f.section.id, words, l.index);
+        var file = el('span', 'file');
+        file.appendChild(marked('Code: ' + l.code.caption, words));
+        item.appendChild(file);
+        var lines = matchingLines(l.code.source, words);
+        lines.slice(0, LINES_PER_LISTING).forEach(function (line) {
+          var code = el('code');
+          code.appendChild(marked(line.replace(/^\s+/, ''), words));
+          item.appendChild(code);
+        });
+        if (lines.length > LINES_PER_LISTING) item.appendChild(el('span', 'more', '+ ' + (lines.length - LINES_PER_LISTING) + ' more lines'));
+        box.appendChild(item);
+      });
       hit.appendChild(box);
     });
     return hit;
@@ -212,7 +252,7 @@ footer code { font-family: var(--font-mono); font-size: .85em; background: var(-
   function render() {
     var words = input.value.toLowerCase().split(/\s+/).filter(Boolean);
     shelf.textContent = '';
-    var shownDocs = 0, shownChapters = 0, shownParagraphs = 0;
+    var shownDocs = 0, shownChapters = 0, shownParagraphs = 0, shownListings = 0;
 
     docs.forEach(function (doc) {
       var chapters = (doc.toc && window[doc.toc]) || [];
@@ -261,27 +301,27 @@ footer code { font-family: var(--font-mono); font-size: .85em; background: var(-
       } else if (hits.length) {                         // searching: what matches, and where
         var results = el('details');
         results.open = true;
-        var total = 0;
+        var total = 0, listings = 0;
         var box = el('div', 'found');
         chapters.forEach(function (c, i) {
           if (!found[i].any) return;
           total += found[i].paragraphs;
+          listings += found[i].listings;
           box.appendChild(renderHit(doc, c, found[i], words));
         });
         shownChapters += hits.length;
         shownParagraphs += total;
-        results.appendChild(el('summary', '', total + (total === 1 ? ' paragraph' : ' paragraphs') + ' in ' +
-          hits.length + (hits.length === 1 ? ' chapter' : ' chapters')));
+        shownListings += listings;
+        results.appendChild(el('summary', '', plural(total, 'paragraph') + ' and ' + plural(listings, 'code listing') + ' in ' + plural(hits.length, 'chapter')));
         results.appendChild(box);
         card.appendChild(results);
       }
       shelf.appendChild(card);
     });
 
-    if (!shownDocs) shelf.appendChild(el('div', 'empty', 'Nothing in the library has "' + input.value.trim() + '" in one paragraph. Try fewer or different words.'));
+    if (!shownDocs) shelf.appendChild(el('div', 'empty', 'Nothing in the library has "' + input.value.trim() + '" in one paragraph or one code listing. Try fewer or different words.'));
     count.textContent = words.length
-      ? shownParagraphs + (shownParagraphs === 1 ? ' paragraph' : ' paragraphs') + ' in ' + shownChapters +
-        (shownChapters === 1 ? ' chapter' : ' chapters') + ', ' + shownDocs + (shownDocs === 1 ? ' document' : ' documents')
+      ? plural(shownParagraphs, 'paragraph') + ' and ' + plural(shownListings, 'code listing') + ' in ' + plural(shownChapters, 'chapter') + ', ' + plural(shownDocs, 'document')
       : docs.length + ' documents';
   }
 

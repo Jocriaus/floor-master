@@ -59,6 +59,10 @@ body { background: var(--bg); color: var(--fg); font-family: var(--font-body); f
 .toc .sections a[aria-current="true"] { color: var(--accent); font-weight: 600; }
 h2[id] { scroll-margin-top: 1rem; }
 .found { background: var(--gamer-soft); outline: 2px solid var(--gamer); outline-offset: 4px; border-radius: 3px; scroll-margin-block: 6rem; }
+figure.code.found { background: var(--surface); outline-offset: 2px; }
+figure.code pre { position: relative; }
+figure.code code { position: relative; }
+.line-mark { position: absolute; left: 0; right: 0; background: var(--gamer-soft); border-left: 3px solid var(--gamer); pointer-events: none; }
 main { min-width: 0; }
 .chapter { display: grid; gap: 1.05rem; min-width: 0; }
 .js .chapter { display: none; }

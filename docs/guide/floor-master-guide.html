@@ -59,6 +59,10 @@ body { background: var(--bg); color: var(--fg); font-family: var(--font-body); f
 .toc .sections a[aria-current="true"] { color: var(--accent); font-weight: 600; }
 h2[id] { scroll-margin-top: 1rem; }
 .found { background: var(--gamer-soft); outline: 2px solid var(--gamer); outline-offset: 4px; border-radius: 3px; scroll-margin-block: 6rem; }
+figure.code.found { background: var(--surface); outline-offset: 2px; }
+figure.code pre { position: relative; }
+figure.code code { position: relative; }
+.line-mark { position: absolute; left: 0; right: 0; background: var(--gamer-soft); border-left: 3px solid var(--gamer); pointer-events: none; }
 main { min-width: 0; }
 .chapter { display: grid; gap: 1.05rem; min-width: 0; }
 .js .chapter { display: none; }
@@ -5171,7 +5175,12 @@ func _until(test: Callable) -&gt; void:
   // The words searched for in the docs library, if this page was opened from one of its results
   // (docs/guide/index.html?find=input+map#setup--...). Absent in the published page: nothing happens.
   var find = [];
-  try { find = (new URLSearchParams(location.search).get('find') || '').toLowerCase().split(/\s+/).filter(Boolean); } catch (e) {}
+  var listing = -1;                 // "?code=2": the result was the third code listing of the section
+  try {
+    var query = new URLSearchParams(location.search);
+    find = (query.get('find') || '').toLowerCase().split(/\s+/).filter(Boolean);
+    if (query.get('code') !== null) listing = parseInt(query.get('code'), 10);
+  } catch (e) {}
 
   // An address is a chapter ("setup") or a section of one ("setup--input-map-...").
   function resolve(id) {
@@ -5198,19 +5207,102 @@ func _until(test: Callable) -&gt; void:
     entry.parentNode.insertBefore(box, entry.nextSibling);
   }
 
-  // Marks and scrolls to the first paragraph after `heading` (or in the whole chapter) that has every searched word.
-  function markFound(chapter, heading) {
+  // Where the page should scroll to once it has settled: a marked paragraph or line. The browser
+  // scrolls to the address's own target after loading, so this is applied a moment later.
+  var scrollTarget = null;
+  function goToMark() {
+    if (scrollTarget === null) return;
+    window.scrollTo(0, Math.max(0, scrollTarget - window.innerHeight / 3));
+  }
+
+  function clearMarks() {
     Array.prototype.forEach.call(document.querySelectorAll('.found'), function (e) { e.classList.remove('found'); });
+    Array.prototype.forEach.call(document.querySelectorAll('.line-mark'), function (e) { e.parentNode.removeChild(e); });
+    scrollTarget = null;
+    markedListing = null;
+  }
+
+  function inSection(el, heading, next) {
+    if (heading && !(heading.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)) return false;   // before the section
+    if (next && !(next.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_PRECEDING)) return false;         // after it
+    return true;
+  }
+
+  // The listing and line currently marked, so the bar can be put in place again when the
+  // layout changes (fonts and pictures arrive after the first paint).
+  var markedListing = null;
+
+  // Puts the bar over the marked line by measuring where that line of text really is.
+  function placeLineMark() {
+    if (!markedListing) return;
+    var figure = markedListing.figure, line = markedListing.line;
+    var code = figure.querySelector('code');
+    var pre = figure.querySelector('pre');
+    var top = figure.getBoundingClientRect().top + window.scrollY;
+    if (line >= 0) {
+      // find the text node and offset where the line starts
+      var start = 0, text = code.textContent;
+      for (var n = 0; n < line; n++) start = text.indexOf('\n', start) + 1;
+      var walker = document.createTreeWalker(code, NodeFilter.SHOW_TEXT, null);
+      var node = walker.nextNode(), passed = 0;
+      while (node && passed + node.nodeValue.length <= start) { passed += node.nodeValue.length; node = walker.nextNode(); }
+      if (node) {
+        var range = document.createRange();
+        var at = start - passed;
+        range.setStart(node, at);
+        range.setEnd(node, Math.min(at + 1, node.nodeValue.length));
+        var box = range.getBoundingClientRect();
+        var height = parseFloat(getComputedStyle(code).lineHeight) || box.height || 20;
+        var preBox = pre.getBoundingClientRect();
+        var mark = pre.querySelector('.line-mark');
+        if (!mark) { mark = document.createElement('div'); mark.className = 'line-mark'; pre.insertBefore(mark, pre.firstChild); }
+        // centre the bar on the measured glyph box
+        mark.style.top = (box.top - preBox.top + pre.scrollTop + (box.height - height) / 2) + 'px';
+        mark.style.height = height + 'px';
+        top = box.top + window.scrollY;
+      }
+    }
+    scrollTarget = top;
+  }
+
+  // Marks one code listing and the line in it that has the searched words.
+  function markListing(figure) {
+    var lines = figure.querySelector('code').textContent.toLowerCase().split('\n');
+    var all = -1, any = -1;
+    for (var n = 0; n < lines.length; n++) {
+      if (all < 0 && find.every(function (w) { return lines[n].indexOf(w) >= 0; })) all = n;
+      if (any < 0 && find.some(function (w) { return lines[n].indexOf(w) >= 0; })) any = n;
+    }
+    figure.classList.add('found');
+    markedListing = { figure: figure, line: all >= 0 ? all : any };
+    placeLineMark();
+  }
+
+  // Marks what the search found in the section after `heading` (or in the whole chapter):
+  // the listing the result named, or else the first paragraph with every searched word.
+  function markFound(chapter, heading) {
+    clearMarks();
     if (!find.length) return false;
+    var next = null;
+    if (heading) {
+      var heads = chapter.querySelectorAll('h2[id]');
+      for (var h = 0; h < heads.length; h++) if (heads[h] === heading && heads[h + 1]) next = heads[h + 1];
+    } else {
+      next = chapter.querySelector('h2[id]');            // an address without a section means the text before the first heading
+      if (listing < 0) next = null;                      // ...unless we are looking for a paragraph anywhere in the chapter
+    }
+    if (listing >= 0) {
+      var figures = Array.prototype.filter.call(chapter.querySelectorAll('figure.code'), function (f) { return inSection(f, heading, next); });
+      if (figures[listing]) { markListing(figures[listing]); return true; }
+    }
     var blocks = chapter.querySelectorAll('p, li, tr, figcaption');
     for (var i = 0; i < blocks.length; i++) {
       var b = blocks[i];
-      if (heading && !(heading.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)) continue;   // before the section
-      if (b.closest('figure.code')) continue;
+      if (!inSection(b, heading, null) || b.closest('figure.code')) continue;
       var text = b.textContent.toLowerCase();
       if (find.every(function (w) { return text.indexOf(w) >= 0; })) {
         b.classList.add('found');
-        b.scrollIntoView({ block: 'center' });
+        scrollTarget = b.getBoundingClientRect().top + window.scrollY;
         return true;
       }
     }
@@ -5235,13 +5327,19 @@ func _until(test: Callable) -&gt; void:
     if (idx > 0) link(idx - 1, 'prev', 'Previous');
     if (idx < chapters.length - 1) link(idx + 1, 'next', 'Next');
     if (narrow.matches) toc.open = false;
-    if (markFound(chapters[idx], where.heading)) { /* scrolled to the paragraph */ }
+    if (markFound(chapters[idx], where.heading)) goToMark();
     else if (where.heading) where.heading.scrollIntoView();
     else if (scroll) window.scrollTo(0, 0);
     find = [];                                   // the search only applies to the page it arrived on
+    listing = -1;
   }
   window.addEventListener('hashchange', function () { show(location.hash.slice(1), true); });
   show(location.hash.slice(1), false);
+  // once everything has loaded (pictures change the layout, and the browser jumps to the
+  // address's own target), go to the mark again
+  function settle() { placeLineMark(); goToMark(); }
+  window.addEventListener('load', function () { setTimeout(settle, 60); });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { setTimeout(settle, 30); });
 
   // code: highlight + copy
   if (window.Prism && Prism.highlightAll) { try { Prism.highlightAll(); } catch (e) {} }
