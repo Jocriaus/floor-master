@@ -1,5 +1,6 @@
 """Draws the small pixel-art images that the Unity project did not have:
-weapon icons, the crescent of a slash, the burst of the power slash, sparkles.
+weapon icons, the burst of the power slash, sparkles. (The weapons' attack
+animations are made with Aseprite: see tools/aseprite/.)
 
 Run from the project folder:  python tools/make_placeholder_art.py
 Needs Pillow (pip install pillow). Replace any PNG it writes with better art
@@ -117,35 +118,6 @@ def make_icons(folder):
         save(image, os.path.join(folder, name + ".png"))
 
 
-# ------------------------------------------------------------------ slash crescent
-def make_slash(path, size=48, frames=5):
-    """A white crescent sweeping from top to bottom on the right of the frame,
-    as seen when swinging towards the right. The game rotates and tints it."""
-    sheet = Image.new("RGBA", (size * frames, size), (0, 0, 0, 0))
-    centre = (size * 0.18, size * 0.5)
-    outer = size * 0.72
-    # (start angle, end angle, thickness share, brightness) in degrees, 0 = right
-    steps = [(-70, -25, 0.55, 255), (-70, 25, 0.9, 255), (-65, 70, 1.0, 255), (-10, 70, 0.6, 200), (40, 70, 0.3, 130)]
-    for f, (a0, a1, thick, alpha) in enumerate(steps):
-        for y in range(size):
-            for x in range(size):
-                dx, dy = x + 0.5 - centre[0], y + 0.5 - centre[1]
-                r = math.hypot(dx, dy)
-                angle = math.degrees(math.atan2(dy, dx))
-                if not (a0 <= angle <= a1) or r > outer:
-                    continue
-                # thickest in the middle of the arc, tapering to a point at both ends
-                along = (angle - a0) / (a1 - a0)
-                width = size * 0.2 * thick * math.sin(math.pi * along) ** 0.7
-                inner = outer - width
-                if r < inner or width < 0.8:
-                    continue
-                edge = (r - inner) / max(width, 0.001)          # 0 at the inside, 1 at the outside
-                shade = 255 if edge > 0.45 else 205
-                sheet.putpixel((f * size + x, y), (shade, shade, 255, alpha))
-    save(sheet, path)
-
-
 # ------------------------------------------------------------------ magic burst
 def make_burst(path, size=96, frames=6):
     """The power slash: a ring of light that widens, with runes on it and a star inside."""
@@ -216,6 +188,5 @@ def make_sparkle(path, size=16, frames=4):
 
 if __name__ == "__main__":
     make_icons("assets/weapons")
-    make_slash("assets/fx/slash_arc.png")
     make_burst("assets/fx/magic_burst.png")
     make_sparkle("assets/fx/sparkle.png")

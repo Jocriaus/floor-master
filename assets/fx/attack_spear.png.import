@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://82bv4cwp5xk"
-path="res://.godot/imported/slash_arc.png-c7e715c8b8d1e1eca0fb8ae090df60d7.ctex"
+uid="uid://dqnbhpn2gm6ll"
+path="res://.godot/imported/attack_spear.png-e331a3343e2142b4e1b584bbf9c49b17.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/fx/slash_arc.png"
-dest_files=["res://.godot/imported/slash_arc.png-c7e715c8b8d1e1eca0fb8ae090df60d7.ctex"]
+source_file="res://assets/fx/attack_spear.png"
+dest_files=["res://.godot/imported/attack_spear.png-e331a3343e2142b4e1b584bbf9c49b17.ctex"]
 
 [params]
 

@@ -154,11 +154,12 @@ func _slash() -> void:
 	slash_hitbox.damage = stats.slash_damage * Run.level * _damage_mod * _weapon["damage"]
 	slash_hitbox.inflict_strength = stats.burn_dps * Run.level
 	slash_hitbox.position = Vector2(0, -12) + facing * _weapon["offset"]
-	slash_fx.play(facing, _weapon["offset"] + _weapon["radius"], _weapon["color"])
+	slash_fx.position = Vector2(0, -10) + facing * 8.0     # at the hand, not over the face
+	slash_fx.play(facing, _weapon)
 	sprite.play("slash_" + DIR_NAMES[facing])
 	sprite.frame = 0                                   # restart if the same slash was still playing
 	Sfx.play(&"slash")
-	_swing(slash_shape)
+	_swing(slash_shape, _weapon["delay"])
 
 
 func _power_slash() -> void:
@@ -176,7 +177,12 @@ func _power_slash() -> void:
 
 
 ## Switches a hit shape on for a moment. Everything inside it is hit once.
-func _swing(shape: CollisionShape2D) -> void:
+## A heavy weapon is raised first: with a delay the hit lands that much later.
+func _swing(shape: CollisionShape2D, delay := 0.0) -> void:
+	if delay > 0.0:
+		await get_tree().create_timer(delay, false, true).timeout
+		if _dead:
+			return
 	shape.set_deferred("disabled", false)
 	await get_tree().create_timer(stats.slash_active_time, false, true).timeout
 	shape.set_deferred("disabled", true)
@@ -265,7 +271,8 @@ func _update_animation(input: Vector2) -> void:
 	if _slashing:
 		return
 	if input == Vector2.ZERO:
-		sprite.play("idle")
+		# stand still facing the way last walked; "idle" on its own is the one facing down
+		sprite.play("idle" if facing == Vector2.DOWN else "idle_" + DIR_NAMES[facing])
 	else:
 		sprite.play("walk_" + DIR_NAMES[facing])
 

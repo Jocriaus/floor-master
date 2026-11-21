@@ -1,34 +1,46 @@
 extends Node2D
-## The crescent that sweeps in front of the player with every slash.
-## One image holds its frames side by side; this node shows them in turn,
-## turned to face the swing and sized and coloured for the weapon.
+## Plays a weapon's attack animation in front of the player: the weapon itself,
+## slashing, stabbing, thrusting or chopping, depending on which it is.
+##
+## An animation is one image with its poses side by side, drawn for an attack
+## towards the right with the hand's pivot in the middle of each frame. This
+## node shows the poses in turn, turned to face the way of the attack.
 
-const SHEET := preload("res://assets/fx/slash_arc.png")
-const FRAME := 48                  # pixels per frame, square
-const FRAMES := 5
-const TIME := 0.16                 # seconds for the whole sweep
-const PIVOT := Vector2(8.6, 24.0)  # the point in a frame the crescent swings around
-const DRAWN_REACH := 45.0          # how far the art reaches from the pivot at scale 1, in sword terms
+const FRAME := 112                 # pixels per frame, square
 
-var _age := TIME
+var _sheet: Texture2D
+var _frames := 1
+var _time := 0.1
+var _age := 1.0
 
 
 func _ready() -> void:
 	hide()
 
 
-## `reach` is how far the hit extends in front of the player, in pixels.
-func play(direction: Vector2, reach: float, color: Color) -> void:
+## Starts the attack animation of `weapon` (an entry of Weapons.ALL) towards `direction`.
+func play(direction: Vector2, weapon: Dictionary) -> void:
+	_sheet = weapon["sheet"]
+	_frames = weapon["frames"]
+	_time = weapon["time"]
 	rotation = direction.angle()
-	scale = Vector2.ONE * reach / DRAWN_REACH
-	modulate = color
+	# the art is drawn for one reach; if the weapon's numbers were changed, grow or shrink with them
+	var size: float = (weapon["offset"] + weapon["radius"]) / weapon["art_reach"]
+	# Facing left, a plain half turn would swing the weapon upwards. Flipping it
+	# as well keeps every attack coming down, as it does facing right.
+	scale = Vector2(size, -size if direction.x < 0.0 else size)
 	_age = 0.0
 	show()
 	queue_redraw()
 
 
 func is_playing() -> bool:
-	return _age < TIME
+	return _age < _time
+
+
+## Which pose is showing, from 0.
+func current_frame() -> int:
+	return mini(int(_age / _time * _frames), _frames - 1)
 
 
 func _process(delta: float) -> void:
@@ -41,7 +53,7 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
-	if not is_playing():
+	if not is_playing() or _sheet == null:
 		return
-	var frame := mini(int(_age / TIME * FRAMES), FRAMES - 1)
-	draw_texture_rect_region(SHEET, Rect2(-PIVOT, Vector2(FRAME, FRAME)), Rect2(frame * FRAME, 0, FRAME, FRAME))
+	draw_texture_rect_region(_sheet, Rect2(Vector2(-FRAME, -FRAME) / 2.0, Vector2(FRAME, FRAME)),
+		Rect2(current_frame() * FRAME, 0, FRAME, FRAME))

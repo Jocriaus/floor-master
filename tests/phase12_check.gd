@@ -69,16 +69,35 @@ func _asset_checks() -> void:
 	var ok := true
 	for id: StringName in Weapons.ALL:
 		var w: Dictionary = Weapons.ALL[id]
-		for key: String in ["title", "text", "price", "icon", "color", "damage", "cooldown", "radius", "offset", "knockback"]:
+		for key: String in ["title", "text", "price", "icon", "style", "sheet", "frames", "time", "art_reach", "damage", "cooldown", "radius", "offset", "knockback", "delay"]:
 			if not w.has(key):
 				ok = false
 		if w["icon"] == null or (w["icon"] as Texture2D).get_size() != Vector2(16, 16):
 			ok = false
-	_check("four weapons, each complete with a 16 x 16 icon", ok and Weapons.ALL.size() == 4 and Weapons.FOR_SALE.size() == 3
+		# the attack sheet holds exactly as many 112 x 112 poses as the table says
+		if (w["sheet"] as Texture2D).get_size() != Vector2(112 * w["frames"], 112):
+			ok = false
+		if not is_equal_approx(w["art_reach"], w["offset"] + w["radius"]):
+			ok = false
+	_check("four weapons, each complete with an icon and its own attack animation", ok and Weapons.ALL.size() == 4 and Weapons.FOR_SALE.size() == 3
 		and not Weapons.FOR_SALE.has(Weapons.STARTING))
-	_check("the slash, magic and sparkle art have their frames",
-		(load("res://assets/fx/slash_arc.png") as Texture2D).get_size() == Vector2(240, 48)
-		and (load("res://assets/fx/magic_burst.png") as Texture2D).get_size() == Vector2(576, 96)
+	var styles := {}
+	for id: StringName in Weapons.ALL:
+		styles[Weapons.ALL[id]["style"]] = true
+	_check("no two weapons attack the same way: slash, stab, thrust, chop", styles.size() == 4, str(styles.keys()))
+	_check("the white crescent is gone", not ResourceLoader.exists("res://assets/fx/slash_arc.png"))
+	# the white swoosh used two whites found nowhere on the character
+	var swoosh_left := 0
+	for sheet: String in ["slash_right", "slash_left", "slash_front", "slash_back", "slash_idle"]:
+		var image := (load("res://assets/player/character_sprite_%s.png" % sheet) as Texture2D).get_image()
+		for y in image.get_height():
+			for x in image.get_width():
+				var c := image.get_pixel(x, y)
+				if c.a > 0.0 and (c.is_equal_approx(Color.WHITE) or c.is_equal_approx(Color8(237, 237, 237))):
+					swoosh_left += 1
+	_check("the character's attack frames no longer have the white swoosh painted in", swoosh_left == 0, "%d pixels" % swoosh_left)
+	_check("the magic and sparkle art have their frames",
+		(load("res://assets/fx/magic_burst.png") as Texture2D).get_size() == Vector2(576, 96)
 		and (load("res://assets/fx/sparkle.png") as Texture2D).get_size() == Vector2(64, 16))
 	var tables_ok := true
 	for table: String in ["table_portrait", "table_nakatumba1", "table_nakatumba2"]:
@@ -118,13 +137,30 @@ func _weapon_checks() -> void:
 	await _frames(1)
 	Input.action_release("move_right")
 
+	# standing still keeps the facing
+	await _frames(3)
+	_check("stopping after walking right, the hero keeps looking right", player.sprite.animation == &"idle_right", player.sprite.animation)
+	for step: Array in [["move_left", &"idle_left"], ["move_up", &"idle_up"], ["move_down", &"idle"], ["move_right", &"idle_right"]]:
+		Input.action_press(step[0])
+		await _frames(3)
+		Input.action_release(step[0])
+		await _frames(3)
+		_check("after %s the standing animation is %s" % [step[0], step[1]], player.sprite.animation == step[1] and player.sprite.is_playing(),
+			player.sprite.animation)
+	player.position = Vector2(300, 200)
+	_check("every standing animation has frames", player.sprite.sprite_frames.get_frame_count(&"idle_left") == 4
+		and player.sprite.sprite_frames.get_frame_count(&"idle_right") == 4 and player.sprite.sprite_frames.get_frame_count(&"idle_up") == 4)
+
 	# sword
 	_check("a run starts with the sword", Run.weapon == &"sword")
 	await _tap("slash")
-	_check("a slash shows the sweeping crescent, turned the way of the swing",
-		player.slash_fx.is_playing() and player.slash_fx.visible and is_equal_approx(player.slash_fx.rotation, 0.0))
-	await _frames(14)
-	_check("the crescent is over in a sixth of a second", not player.slash_fx.is_playing() and not player.slash_fx.visible)
+	_check("an attack plays the weapon's own animation, turned the way of the attack",
+		player.slash_fx.is_playing() and player.slash_fx.visible and is_equal_approx(player.slash_fx.rotation, 0.0)
+		and player.slash_fx._sheet == Weapons.ALL[&"sword"]["sheet"] and player.slash_fx.current_frame() <= 1)
+	await _frames(6)
+	_check("it moves through its poses", player.slash_fx.current_frame() >= 3, "pose %d of 6" % (player.slash_fx.current_frame() + 1))
+	await _frames(8)
+	_check("the sword's slash is over in under a fifth of a second", not player.slash_fx.is_playing() and not player.slash_fx.visible)
 	_check("the sword hits what is close for 10, not what is 60 px away", near.health.hp == 810.0 and far.health.hp == 820.0,
 		"%.0f, %.0f" % [near.health.hp, far.health.hp])
 	await _frames(30)
@@ -135,14 +171,36 @@ func _weapon_checks() -> void:
 	await _frames(10)
 	_check("the spear reaches further: both are hit, for 11", near.health.hp == 799.0 and far.health.hp == 809.0,
 		"%.0f, %.0f" % [near.health.hp, far.health.hp])
-	_check("the crescent grows with the reach and takes the weapon's colour",
-		player.slash_fx.scale.x > 1.1 and player.slash_fx.modulate == Weapons.ALL[&"spear"]["color"])
+	_check("the spear plays its thrust, drawn at its own reach",
+		player.slash_fx._sheet == Weapons.ALL[&"spear"]["sheet"] and is_equal_approx(player.slash_fx.scale.x, 1.0))
 	await _frames(40)
+
+	# facing left the animation is flipped, so attacks still come down
+	Input.action_press("move_left")
+	await _frames(1)
+	Input.action_release("move_left")
+	player.position = Vector2(300, 200)
+	await _tap("slash")
+	_check("facing left, the animation is turned round and flipped", is_equal_approx(absf(player.slash_fx.rotation), PI)
+		and player.slash_fx.scale.y < 0.0 and player.slash_fx.scale.x > 0.0)
+	await _frames(40)
+	Input.action_press("move_right")
+	await _frames(1)
+	Input.action_release("move_right")
+	player.position = Vector2(300, 200)
+	await _frames(2)
 
 	# greataxe
 	Run.set_weapon(&"greataxe")
 	far.position = Vector2(360, 400)
 	var hp := near.health.hp
+	await _tap("slash")
+	await _frames(4)
+	_check("the greataxe is raised first: nothing is hit in the first tenth of a second", near.health.hp == hp)
+	await _frames(8)
+	_check("then the chop lands for 19", is_equal_approx(hp - near.health.hp, 19.0), "%.1f" % (hp - near.health.hp))
+	await _frames(60)
+	hp = near.health.hp
 	Input.action_press("slash")
 	await _frames(60)
 	Input.action_release("slash")

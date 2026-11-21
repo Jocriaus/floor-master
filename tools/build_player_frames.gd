@@ -6,6 +6,10 @@ const FRAME := 64
 # animation name: [sheet, frame count, fps, loop]
 const ANIMS := {
 	"idle": ["character_sprite_idle", 5, 10.0, true],
+	# standing still while facing the other three ways (made by tools/aseprite/make_idles.lua)
+	"idle_left": ["character_sprite_idle_left", 4, 4.5, true],
+	"idle_right": ["character_sprite_idle_right", 4, 4.5, true],
+	"idle_up": ["character_sprite_idle_up", 4, 4.5, true],
 	"walk_down": ["character_sprite_front", 4, 10.0, true],
 	"walk_up": ["character_sprite_back", 4, 10.0, true],
 	"walk_left": ["character_sprite_left", 4, 10.0, true],
