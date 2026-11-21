@@ -1,24 +1,32 @@
-[gd_scene load_steps=9 format=3]
+[gd_scene load_steps=14 format=3]
 
 [ext_resource type="Script" path="res://dungeon/room.gd" id="1"]
 [ext_resource type="Texture2D" path="res://assets/rooms/floor_1_closed_room.png" id="2"]
 [ext_resource type="Texture2D" path="res://assets/rooms/floor_1_closed_room_2.png" id="3"]
 [ext_resource type="Texture2D" path="res://assets/rooms/floor_1_closed_room_3.png" id="4"]
 [ext_resource type="Texture2D" path="res://assets/rooms/floor_1_left_right_bot.png" id="5"]
+[ext_resource type="Script" path="res://dungeon/door.gd" id="6"]
 
-[sub_resource type="RectangleShape2D" id="top"]
-size = Vector2(640, 56)
+[sub_resource type="RectangleShape2D" id="top_left"]
+size = Vector2(304, 56)
 
-[sub_resource type="RectangleShape2D" id="side"]
-size = Vector2(16, 360)
+[sub_resource type="RectangleShape2D" id="bottom_left"]
+size = Vector2(304, 20)
 
-[sub_resource type="RectangleShape2D" id="bottom"]
-size = Vector2(640, 20)
+[sub_resource type="RectangleShape2D" id="side_upper"]
+size = Vector2(16, 176)
+
+[sub_resource type="RectangleShape2D" id="side_lower"]
+size = Vector2(16, 152)
+
+[sub_resource type="RectangleShape2D" id="inside"]
+size = Vector2(568, 250)
 
 [node name="Room" type="Node2D"]
 y_sort_enabled = true
 script = ExtResource("1")
 backgrounds = Array[Texture2D]([ExtResource("2"), ExtResource("3"), ExtResource("4")])
+front_walls_texture = ExtResource("5")
 
 [node name="Background" type="Sprite2D" parent="."]
 z_index = -10
@@ -30,26 +38,75 @@ z_index = -5
 
 [node name="Walls" type="StaticBody2D" parent="."]
 
-[node name="Top" type="CollisionShape2D" parent="Walls"]
-position = Vector2(320, 28)
-shape = SubResource("top")
+[node name="TopLeft" type="CollisionShape2D" parent="Walls"]
+position = Vector2(152, 28)
+shape = SubResource("top_left")
 
-[node name="Left" type="CollisionShape2D" parent="Walls"]
-position = Vector2(8, 180)
-shape = SubResource("side")
+[node name="TopRight" type="CollisionShape2D" parent="Walls"]
+position = Vector2(488, 28)
+shape = SubResource("top_left")
 
-[node name="Right" type="CollisionShape2D" parent="Walls"]
-position = Vector2(632, 180)
-shape = SubResource("side")
+[node name="BottomLeft" type="CollisionShape2D" parent="Walls"]
+position = Vector2(152, 350)
+shape = SubResource("bottom_left")
 
-[node name="Bottom" type="CollisionShape2D" parent="Walls"]
-position = Vector2(320, 350)
-shape = SubResource("bottom")
+[node name="BottomRight" type="CollisionShape2D" parent="Walls"]
+position = Vector2(488, 350)
+shape = SubResource("bottom_left")
+
+[node name="LeftUpper" type="CollisionShape2D" parent="Walls"]
+position = Vector2(8, 88)
+shape = SubResource("side_upper")
+
+[node name="LeftLower" type="CollisionShape2D" parent="Walls"]
+position = Vector2(8, 284)
+shape = SubResource("side_lower")
+
+[node name="RightUpper" type="CollisionShape2D" parent="Walls"]
+position = Vector2(632, 88)
+shape = SubResource("side_upper")
+
+[node name="RightLower" type="CollisionShape2D" parent="Walls"]
+position = Vector2(632, 284)
+shape = SubResource("side_lower")
+
+[node name="Doors" type="Node2D" parent="."]
+
+[node name="North" type="Node2D" parent="Doors"]
+script = ExtResource("6")
+bit = 1
+gap = Rect2(304, 0, 32, 56)
+floor_from = Rect2(304, 64, 32, 56)
+
+[node name="East" type="Node2D" parent="Doors"]
+script = ExtResource("6")
+bit = 2
+gap = Rect2(624, 176, 16, 32)
+floor_from = Rect2(608, 176, 16, 32)
+
+[node name="South" type="Node2D" parent="Doors"]
+script = ExtResource("6")
+bit = 4
+gap = Rect2(304, 340, 32, 20)
+floor_from = Rect2(304, 316, 32, 20)
+
+[node name="West" type="Node2D" parent="Doors"]
+script = ExtResource("6")
+bit = 8
+gap = Rect2(0, 176, 16, 32)
+floor_from = Rect2(16, 176, 16, 32)
 
 [node name="Sorted" type="Node2D" parent="."]
 y_sort_enabled = true
 
-[node name="FrontWalls" type="Sprite2D" parent="."]
+[node name="FrontWalls" type="Node2D" parent="."]
 z_index = 10
-texture = ExtResource("5")
-centered = false
+
+[node name="Trigger" type="Area2D" parent="."]
+collision_layer = 0
+collision_mask = 2
+monitorable = false
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Trigger"]
+position = Vector2(320, 199)
+shape = SubResource("inside")

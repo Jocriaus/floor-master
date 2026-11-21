@@ -2,6 +2,9 @@ extends Node
 ## Global signal bus. Systems that do not know each other talk through these.
 ## Gameplay code emits; HUD, audio and run logic listen.
 
+signal floor_started(floor_num: int, layout: Dictionary)
+signal room_entered(room: Room)
+signal room_cleared(room: Room)
 signal player_hp_changed(hp: float, max_hp: float)
 signal player_hit(damage: float)
 signal player_died

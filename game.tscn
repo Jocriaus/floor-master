@@ -1,0 +1,43 @@
+[gd_scene load_steps=12 format=3]
+
+[ext_resource type="Script" path="res://game.gd" id="1"]
+[ext_resource type="Script" path="res://dungeon/dungeon_builder.gd" id="2"]
+[ext_resource type="PackedScene" path="res://actors/player/player.tscn" id="3"]
+[ext_resource type="Script" path="res://ui/minimap.gd" id="4"]
+[ext_resource type="PackedScene" path="res://dungeon/templates/room_template_start.tscn" id="5"]
+[ext_resource type="PackedScene" path="res://dungeon/templates/room_template_1.tscn" id="6"]
+[ext_resource type="PackedScene" path="res://dungeon/templates/room_template_2.tscn" id="7"]
+[ext_resource type="PackedScene" path="res://dungeon/templates/room_template_3.tscn" id="8"]
+[ext_resource type="PackedScene" path="res://dungeon/templates/room_template_4.tscn" id="9"]
+[ext_resource type="PackedScene" path="res://dungeon/templates/room_template_5.tscn" id="10"]
+[ext_resource type="PackedScene" path="res://dungeon/templates/room_template_boss.tscn" id="11"]
+
+[node name="Game" type="Node2D"]
+y_sort_enabled = true
+script = ExtResource("1")
+
+[node name="Dungeon" type="Node2D" parent="."]
+y_sort_enabled = true
+script = ExtResource("2")
+start_template = ExtResource("5")
+combat_templates = Array[PackedScene]([ExtResource("6"), ExtResource("7"), ExtResource("8"), ExtResource("9"), ExtResource("10")])
+boss_template = ExtResource("11")
+
+[node name="Player" parent="." instance=ExtResource("3")]
+
+[node name="Camera2D" type="Camera2D" parent="."]
+position = Vector2(320, 180)
+
+[node name="HUD" type="CanvasLayer" parent="."]
+
+[node name="Minimap" type="Control" parent="HUD"]
+layout_mode = 3
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -98.0
+offset_top = 6.0
+offset_right = -6.0
+offset_bottom = 60.0
+grow_horizontal = 0
+script = ExtResource("4")
