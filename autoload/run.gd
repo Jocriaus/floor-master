@@ -1,6 +1,8 @@
 extends Node
 ## State of the current run. Survives scene changes; reset by start_new().
 
+const FINAL_FLOOR := 5
+
 var run_seed := 0
 var floor_num := 1
 var level := 1

@@ -9,6 +9,8 @@ extends Resource
 @export var sprite_scale := 2.0
 ## How far above the ground the art floats. Bats hover; walkers use 0.
 @export var hover := 0.0
+## Seconds of fading in, harmless, before the chase starts.
+@export var spawn_time := 0.5
 
 @export_group("Combat")
 ## Hit points before the per-level bonus (Unity: level * 20 + maxHealth).
@@ -30,9 +32,13 @@ extends Resource
 @export var flies := false
 ## 1 is a full shove when hit, 0 cannot be pushed at all.
 @export_range(0.0, 1.0) var knockback_taken := 1.0
+## Whether a hit interrupts what the enemy is doing. Off for bosses.
+@export var stun_on_hit := true
 
 @export_group("Body")
 @export var hurt_radius := 9.0
+## Radius of the circle that collides with walls and furniture.
+@export var feet_radius := 5.0
 ## Height of the centre of the body above the feet, in pixels.
 @export var body_height := 12.0
 

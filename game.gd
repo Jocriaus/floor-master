@@ -4,21 +4,25 @@ extends Node2D
 
 const CAMERA_SLIDE_TIME := 0.25
 const RESTART_DELAY := 1.5
+const FADE_TIME := 0.3
 
 var layout := {}
 var current_cell := Vector2i.ZERO
 
 var _camera_tween: Tween
+var _changing_floor := false
 
 @onready var dungeon: DungeonBuilder = $Dungeon
 @onready var player: Player = $Player
 @onready var camera: Camera2D = $Camera2D
+@onready var fade: ColorRect = $Transition/Fade
 
 
 func _ready() -> void:
 	var seed_text := OS.get_environment("RUN_SEED")
 	Run.start_new(int(seed_text) if seed_text != "" else -1)
 	Events.player_died.connect(_on_player_died)
+	Events.stairs_taken.connect(_on_stairs_taken)
 	start_floor()
 
 
@@ -58,3 +62,23 @@ func _on_player_died() -> void:
 	await get_tree().create_timer(RESTART_DELAY).timeout
 	if get_tree().current_scene == self:
 		get_tree().reload_current_scene()
+
+
+## Fades to black, builds the next floor, fades back in. After the last floor
+## the run is won; until the victory screen exists (Phase 8) that restarts it.
+func _on_stairs_taken() -> void:
+	if _changing_floor:
+		return
+	_changing_floor = true
+	player.set_physics_process(false)
+	await create_tween().tween_property(fade, "modulate:a", 1.0, FADE_TIME).finished
+	if Run.floor_num >= Run.FINAL_FLOOR:
+		Events.run_won.emit()
+		if get_tree().current_scene == self:
+			get_tree().reload_current_scene()
+		return
+	Run.floor_num += 1
+	start_floor()
+	player.set_physics_process(true)
+	await create_tween().tween_property(fade, "modulate:a", 0.0, FADE_TIME).finished
+	_changing_floor = false

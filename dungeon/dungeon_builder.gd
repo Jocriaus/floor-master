@@ -9,6 +9,8 @@ const ROOM := preload("res://dungeon/room.tscn")
 @export var start_template: PackedScene
 @export var combat_templates: Array[PackedScene] = []
 @export var boss_template: PackedScene
+## One boss per floor, in order. With fewer bosses than floors they repeat.
+@export var bosses: Array[PackedScene] = []
 
 var rooms := {}        # Vector2i cell -> Room
 
@@ -27,6 +29,8 @@ func build(layout: Dictionary, run_seed: int, floor_num: int) -> Room:
 		# the order the player visits rooms in
 		room.rng.seed = hash([run_seed, floor_num, cell])
 		room.template = _template_for(room.data["type"], room.rng)
+		if room.data["type"] == "boss" and not bosses.is_empty():
+			room.boss_scene = bosses[(floor_num - 1) % bosses.size()]
 		room.position = Vector2(cell) * Room.SIZE
 		add_child(room)
 		rooms[cell] = room

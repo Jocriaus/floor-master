@@ -12,6 +12,7 @@
 [ext_resource type="PackedScene" path="res://dungeon/templates/room_template_5.tscn" id="10"]
 [ext_resource type="PackedScene" path="res://dungeon/templates/room_template_boss.tscn" id="11"]
 [ext_resource type="PackedScene" path="res://ui/hud.tscn" id="12"]
+[ext_resource type="PackedScene" path="res://actors/enemies/golem.tscn" id="13"]
 
 [node name="Game" type="Node2D"]
 y_sort_enabled = true
@@ -23,6 +24,7 @@ script = ExtResource("2")
 start_template = ExtResource("5")
 combat_templates = Array[PackedScene]([ExtResource("6"), ExtResource("7"), ExtResource("8"), ExtResource("9"), ExtResource("10")])
 boss_template = ExtResource("11")
+bosses = Array[PackedScene]([ExtResource("13")])
 
 [node name="Player" parent="." instance=ExtResource("3")]
 
@@ -44,3 +46,16 @@ offset_right = -6.0
 offset_bottom = 60.0
 grow_horizontal = 0
 script = ExtResource("4")
+
+[node name="Transition" type="CanvasLayer" parent="."]
+layer = 5
+
+[node name="Fade" type="ColorRect" parent="Transition"]
+modulate = Color(1, 1, 1, 0)
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0, 0, 0, 1)

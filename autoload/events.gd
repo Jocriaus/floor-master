@@ -12,4 +12,7 @@ signal player_died
 signal xp_changed(xp: int, needed: int, level: int)
 signal levelled_up(level: int)
 signal enemy_died(enemy: Enemy)
+signal boss_appeared(boss: Enemy)
+signal stairs_taken
+signal run_won
 signal inventory_changed(coins: int, health_potions: int, mana_potions: int)

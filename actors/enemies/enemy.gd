@@ -6,10 +6,10 @@ extends CharacterBody2D
 
 signal died(enemy: Enemy)
 
-enum State { SPAWNING, CHASING, WINDING_UP, STUNNED, DEAD }
+## SPECIAL belongs to scripts that extend this one (bosses): see _special().
+enum State { SPAWNING, CHASING, WINDING_UP, STUNNED, SPECIAL, DEAD }
 
 const FLASH_SHADER := preload("res://actors/hit_flash.gdshader")
-const SPAWN_TIME := 0.5            # seconds of fading in, harmless, before the chase starts
 const STUN_TIME := 0.18            # seconds an enemy cannot act after being hit
 const REPATH_TIME := 0.4           # seconds between path searches
 const KNOCKBACK_DECAY := 700.0     # px/s of shove lost per second
@@ -55,8 +55,8 @@ func _ready() -> void:
 	attack_area.area_exited.connect(_on_attack_area_exited)
 	# fade in; the hurtbox is live from the start so an eager player can strike first
 	modulate.a = 0.0
-	create_tween().tween_property(self, "modulate:a", 1.0, SPAWN_TIME)
-	_state_time = SPAWN_TIME
+	create_tween().tween_property(self, "modulate:a", 1.0, stats.spawn_time)
+	_state_time = stats.spawn_time
 	_repath_in = randf() * REPATH_TIME      # spread the path searches of a group over several frames
 	sprite.play(&"walk_down")
 
@@ -73,6 +73,10 @@ func _apply_stats() -> void:
 	health.max_hp = stats.max_hp(level)
 	health.hp = health.max_hp
 
+	var foot := CircleShape2D.new()
+	foot.radius = stats.feet_radius
+	feet.shape = foot
+	feet.position.y = -stats.feet_radius + 1.0
 	var hurt := CircleShape2D.new()
 	hurt.radius = stats.hurt_radius
 	hurt_shape.shape = hurt
@@ -97,15 +101,13 @@ func _physics_process(delta: float) -> void:
 			if _state_time <= 0.0:
 				state = State.CHASING
 		State.CHASING:
-			if _in_reach:
-				if _cooldown == 0.0:        # otherwise hold this spot until the next attack is ready
-					_start_windup()
-			elif is_instance_valid(target):
-				walk = _chase_direction(delta) * stats.speed
+			walk = _chase(delta)
 		State.WINDING_UP:
 			_state_time -= delta
 			if _state_time <= 0.0:
 				_strike()
+		State.SPECIAL:
+			walk = _special(delta)
 
 	velocity = walk + _knock
 	if state == State.CHASING:
@@ -115,6 +117,26 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 	if stats.flies and room:
 		global_position = room.keep_inside(global_position)
+
+
+## What a chasing enemy does this frame; returns the velocity it wants.
+## Scripts that extend Enemy override this to add their own attacks.
+func _chase(delta: float) -> Vector2:
+	if _in_reach:
+		if _cooldown == 0.0:                # otherwise hold this spot until the next attack is ready
+			_start_windup()
+	elif is_instance_valid(target):
+		return _chase_direction(delta) * move_speed()
+	return Vector2.ZERO
+
+
+## Only runs in State.SPECIAL, which only extending scripts enter.
+func _special(_delta: float) -> Vector2:
+	return Vector2.ZERO
+
+
+func move_speed() -> float:
+	return stats.speed
 
 
 ## Unit vector towards the target: straight for flyers, along the path grid for walkers.
@@ -194,7 +216,7 @@ func _on_hit(_damage: float, from: Vector2, knockback: float) -> void:
 	_set_flash(Color.WHITE, 1.0, 0.15)
 	var body_centre := global_position + Vector2(0.0, -stats.body_height)
 	_knock = from.direction_to(body_centre) * knockback * stats.knockback_taken
-	if state == State.CHASING or state == State.WINDING_UP:
+	if stats.stun_on_hit and (state == State.CHASING or state == State.WINDING_UP):
 		state = State.STUNNED               # being hit interrupts a wind-up
 		_state_time = STUN_TIME
 

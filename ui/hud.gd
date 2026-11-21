@@ -14,6 +14,8 @@ const BAR_TIME := 0.15               # seconds a bar takes to slide to its new v
 @onready var health_potion_label: Label = %HealthPotionLabel
 @onready var mana_potion_label: Label = %ManaPotionLabel
 @onready var floor_label: Label = %FloorLabel
+@onready var boss_name: Label = %BossName
+@onready var boss_bar: TextureProgressBar = %BossBar
 
 
 func _ready() -> void:
@@ -22,6 +24,7 @@ func _ready() -> void:
 	Events.xp_changed.connect(_on_xp_changed)
 	Events.inventory_changed.connect(_on_inventory_changed)
 	Events.floor_started.connect(_on_floor_started)
+	Events.boss_appeared.connect(_on_boss_appeared)
 	_on_xp_changed(Run.xp, Run.xp_needed(), Run.level)
 	_on_inventory_changed(Run.coins, Run.health_potions, Run.mana_potions)
 
@@ -57,3 +60,19 @@ func _on_inventory_changed(coins: int, health_potions: int, mana_potions: int) -
 
 func _on_floor_started(floor_num: int, _layout: Dictionary) -> void:
 	floor_label.text = "Floor %d" % floor_num
+	_show_boss(false)
+
+
+## The boss bar listens to this one boss directly, and hides when it dies.
+func _on_boss_appeared(boss: Enemy) -> void:
+	boss_name.text = boss.stats.display_name
+	boss_bar.max_value = boss.health.max_hp
+	boss_bar.value = boss.health.hp
+	boss.health.changed.connect(func(hp: float, max_hp: float) -> void: _slide(boss_bar, hp, max_hp))
+	boss.health.died.connect(_show_boss.bind(false))
+	_show_boss(true)
+
+
+func _show_boss(shown: bool) -> void:
+	boss_name.visible = shown
+	boss_bar.visible = shown

@@ -20,6 +20,7 @@ const HEALTH_POTION := preload("res://objects/pickups/health_potion.tscn")
 const MANA_POTION := preload("res://objects/pickups/mana_potion.tscn")
 const TREASURE_CHEST := preload("res://objects/treasure_chest.tscn")
 const SHOP_ITEM := preload("res://objects/shop_item.tscn")
+const STAIRS := preload("res://objects/stairs.tscn")
 const SHOP_SPOTS: Array[Vector2] = [Vector2(250, 200), Vector2(320, 200), Vector2(390, 200)]
 
 ## Background variants (the three Closed Room images). One is picked per room.
@@ -39,6 +40,10 @@ var state := State.UNVISITED
 var astar := AStarGrid2D.new()
 ## The enemies still alive in this room. Enemies read it to keep apart.
 var enemies: Array[Enemy] = []
+## The boss of a boss room. Set by the builder before the room enters the tree.
+var boss_scene: PackedScene
+
+var _player: Player
 
 var _enemy_points: Array[SpawnPoint] = []
 var _front_gap_pieces := {}            # door bit -> the front wall sprite covering that gap
@@ -92,6 +97,14 @@ func mark_cleared() -> void:
 	unlock_doors()
 	cleared.emit()
 	Events.room_cleared.emit(self)
+	if data["type"] == "boss":
+		_add_stairs.call_deferred()
+
+
+func _add_stairs() -> void:
+	var stairs: Stairs = STAIRS.instantiate()
+	stairs.position = _free_spot(SIZE / 2.0 + Vector2(0, 20))
+	floor_layer.add_child(stairs)
 
 
 ## The route from one point to another around walls and solid props, as global
@@ -148,6 +161,9 @@ func keep_inside(global_pos: Vector2) -> Vector2:
 
 ## Called when the player first steps in: brings the enemies and bars the doors.
 func start_fight(player: Player) -> void:
+	_player = player
+	if data["type"] == "boss" and boss_scene:
+		Events.boss_appeared.emit(spawn_enemy(boss_scene, _free_spot(Vector2(320, 170))))
 	_spawn_enemies(player)
 	if enemies.is_empty():
 		mark_cleared()
@@ -160,14 +176,21 @@ func _spawn_enemies(player: Player) -> void:
 		return
 	var count := mini(BASE_ENEMIES + Run.floor_num + rng.randi_range(0, 1), _enemy_points.size())
 	for point in _pick_spawn_points(count, player.global_position):
-		var enemy: Enemy = point.pick(rng).instantiate()
-		enemy.room = self
-		enemy.target = player
-		enemy.level = Run.floor_num
-		enemy.position = _free_spot(point.position)
-		enemy.died.connect(_on_enemy_died)
-		enemies.append(enemy)
-		sorted.add_child(enemy)
+		spawn_enemy(point.pick(rng), _free_spot(point.position))
+
+
+## Adds one enemy to the fight, at a position in room pixels. Bosses use this
+## to call for help; the room stays locked until those are dead too.
+func spawn_enemy(scene: PackedScene, local_pos: Vector2) -> Enemy:
+	var enemy: Enemy = scene.instantiate()
+	enemy.room = self
+	enemy.target = _player
+	enemy.level = Run.floor_num
+	enemy.position = local_pos
+	enemy.died.connect(_on_enemy_died)
+	enemies.append(enemy)
+	sorted.add_child(enemy)
+	return enemy
 
 
 ## Shuffles the spawn points with the room's own random source, then takes the
@@ -278,8 +301,10 @@ func _fill_from_template() -> void:
 			continue
 		var prop: Prop = scene.instantiate()
 		prop.position = point.position + Vector2(0.0, prop.base_offset)
-		if prop.solid and _blocks_a_doorway(prop):
-			prop.free()                # furniture must never seal a door
+		# furniture must never seal a door, and a boss needs an open arena:
+		# it is too wide for the gaps the path grid finds between columns
+		if prop.solid and (data["type"] == "boss" or _blocks_a_doorway(prop)):
+			prop.free()
 			continue
 		if not prop.solid and not prop.on_floor and _covers_a_doorway(prop):
 			prop.free()                # nor may a painting hang across one
