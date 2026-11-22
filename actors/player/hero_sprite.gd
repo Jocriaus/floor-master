@@ -20,6 +20,8 @@ const FRAMES := {
 var layers := {}                       # part -> the AnimatedSprite2D showing it (feet: this node)
 var materials := {}                    # part -> its ShaderMaterial
 var hat := Sprite2D.new()
+## The hero page sets this: show the chosen outfit, not what a run is wearing.
+var show_outfit := false
 
 var _flash_tween: Tween
 
@@ -64,13 +66,16 @@ func dress() -> void:
 	set_shader_value(&"hue_shift", look["hue"])
 	set_shader_value(&"saturation", look["saturation"])
 	for part: StringName in [&"body", &"feet"]:
-		var id := Save.worn(part)
-		var dyed: bool = id != &"" and Gear.ALL[id].has("dye")
-		(materials[part] as ShaderMaterial).set_shader_parameter(&"dye", 1.0 if dyed else 0.0)
-		if dyed:
-			(materials[part] as ShaderMaterial).set_shader_parameter(&"dye_color", Gear.ALL[id]["dye"])
-	var head := Save.worn(&"head")
+		var id := _worn(part)
+		(materials[part] as ShaderMaterial).set_shader_parameter(&"dye", 1.0 if id != &"" else 0.0)
+		if id != &"":
+			(materials[part] as ShaderMaterial).set_shader_parameter(&"dye_color", Gear.dye(id))
+	var head := _worn(&"head")
 	hat.texture = Gear.icon(head) if head != &"" else null
+
+
+func _worn(slot: StringName) -> StringName:
+	return Save.outfit_of(slot) if show_outfit else Run.worn(slot)
 
 
 ## Sets one shader value on all three layers.

@@ -103,7 +103,7 @@ func _asset_checks() -> void:
 	for table: String in ["table_portrait", "table_nakatumba1", "table_nakatumba2"]:
 		var prop: Prop = load("res://objects/props/%s.tscn" % table).instantiate()
 		var size: Vector2 = ((prop.get_node("Body/CollisionShape2D") as CollisionShape2D).shape as RectangleShape2D).size
-		if size.y < 150.0:
+		if size.y < 110.0:
 			tables_ok = false
 		prop.free()
 	# every upright prop stands where its paint ends, not where its image ends

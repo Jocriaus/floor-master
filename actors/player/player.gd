@@ -32,6 +32,10 @@ var _dash_cooldown_mod := 1.0
 var _heal_on_kill := 0.0
 var _weapon: Dictionary = Weapons.ALL[Weapons.STARTING]
 var _knock := Vector2.ZERO
+# how much of the maximum health and mana is from gear right now, so that
+# changing a piece can take the old bonus off before adding the new one
+var _gear_hp := 0.0
+var _gear_mana := 0.0
 
 @onready var sprite: HeroSprite = $AnimatedSprite2D
 @onready var health: Health = $Health
@@ -48,9 +52,11 @@ var _knock := Vector2.ZERO
 
 func _ready() -> void:
 	add_to_group("player")
-	health.max_hp = stats.max_hp + Gear.add(&"max_hp")
+	_gear_hp = Gear.add(&"max_hp")
+	_gear_mana = Gear.add(&"max_mana")
+	health.max_hp = stats.max_hp + _gear_hp
 	health.hp = health.max_hp
-	max_mana = stats.max_mana
+	max_mana = stats.max_mana + _gear_mana
 	mana = max_mana
 	slash_hitbox.knockback = stats.slash_knockback
 	power_hitbox.knockback = stats.power_knockback
@@ -79,6 +85,8 @@ func restore(hp: float, new_max_hp: float, new_mana: float, new_max_mana: float)
 	health.hp = minf(hp, new_max_hp)
 	max_mana = new_max_mana
 	mana = minf(new_mana, new_max_mana)
+	_gear_hp = Gear.add(&"max_hp")          # the saved maximums already include the gear worn
+	_gear_mana = Gear.add(&"max_mana")
 	announce()
 
 
@@ -244,18 +252,29 @@ func _apply_relics() -> void:
 	power_hitbox.inflict_time = slow_time
 
 
-## A piece found or bought during a run works from that moment if it went
-## straight on (its slot was bare).
-func _on_gear_gained(id: StringName) -> void:
-	var extra_hp: float = Gear.ALL[id].get("add", {}).get("max_hp", 0.0)
-	if extra_hp > 0.0 and Save.gear_worn.values().has(id):
-		raise_max_hp(extra_hp)
+func _on_gear_gained(_id: StringName) -> void:
 	sparkles.burst(GOLD)
 
 
-## The picture dresses itself (HeroSprite); here only the numbers change.
+## The picture dresses itself (HeroSprite). Here the numbers change: the
+## multipliers are read again, and maximum health and mana move by the
+## difference between what the old gear gave and what the new gear gives.
 func _on_gear_changed() -> void:
 	_apply_relics()
+	var hp_now := Gear.add(&"max_hp")
+	if hp_now != _gear_hp:
+		var gain := hp_now - _gear_hp
+		_gear_hp = hp_now
+		health.set_max(maxf(health.max_hp + gain, 1.0))
+		if gain > 0.0:
+			health.heal(gain)
+	var mana_now := Gear.add(&"max_mana")
+	if mana_now != _gear_mana:
+		var gain := mana_now - _gear_mana
+		_gear_mana = mana_now
+		max_mana = maxf(max_mana + gain, 0.0)
+		mana = clampf(mana + maxf(gain, 0.0), 0.0, max_mana)
+		_announce_mana()
 
 
 func _on_relic_gained(id: StringName) -> void:

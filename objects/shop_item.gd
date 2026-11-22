@@ -65,9 +65,8 @@ func _on_body_entered(body: Node2D) -> void:
 	var player := body as Player
 	if player == null:
 		return
-	# the weapon already in hand, or gear already owned, is refused before any coins change hands
-	if (kind == Kind.WEAPON and Run.weapon == weapon_id) or (kind == Kind.GEAR and Save.gear_owned.has(gear_id)) \
-			or not Run.spend_coins(price):
+	# the weapon already in hand is refused before any coins change hands
+	if (kind == Kind.WEAPON and Run.weapon == weapon_id) or not Run.spend_coins(price):
 		Sfx.play(&"deny")
 		price_label.modulate = CANNOT_AFFORD
 		create_tween().tween_property(price_label, "modulate", Color.WHITE, 0.6)
@@ -75,7 +74,7 @@ func _on_body_entered(body: Node2D) -> void:
 	var amount: int = OFFERS[kind]["amount"] if OFFERS.has(kind) else 0
 	match kind:
 		Kind.GEAR:
-			Save.own_gear(gear_id)              # kept for good, and worn if that slot was bare
+			Run.wear_gear(gear_id)              # worn at once, in place of what was in that slot
 		Kind.WEAPON:
 			Run.set_weapon(weapon_id)           # replaces the one in hand
 		Kind.HEALTH_POTION:

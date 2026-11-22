@@ -4,19 +4,20 @@
 [ext_resource type="Texture2D" path="res://assets/props/table_portrait.png" id="2_3q5uv"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_voqc7"]
-size = Vector2(73, 157)
+size = Vector2(55, 118)
 
 [node name="TablePortrait" type="Node2D" unique_id=902711668]
 script = ExtResource("1_hnk3v")
-base_offset = 75.0
+base_offset = 56.0
 solid = true
 
 [node name="TablePortrait" type="Sprite2D" parent="." unique_id=1723247021]
-position = Vector2(0, -75)
+position = Vector2(0, -56)
+scale = Vector2(0.75, 0.75)
 texture = ExtResource("2_3q5uv")
 
 [node name="Body" type="StaticBody2D" parent="." unique_id=118914127]
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Body" unique_id=504294003]
-position = Vector2(0, -78.5)
+position = Vector2(0, -59)
 shape = SubResource("RectangleShape2D_voqc7")

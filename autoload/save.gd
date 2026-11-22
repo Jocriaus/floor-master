@@ -54,16 +54,18 @@ var lighting := true
 ## The player's hero: a name, and an index into LOOKS.
 var hero_name := ""
 var hero_look := 0
-## The gear the player owns for good (keys of Gear.ALL, in the order it was
-## found) and the piece worn in each slot (slot -> key).
-var gear_owned: Array[StringName] = []
-var gear_worn := {}
+## The look chosen on the hero page: slot -> an unlocked outfit (a piece of
+## Gear.ALL with no effect), worn from the start of every run.
+var outfit := {}
+## The pieces the last finished run unlocked. The result screen names them.
+var newly_unlocked: Array[StringName] = []
 var master_volume := 1.0
 var music_volume := 0.7
 var sfx_volume := 1.0
 ## Which kind of device the player touched last. The HUD shows hints for it.
 var last_device := Device.KEYBOARD
 var records := {"runs": 0, "wins": 0, "best_floor": 0, "best_level": 0, "kills": 0, "fastest_win": 0.0,
+	"bosses": 0, "elites": 0, "coins": 0, "relics": 0, "secrets": 0, "chests": 0, "gear": 0,
 	"daily_date": "", "daily_floor": 0, "daily_won": false, "daily_time": 0.0}
 
 var _defaults := {}                # action -> the events from project.godot
@@ -81,8 +83,7 @@ func _ready() -> void:
 	_load_settings()
 	_load_records()
 	if DisplayServer.get_name() == "headless":
-		gear_owned.clear()                  # the checks start bare, whatever an earlier check left in the file
-		gear_worn.clear()
+		outfit.clear()                      # the checks start bare, whatever an earlier check left in the file
 		hit_pause = false                   # the checks count frames; they switch it on when they test it
 	apply_display_and_sound()
 
@@ -235,36 +236,18 @@ func clear_run() -> void:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(run_path))
 
 
-# ---------------------------------------------------------------- gear
+# ---------------------------------------------------------------- outfit
 
-## Adds a piece to what the player owns, puts it on if that slot is empty, and
-## writes the file at once: gear must survive even a run that is never finished.
-## Returns false for a piece already owned.
-func own_gear(id: StringName) -> bool:
-	if not Gear.ALL.has(id) or gear_owned.has(id):
-		return false
-	gear_owned.append(id)
-	var slot: StringName = Gear.ALL[id]["slot"]
-	if not gear_worn.has(slot):
-		gear_worn[slot] = id
-	save_settings()
-	Events.gear_gained.emit(id)
-	Events.gear_changed.emit()
-	return true
-
-
-## Puts an owned piece on, or with an empty name leaves the slot bare.
-func wear(slot: StringName, id: StringName) -> void:
+## Chooses the look of a slot: an unlocked outfit, or an empty name for none.
+func set_outfit(slot: StringName, id: StringName) -> void:
 	if id == &"":
-		gear_worn.erase(slot)
-	elif gear_owned.has(id) and Gear.ALL[id]["slot"] == slot:
-		gear_worn[slot] = id
-	Events.gear_changed.emit()
+		outfit.erase(slot)
+	elif Gear.ALL.has(id) and Gear.is_outfit(id) and Gear.ALL[id]["slot"] == slot and Gear.is_unlocked(id):
+		outfit[slot] = id
 
 
-## The piece worn in a slot, or an empty name.
-func worn(slot: StringName) -> StringName:
-	return gear_worn.get(slot, &"")
+func outfit_of(slot: StringName) -> StringName:
+	return outfit.get(slot, &"")
 
 
 func look() -> Dictionary:
@@ -308,14 +291,10 @@ func save_settings() -> void:
 	file.set_value("display", "lighting", lighting)
 	file.set_value("hero", "name", hero_name)
 	file.set_value("hero", "look", hero_look)
-	var owned_names: Array[String] = []
-	for id in gear_owned:
-		owned_names.append(String(id))
-	file.set_value("gear", "owned", owned_names)
-	var worn_names := {}
-	for slot: StringName in gear_worn:
-		worn_names[String(slot)] = String(gear_worn[slot])
-	file.set_value("gear", "worn", worn_names)
+	var outfit_names := {}
+	for slot: StringName in outfit:
+		outfit_names[String(slot)] = String(outfit[slot])
+	file.set_value("hero", "outfit", outfit_names)
 	file.set_value("sound", "master_volume", master_volume)
 	file.set_value("sound", "music_volume", music_volume)
 	file.set_value("sound", "sfx_volume", sfx_volume)
@@ -337,7 +316,7 @@ func _load_settings() -> void:
 	lighting = bool(file.get_value("display", "lighting", true))
 	hero_name = str(file.get_value("hero", "name", "")).left(14)
 	hero_look = clampi(int(file.get_value("hero", "look", 0)), 0, LOOKS.size() - 1)
-	_load_gear(file)
+	_load_outfit(file.get_value("hero", "outfit", {}))
 	master_volume = clampf(float(file.get_value("sound", "master_volume", 1.0)), 0.0, 1.0)
 	music_volume = clampf(float(file.get_value("sound", "music_volume", 0.7)), 0.0, 1.0)
 	sfx_volume = clampf(float(file.get_value("sound", "sfx_volume", 1.0)), 0.0, 1.0)
@@ -360,24 +339,14 @@ func _load_settings() -> void:
 			InputMap.action_add_event(action, event)
 
 
-## Only names the gear table knows are taken from the file, and only owned
-## pieces can be worn, so an edited or outdated file cannot break a run.
-func _load_gear(file: ConfigFile) -> void:
-	gear_owned.clear()
-	gear_worn.clear()
-	var owned: Variant = file.get_value("gear", "owned", [])
-	if owned is Array:
-		for entry: Variant in owned:
-			var id := StringName(str(entry))
-			if Gear.ALL.has(id) and not gear_owned.has(id):
-				gear_owned.append(id)
-	var worn_names: Variant = file.get_value("gear", "worn", {})
-	if worn_names is Dictionary:
-		for key: Variant in worn_names:
-			var slot := StringName(str(key))
-			var id := StringName(str(worn_names[key]))
-			if Gear.SLOTS.has(slot) and gear_owned.has(id) and Gear.ALL[id]["slot"] == slot:
-				gear_worn[slot] = id
+## Only outfits the table knows, in their own slot, and unlocked by the
+## records, are taken from the file.
+func _load_outfit(stored: Variant) -> void:
+	outfit.clear()
+	if not stored is Dictionary:
+		return
+	for key: Variant in stored:
+		set_outfit(StringName(str(key)), StringName(str(stored[key])))
 
 
 # ---------------------------------------------------------------- records
@@ -385,8 +354,16 @@ func _load_gear(file: ConfigFile) -> void:
 ## Adds a finished run to the records. Returns true if it set a new best floor.
 func record_run(won: bool) -> bool:
 	var best := Run.floor_num > int(records["best_floor"])
+	var unlocked_before := Gear.unlocked()
 	records["runs"] += 1
 	records["kills"] += Run.kills
+	records["bosses"] += Run.bosses
+	records["elites"] += Run.elites
+	records["coins"] += Run.coins_collected
+	records["relics"] += Run.relics.size()
+	records["secrets"] += Run.secrets
+	records["chests"] += Run.chests
+	records["gear"] += Run.gear_found
 	records["best_floor"] = maxi(records["best_floor"], Run.floor_num)
 	records["best_level"] = maxi(records["best_level"], Run.level)
 	if won:
@@ -395,6 +372,12 @@ func record_run(won: bool) -> bool:
 			records["fastest_win"] = Run.time
 	if Run.daily:
 		_record_daily(won)
+	# gear is unlocked by the records, so what this run unlocked is whatever
+	# the records allow now and did not before
+	newly_unlocked.clear()
+	for id in Gear.unlocked():
+		if not unlocked_before.has(id):
+			newly_unlocked.append(id)
 	var file := ConfigFile.new()
 	for key: String in records:
 		file.set_value("records", key, records[key])

@@ -89,8 +89,7 @@ func _layers() -> void:
 	_check("head, body and feet together are exactly the original picture, and no pixel is in two parts", whole_ok)
 	_check("every part sheet has something painted on it", each_has_paint)
 
-	Save.gear_owned.clear()
-	Save.gear_worn.clear()
+	Run.gear_worn.clear()
 	Run.start_new(1)
 	var player: Player = load("res://actors/player/player.tscn").instantiate()
 	add_child(player)
@@ -115,14 +114,15 @@ func _layers() -> void:
 	var feet: ShaderMaterial = hero.materials[&"feet"]
 	var head: ShaderMaterial = hero.materials[&"head"]
 	_check("with nothing on, no layer is dyed", _dye(body) == 0.0 and _dye(feet) == 0.0)
-	Save.own_gear(&"cloak")
+	Run.wear_gear(&"cloak")
 	_check("a body piece dyes the body layer in its colour and leaves the others",
-		_dye(body) == 1.0 and body.get_shader_parameter(&"dye_color") == Gear.ALL[&"cloak"]["dye"]
+		_dye(body) == 1.0 and body.get_shader_parameter(&"dye_color") == Gear.dye(&"cloak")
 		and _dye(feet) == 0.0 and _dye(head) == 0.0)
-	Save.own_gear(&"leather_boots")
+	Run.wear_gear(&"leather_boots")
 	_check("boots dye the feet layer", _dye(feet) == 1.0
-		and feet.get_shader_parameter(&"dye_color") == Gear.ALL[&"leather_boots"]["dye"])
-	Save.wear(&"body", &"")
+		and feet.get_shader_parameter(&"dye_color") == Gear.dye(&"leather_boots"))
+	Run.gear_worn.erase(&"body")
+	Events.gear_changed.emit()
 	_check("taking a piece off takes the dye off", _dye(body) == 0.0)
 	hero.flash(Color.WHITE, 1.0, 0.5)
 	await _frames(2)
@@ -134,8 +134,7 @@ func _layers() -> void:
 	_check("a status tint covers all three layers", (hero.layers[&"head"] as CanvasItem).self_modulate == Color.RED
 		and hero.self_modulate == Color.RED)
 	player.queue_free()
-	Save.gear_owned.clear()
-	Save.gear_worn.clear()
+	Run.gear_worn.clear()
 	await _frames(2)
 
 

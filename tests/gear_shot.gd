@@ -5,8 +5,10 @@ extends Node
 
 func _ready() -> void:
 	Save.settings_path = "user://shot_settings.cfg"
-	Save.gear_owned.assign([&"wizard_hat", &"cloak", &"duelist_boots"])
-	Save.gear_worn = {&"head": &"wizard_hat", &"body": &"cloak", &"feet": &"duelist_boots"}
+	Save.records_path = "user://shot_records.cfg"
+	for key: String in ["runs", "wins", "best_floor", "best_level", "kills", "bosses", "elites", "coins", "relics", "secrets", "chests", "gear"]:
+		Save.records[key] = 12
+	Save.outfit = {&"head": &"party_hat", &"body": &"hero_tunic", &"feet": &"clown_shoes"}
 	Save.lighting = false
 	var prefix := OS.get_environment("SHOT_OUT")
 	var page: HomeScreen = load("res://ui/home.tscn").instantiate()
@@ -23,6 +25,9 @@ func _ready() -> void:
 	for cell: Vector2i in game.dungeon.rooms:
 		if game.layout[cell]["type"] == "shop":
 			game.player.global_position = (game.dungeon.rooms[cell] as Room).global_position + Vector2(420, 215)
+	Run.wear_gear(&"wizard_hat")
+	Run.wear_gear(&"ember_cloak")
+	Run.wear_gear(&"leather_boots")
 	await _wait(40)
 	_save(prefix + "_shop.png")
 	get_tree().quit()

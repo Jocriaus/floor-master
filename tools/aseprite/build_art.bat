@@ -23,6 +23,9 @@ set ROOT=%cd:\=/%
 if not "%~2"=="export-only" (
   "%ASE%" -b --script-param root=%ROOT% --script tools\aseprite\make_attacks.lua
   "%ASE%" -b --script-param root=%ROOT% --script tools\aseprite\make_idles.lua
+  rem the gear pictures, the extra props and the icon are written straight to their .png
+  "%ASE%" -b --script-param root=%ROOT% --script tools\aseprite\make_gear.lua
+  "%ASE%" -b --script-param root=%ROOT% --script tools\aseprite\make_props.lua
 )
 
 for %%W in (sword dagger spear greataxe) do (

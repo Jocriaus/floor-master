@@ -1,0 +1,37 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://objects/prop.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/props/brazier.png" id="2"]
+
+[sub_resource type="RectangleShape2D" id="shape"]
+size = Vector2(14, 8)
+
+[node name="Brazier" type="Node2D"]
+script = ExtResource("1")
+base_offset = 8.0
+solid = true
+
+[node name="Sprite2D" type="Sprite2D" parent="."]
+position = Vector2(0, -8)
+texture = ExtResource("2")
+
+[node name="Body" type="StaticBody2D" parent="."]
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Body"]
+position = Vector2(0, -4)
+shape = SubResource("shape")
+
+[node name="Flame" type="CPUParticles2D" parent="."]
+position = Vector2(0, -15)
+amount = 14
+lifetime = 0.5
+emission_shape = 3
+emission_rect_extents = Vector2(4, 1)
+direction = Vector2(0, -1)
+spread = 12.0
+gravity = Vector2(0, -40)
+initial_velocity_min = 12.0
+initial_velocity_max = 26.0
+scale_amount_min = 2.0
+scale_amount_max = 3.0
+color = Color(1, 0.62, 0.16, 0.9)

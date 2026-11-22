@@ -171,7 +171,7 @@ figure.shot.editor .row img { min-width: 0; flex: 0 1 auto; }
 <aside class="lens note"><b>Note</b><p><b>Every code listing is the game's own code.</b> Listings titled with a file path are copied out of the project when this page is built, so they match what runs. The few short snippets without a path are illustrations and say so.</p></aside>
 
 <h2 id="overview--the-game-in-one-paragraph">The game in one paragraph</h2>
-<p>You start a run and a dungeon floor is built from a seed. Each room fills one screen. Walk into a room with enemies and the doors lock until they are all dead. You gain XP, coins, potions and relics, find a treasure room, a shop and a hidden basement, and fight a boss at the far end of the floor. Its stairs lead down. There are five floors and five bosses. Die, and the result screen shows how far you got; your records, settings and gear are kept. Close the game in the middle of a run and the title screen offers to continue it.</p>
+<p>You start a run and a dungeon floor is built from a seed. Each room fills one screen. Walk into a room with enemies and the doors lock until they are all dead. You gain XP, coins, potions and relics, find a treasure room, a shop and a hidden basement, and fight a boss at the far end of the floor. Its stairs lead down. There are five floors and five bosses. Die, and the result screen shows how far you got; your records and settings are kept, and what you achieved unlocks new gear for later runs. Close the game in the middle of a run and the title screen offers to continue it.</p>
 
 <h2 id="overview--what-you-ll-be-able-to-do-after-it">What you'll be able to do after it</h2>
 <ul>
@@ -203,7 +203,8 @@ figure.shot.editor .row img { min-width: 0; flex: 0 1 auto; }
     <tr><td>Settings and records on disk</td><td><code>ConfigFile</code>, <code>user://</code></td><td><a href="#menus">Menus and saving</a></td></tr>
     <tr><td>Sound effects and music</td><td><code>AudioStreamPlayer</code>, audio buses, autoloads</td><td><a href="#audio">Sound and music</a></td></tr>
     <tr><td>Dash, relics, breakable props, a secret basement</td><td>Data tables, composition, deterministic seeds</td><td><a href="#mechanics">Extra mechanics</a></td></tr>
-    <tr><td>Gear that is kept between runs and shows on the hero</td><td>A data table, <code>ConfigFile</code>, three layered <code>AnimatedSprite2D</code>, a shader uniform per layer</td><td><a href="#mechanics">Extra mechanics</a></td></tr>
+    <tr><td>Gear found during a run, unlocked by what you have achieved, shown on the hero</td><td>A data table, records in a <code>ConfigFile</code>, three layered <code>AnimatedSprite2D</code>, a shader uniform per layer</td><td><a href="#mechanics">Extra mechanics</a></td></tr>
+    <tr><td>Extra obstacles and spike traps placed by the room itself</td><td>A second <code>RandomNumberGenerator</code>, <code>AStarGrid2D</code> as a map of free floor, <code>Area2D</code></td><td><a href="#mechanics">Extra mechanics</a></td></tr>
     <tr><td>Continue a run after closing the game</td><td><code>ConfigFile</code>, plain-data snapshots, validation on load</td><td><a href="#menus">Menus and saving</a></td></tr>
     <tr><td>Weapons with their own attack animations</td><td>Sprite sheets made in Aseprite, drawn with <code>_draw()</code></td><td><a href="#art-feel">Art and game feel</a></td></tr>
     <tr><td>Damage numbers, screen shake, hit-pause</td><td>Object pooling, <code>Camera2D.offset</code>, <code>Engine.time_scale</code></td><td><a href="#art-feel">Art and game feel</a></td></tr>
@@ -224,6 +225,7 @@ assets/                images, fonts
 audio/                 sound effects and music
 art/                   Aseprite source files (not loaded by the game)
 tools/                 one-off scripts that built scenes, frames, placeholder art and sound
+icon.png               the game's icon, drawn by tools/aseprite/make_props.lua
 tests/                 the automated checks and screenshot scenes
 docs/                  the Unity reference files and this guide</code></pre></figure>
 <aside class="lens backend"><b>Backend lens</b><p>If you come from web backends, map it like this: a <b>scene</b> is a class with a visual editor, a <b>node</b> is a component, a <b>signal</b> is an in-process event, an <b>autoload</b> is a singleton service, a <b>Resource</b> is a typed config object, and <b><code>_physics_process</code></b> is a handler called 60 times a second. The <a href="#mental-model">next chapters</a> make each of these precise.</p></aside>
@@ -523,7 +525,7 @@ extends Resource
   <li>Indentation is parenthood: <code>Hurtbox</code> owns the <code>CollisionShape2D</code> under it.</li>
   <li>Right-clicking a node gives the jobs you will use most: <b>Attach Script</b>, <b>Change Type</b>, <b>Save Branch as Scene</b> (turn part of a scene into its own file), and <b>Access as Unique Name</b> (so code can find it with <code>%Name</code>).</li>
 </ul>
-<aside class="lens try"><b>Try it</b><p>Open <code>actors/player/player.tscn</code>, select <code>Player</code>, press <kbd>Ctrl</kbd>+<kbd>A</kbd>, add a <code>Sprite2D</code>, and drag <code>icon.svg</code> from the FileSystem dock onto its <b>Texture</b> field in the Inspector. Then close the scene without saving.</p></aside>
+<aside class="lens try"><b>Try it</b><p>Open <code>actors/player/player.tscn</code>, select <code>Player</code>, press <kbd>Ctrl</kbd>+<kbd>A</kbd>, add a <code>Sprite2D</code>, and drag <code>icon.png</code> from the FileSystem dock onto its <b>Texture</b> field in the Inspector. Then close the scene without saving.</p></aside>
 
 <h2 id="editor-steps--4-the-inspector">4. The Inspector</h2>
 <figure class="shot editor"><div class="row"><img src="editor/inspector_player.png" width="410" height="1168" style="max-width:min(100%,273px)" loading="lazy" alt="The Inspector showing the Player node (left) and an enemy stats file (right)."><img src="editor/inspector_stats.png" width="410" height="1168" style="max-width:min(100%,273px)" loading="lazy" alt="The Inspector showing the Player node (left) and an enemy stats file (right)."></div><figcaption>The Inspector showing the Player node (left) and an enemy stats file (right).</figcaption></figure>
@@ -2694,7 +2696,7 @@ Run    ──emit──▶ Events.xp_changed ─────────▶ HUD<
 	Events.relics_changed.connect(_show_relics)
 	Events.relic_gained.connect(_on_relic_gained)
 	Events.gear_gained.connect(func(id: StringName) -&gt; void:
-		show_toast("%s\n%s\nYours to keep" % [Gear.title(id), Gear.text(id)]))
+		show_toast("%s\n%s" % [Gear.title(id), Gear.text(id)]))
 	Events.weapon_changed.connect(_on_weapon_changed)
 	Events.levelled_up.connect(func(level: int) -&gt; void: show_toast("Level %d\nHealth and mana restored" % level))
 	weapon_icon.texture = Weapons.ALL[Run.weapon]["icon"]
@@ -2755,8 +2757,20 @@ func _on_inventory_changed(coins: int, health_potions: int, mana_potions: int) -
 	mana_potions = 0
 	kills = 0
 	time = 0.0
+	bosses = 0
+	elites = 0
+	coins_collected = 0
+	secrets = 0
+	chests = 0
+	gear_found = 0
+	_secret_floor = 0
 	relics.clear()
 	_offered.clear()
+	gear_seen.clear()
+	gear_worn.clear()
+	for slot: StringName in Save.outfit:    # the chosen look: worn from the start, changes nothing
+		gear_worn[slot] = Save.outfit[slot]
+	Events.gear_changed.emit()
 	set_weapon(Weapons.STARTING)
 	Events.relics_changed.emit()
 	Events.xp_changed.emit(xp, xp_needed(), level)
@@ -2770,7 +2784,7 @@ func xp_needed() -&gt; int:
 
 ## Adds XP and levels up as many times as it pays for. Leftover XP carries over.
 func add_xp(amount: int) -&gt; void:
-	xp += amount
+	xp += roundi(amount * mod(&amp;"xp"))
 	while xp &gt;= xp_needed():
 		xp -= xp_needed()
 		level += 1
@@ -2783,6 +2797,7 @@ func collect(kind: Pickup.Kind, amount: int) -&gt; void:
 	match kind:
 		Pickup.Kind.COIN:
 			coins += amount
+			coins_collected += amount
 		Pickup.Kind.HEALTH_POTION:
 			health_potions += amount
 		Pickup.Kind.MANA_POTION:
@@ -2902,8 +2917,8 @@ const OPENED_TINT := Color(0.45, 0.45, 0.5)
 ## How many separate coin pickups the coins are split into.
 @export var coin_piles := 4
 @export_range(0.0, 1.0) var health_potion_chance := 1.0
-## How often a piece of gear the player does not own yet comes out as well.
-@export_range(0.0, 1.0) var gear_chance := 0.35
+## How often a piece of unlocked gear comes out as well.
+@export_range(0.0, 1.0) var gear_chance := 0.5
 @export_range(0.0, 1.0) var mana_potion_chance := 0.5
 
 var is_open := false
@@ -3006,9 +3021,8 @@ func _on_body_entered(body: Node2D) -&gt; void:
 	var player := body as Player
 	if player == null:
 		return
-	# the weapon already in hand, or gear already owned, is refused before any coins change hands
-	if (kind == Kind.WEAPON and Run.weapon == weapon_id) or (kind == Kind.GEAR and Save.gear_owned.has(gear_id)) \
-			or not Run.spend_coins(price):
+	# the weapon already in hand is refused before any coins change hands
+	if (kind == Kind.WEAPON and Run.weapon == weapon_id) or not Run.spend_coins(price):
 		Sfx.play(&amp;"deny")
 		price_label.modulate = CANNOT_AFFORD
 		create_tween().tween_property(price_label, "modulate", Color.WHITE, 0.6)
@@ -3016,7 +3030,7 @@ func _on_body_entered(body: Node2D) -&gt; void:
 	var amount: int = OFFERS[kind]["amount"] if OFFERS.has(kind) else 0
 	match kind:
 		Kind.GEAR:
-			Save.own_gear(gear_id)              # kept for good, and worn if that slot was bare
+			Run.wear_gear(gear_id)              # worn at once, in place of what was in that slot
 		Kind.WEAPON:
 			Run.set_weapon(weapon_id)           # replaces the one in hand
 		Kind.HEALTH_POTION:
@@ -3607,6 +3621,10 @@ func _unhandled_input(event: InputEvent) -&gt; void:
 func pause() -&gt; void:
 	get_tree().paused = true
 	info_label.text = "Floor %d    Seed %d    Time %s" % [Run.floor_num, Run.run_seed, Save.time_text(Run.time)]
+	for slot in Gear.SLOTS:
+		var worn := Run.worn(slot)
+		if worn != &amp;"":
+			info_label.text += "\n%s  %s: %s" % [Gear.SLOT_TITLES[slot], Gear.title(worn), Gear.text(worn)]
 	for id in Run.relics:
 		info_label.text += "\n%s: %s" % [Relics.title(id), Relics.text(id)]
 	menu.show()
@@ -3751,14 +3769,10 @@ func _swap_if_taken(new_event: InputEvent) -&gt; void:
 	file.set_value("display", "lighting", lighting)
 	file.set_value("hero", "name", hero_name)
 	file.set_value("hero", "look", hero_look)
-	var owned_names: Array[String] = []
-	for id in gear_owned:
-		owned_names.append(String(id))
-	file.set_value("gear", "owned", owned_names)
-	var worn_names := {}
-	for slot: StringName in gear_worn:
-		worn_names[String(slot)] = String(gear_worn[slot])
-	file.set_value("gear", "worn", worn_names)
+	var outfit_names := {}
+	for slot: StringName in outfit:
+		outfit_names[String(slot)] = String(outfit[slot])
+	file.set_value("hero", "outfit", outfit_names)
 	file.set_value("sound", "master_volume", master_volume)
 	file.set_value("sound", "music_volume", music_volume)
 	file.set_value("sound", "sfx_volume", sfx_volume)
@@ -3780,7 +3794,7 @@ func _load_settings() -&gt; void:
 	lighting = bool(file.get_value("display", "lighting", true))
 	hero_name = str(file.get_value("hero", "name", "")).left(14)
 	hero_look = clampi(int(file.get_value("hero", "look", 0)), 0, LOOKS.size() - 1)
-	_load_gear(file)
+	_load_outfit(file.get_value("hero", "outfit", {}))
 	master_volume = clampf(float(file.get_value("sound", "master_volume", 1.0)), 0.0, 1.0)
 	music_volume = clampf(float(file.get_value("sound", "music_volume", 0.7)), 0.0, 1.0)
 	sfx_volume = clampf(float(file.get_value("sound", "sfx_volume", 1.0)), 0.0, 1.0)
@@ -3874,9 +3888,17 @@ func to_data() -&gt; Dictionary:
 	var offered_names: Array[String] = []
 	for id in _offered:
 		offered_names.append(String(id))
+	var seen_names: Array[String] = []
+	for id in gear_seen:
+		seen_names.append(String(id))
+	var worn_names := {}
+	for slot: StringName in gear_worn:
+		worn_names[String(slot)] = String(gear_worn[slot])
 	return {"seed": run_seed, "floor": floor_num, "level": level, "xp": xp, "coins": coins,
 		"health_potions": health_potions, "mana_potions": mana_potions, "kills": kills, "time": time,
-		"daily": daily, "weapon": String(weapon), "relics": relic_names, "offered": offered_names}
+		"daily": daily, "weapon": String(weapon), "relics": relic_names, "offered": offered_names,
+		"gear": worn_names, "gear_seen": seen_names, "bosses": bosses, "elites": elites,
+		"coins_collected": coins_collected, "secrets": secrets, "chests": chests, "gear_found": gear_found}
 
 
 ## Puts a saved run back. Whatever the file says is brought into range, and
@@ -3902,6 +3924,28 @@ func restore(data: Dictionary) -&gt; void:
 		var id := StringName(str(entry))
 		if Relics.ALL.has(id) and not _offered.has(id):
 			_offered.append(id)
+	bosses = maxi(int(data.get("bosses", 0)), 0)
+	elites = maxi(int(data.get("elites", 0)), 0)
+	coins_collected = maxi(int(data.get("coins_collected", 0)), 0)
+	secrets = maxi(int(data.get("secrets", 0)), 0)
+	chests = maxi(int(data.get("chests", 0)), 0)
+	gear_found = maxi(int(data.get("gear_found", 0)), 0)
+	_secret_floor = 0
+	gear_seen.clear()
+	gear_worn.clear()
+	for entry: Variant in _as_array(data.get("gear_seen")):
+		var id := StringName(str(entry))
+		if Gear.ALL.has(id) and not gear_seen.has(id):
+			gear_seen.append(id)
+	var worn: Variant = data.get("gear")
+	if worn is Dictionary:
+		for key: Variant in worn:
+			var slot := StringName(str(key))
+			var id := StringName(str(worn[key]))
+			# a piece must exist, fit the slot and be unlocked: the file cannot hand out gear
+			if Gear.SLOTS.has(slot) and Gear.ALL.has(id) and Gear.ALL[id]["slot"] == slot and Gear.is_unlocked(id):
+				gear_worn[slot] = id
+	Events.gear_changed.emit()
 	var weapon_id := StringName(str(data.get("weapon", "")))
 	set_weapon(weapon_id if Weapons.ALL.has(weapon_id) else Weapons.STARTING)
 	Events.relics_changed.emit()
@@ -3994,8 +4038,8 @@ func clear_run() -&gt; void:
 </table></div>
 
 <h2 id="menus--the-hero-page">The hero page</h2>
-<figure class="shot"><img src="shots/hero.png" width="640" height="360" loading="lazy" alt="The hero page: Violet colours, a wizard hat, the green cloak and red boots."><figcaption>The hero page: Violet colours, a wizard hat, the green cloak and red boots.</figcaption></figure>
-<figure class="code"><figcaption><span>ui/home.gd  ·  _ready(), _choose_look(), _show_look(), _build_gear_rows(), _next_piece(), _show_gear()</span><button class="copy" type="button">Copy</button></figcaption><pre><code class="language-gdscript">func _ready() -&gt; void:
+<figure class="shot"><img src="shots/hero.png" width="640" height="360" loading="lazy" alt="The hero page: a look chosen for each slot, and the gear collection with what is unlocked so far."><figcaption>The hero page: a look chosen for each slot, and the gear collection with what is unlocked so far.</figcaption></figure>
+<figure class="code"><figcaption><span>ui/home.gd  ·  _ready(), _choose_look(), _show_look(), _build_gear_rows(), _next_outfit(), _show_gear(), _show_piece()</span><button class="copy" type="button">Copy</button></figcaption><pre><code class="language-gdscript">func _ready() -&gt; void:
 	preview.play(&amp;"walk_down")
 	for i in Save.LOOKS.size():
 		var button := Button.new()
@@ -4004,6 +4048,7 @@ func clear_run() -&gt; void:
 		button.pressed.connect(_choose_look.bind(i))
 		look_grid.add_child(button)
 		_look_buttons.append(button)
+	preview.show_outfit = true
 	_build_gear_rows()
 	back_button.pressed.connect(close)
 	name_edit.text_submitted.connect(func(_text: String) -&gt; void: back_button.grab_focus())
@@ -4021,46 +4066,80 @@ func _show_look() -&gt; void:
 		_look_buttons[i].set_pressed_no_signal(i == Save.hero_look)
 
 
-## One row per slot: a button that steps through the owned pieces of that slot
-## (and "Nothing"), and under it what the worn piece does.
+## The gear column: a look per slot, then the collection.
+##
+## A look is an outfit: a piece with no effect, worn from the start of a run.
+## Its button steps through the unlocked outfits of that slot and "Nothing".
+## The collection lists every piece of real gear; selecting one shows what it
+## does and what unlocks it.
 func _build_gear_rows() -&gt; void:
 	for slot in Gear.SLOTS:
 		var button := Button.new()
-		button.custom_minimum_size = Vector2(150, 0)
+		button.custom_minimum_size = Vector2(190, 0)
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		button.expand_icon = false
-		button.pressed.connect(_next_piece.bind(slot))
+		button.pressed.connect(_next_outfit.bind(slot))
 		gear_box.add_child(button)
-		var effect := Label.new()
-		effect.modulate = Color(0.7, 0.72, 0.8)
-		gear_box.add_child(effect)
-		_gear_buttons[slot] = button
-		_gear_texts[slot] = effect
+		_outfit_buttons[slot] = button
 	_gear_count = Label.new()
-	_gear_count.custom_minimum_size = Vector2(150, 0)
-	_gear_count.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_gear_count.modulate = Color(0.95, 0.78, 0.3)
 	gear_box.add_child(_gear_count)
+	_collection = ItemList.new()
+	_collection.custom_minimum_size = Vector2(190, 84)
+	_collection.fixed_icon_size = Vector2i(12, 12)
+	_collection.item_selected.connect(_show_piece)
+	gear_box.add_child(_collection)
+	_detail = Label.new()
+	_detail.custom_minimum_size = Vector2(190, 30)
+	_detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_detail.modulate = Color(0.7, 0.72, 0.8)
+	gear_box.add_child(_detail)
 
 
-func _next_piece(slot: StringName) -&gt; void:
+func _next_outfit(slot: StringName) -&gt; void:
 	var choices: Array[StringName] = [&amp;""]
-	for id in Gear.in_slot(slot):
-		if Save.gear_owned.has(id):
+	for id in Gear.in_slot(slot, true):
+		if Gear.is_unlocked(id):
 			choices.append(id)
-	Save.wear(slot, choices[(choices.find(Save.worn(slot)) + 1) % choices.size()])
+	Save.set_outfit(slot, choices[(choices.find(Save.outfit_of(slot)) + 1) % choices.size()])
 	_show_gear()
 
 
 func _show_gear() -&gt; void:
+	var outfits_unlocked := 0
+	var outfits := 0
 	for slot in Gear.SLOTS:
-		var id := Save.worn(slot)
-		var button: Button = _gear_buttons[slot]
-		button.text = "%s: %s" % [Gear.SLOT_TITLES[slot], Gear.title(id) if id != &amp;"" else "Nothing"]
+		var id := Save.outfit_of(slot)
+		var button: Button = _outfit_buttons[slot]
+		button.text = "%s look: %s" % [Gear.SLOT_TITLES[slot], Gear.title(id) if id != &amp;"" else "Nothing"]
 		button.icon = Gear.icon(id) if id != &amp;"" else null
-		(_gear_texts[slot] as Label).text = Gear.text(id) if id != &amp;"" else "-"
-	_gear_count.text = "Owned %d of %d. Sold in shops, hidden in treasure chests." % [Save.gear_owned.size(), Gear.ALL.size()]</code></pre></figure>
-<p>The preview is the same <code>HeroSprite</code> node the game uses for the player, inside the UI, so whatever the page shows is what the dungeon will show. The six colour schemes are two numbers each (a hue turn and a saturation) handed to the character's shader. The gear column has one button per slot; pressing it steps through the owned pieces of that slot and "Nothing". How gear works is in <a href="#mechanics">Extra mechanics</a>.</p>
+		for outfit_id in Gear.in_slot(slot, true):
+			outfits += 1
+			if Gear.is_unlocked(outfit_id):
+				outfits_unlocked += 1
+	preview.dress()
+	_collection.clear()
+	_collection_ids.clear()
+	var unlocked := 0
+	for slot in Gear.SLOTS:
+		for id in Gear.in_slot(slot):
+			var open := Gear.is_unlocked(id)
+			if open:
+				unlocked += 1
+			var row := _collection.add_item(Gear.title(id), Gear.icon(id))
+			if not open:
+				_collection.set_item_custom_fg_color(row, Color(0.45, 0.46, 0.52))
+				_collection.set_item_icon_modulate(row, Color(0.2, 0.2, 0.25))
+			_collection_ids.append(id)
+	_gear_count.text = "Gear %d of %d   Looks %d of %d" % [unlocked, _collection_ids.size(), outfits_unlocked, outfits]
+	_detail.text = "Gear is found in chests and shops during a run. Select a piece."
+
+
+func _show_piece(row: int) -&gt; void:
+	var id := _collection_ids[row]
+	var state := "Unlocked" if Gear.is_unlocked(id) else "Locked"
+	_detail.text = "%s: %s\n%s: %s" % [Gear.SLOT_TITLES[Gear.ALL[id]["slot"]], Gear.text(id), state, Gear.unlock_text(id)]</code></pre></figure>
+<p>The preview is the same <code>HeroSprite</code> node the game uses for the player, inside the UI. The six colour schemes are two numbers each (a hue turn and a saturation) handed to the character's shader. The gear column has a look per slot (outfits, which change nothing but the picture) and the collection: an <code>ItemList</code> of every piece of gear, greyed while locked. Selecting a piece shows what it does and what unlocks it. How gear works is in <a href="#mechanics">Extra mechanics</a>.</p>
+<p><code>ItemList</code> was chosen over a column of labels because it scrolls, takes an icon per row and can be walked with the keyboard and a controller without any code.</p>
 
 <h2 id="menus--exporting-a-build">Exporting a build</h2>
 <figure class="shot editor"><img src="editor/dialog_export.png" width="1148" height="630" style="max-width:min(100%,765px)" loading="lazy" alt="The export dialog with this project's Windows preset."><figcaption>The export dialog with this project's Windows preset.</figcaption></figure>
@@ -4070,7 +4149,8 @@ func _show_gear() -&gt; void:
   <li>Export Project, or from a terminal: <code>godot --headless --path . --export-release "Windows Desktop" build/FloorMaster.exe</code>.</li>
 </ol>
 <p>The preset excludes <code>tests/*</code> and <code>tools/*</code> and embeds the data in the executable, so the build is one file of about 105 MB, most of it the engine.</p>
-<p>The game's version is one project setting, Application → Config → Version (<code>1.1.0</code>). The title screen reads it with <code>ProjectSettings.get_setting("application/config/version")</code> and shows it in the corner, so the number on screen can never disagree with the build. The export preset repeats it as the file and product version that Windows shows in the file's properties.</p>
+<p>The icon is <code>icon.png</code> in the project folder, set under Application → Config → Icon. It is a 32 × 32 pixel drawing of a sword, enlarged to 256 × 256 without smoothing, made by <code>tools/aseprite/make_props.lua</code>. The running game uses it for its window and taskbar button. The <code>.exe</code> file gets it from the export preset: "Modify Resources" is switched on and the preset's icon is <code>icon.ico</code>, the same drawing saved in six sizes from 16 to 256 pixels, which is the format Windows wants.</p>
+<p>The game's version is one project setting, Application → Config → Version (<code>1.2.0</code>). The title screen reads it with <code>ProjectSettings.get_setting("application/config/version")</code> and shows it in the corner, so the number on screen can never disagree with the build. The export preset repeats it as the file and product version that Windows shows in the file's properties.</p>
 <aside class="lens note"><b>Note</b><p>Before exporting a build to keep, run the checks. Every check in <code>tests/</code> passed on the build this manual describes; the commands are in <a href="#testing">Checking the game</a>.</p></aside>
 <aside class="lens try"><b>Try it</b><p>Play once, quit, and open <code>settings.cfg</code> and <code>records.cfg</code> in a text editor (Project → Open User Data Folder). Change <code>best_floor</code> to 99 and look at the hero page. Then put a word where a number should be and confirm the game shrugs it off.</p></aside>
 
@@ -4118,7 +4198,7 @@ const NAMES: Array[StringName] = [
 	&amp;"slash", &amp;"power_slash", &amp;"enemy_hit", &amp;"enemy_die", &amp;"player_hurt", &amp;"player_die",
 	&amp;"pickup_coin", &amp;"pickup_potion", &amp;"drink", &amp;"level_up", &amp;"door_lock", &amp;"door_unlock",
 	&amp;"chest_open", &amp;"buy", &amp;"deny", &amp;"boss_roar", &amp;"boss_slam", &amp;"boss_charge", &amp;"stairs",
-	&amp;"ui_move", &amp;"ui_click", &amp;"victory", &amp;"game_over", &amp;"dash", &amp;"prop_break", &amp;"relic", &amp;"throw",
+	&amp;"ui_move", &amp;"ui_click", &amp;"victory", &amp;"game_over", &amp;"dash", &amp;"prop_break", &amp;"spikes", &amp;"relic", &amp;"throw",
 ]
 const VOICES := 12                 # how many sounds can overlap
 const MIN_GAP_MS := 40             # the same sound again sooner than this is dropped
@@ -4403,44 +4483,185 @@ func _apply_relics() -&gt; void:
   </tbody>
 </table></div>
 
-<h2 id="mechanics--gear-what-you-keep">Gear: what you keep</h2>
-<figure class="shot"><img src="shots/gear_shop.png" width="640" height="360" loading="lazy" alt="A shop on floor 1. The fifth item is a piece of gear the player does not own yet."><figcaption>A shop on floor 1. The fifth item is a piece of gear the player does not own yet.</figcaption></figure>
-<p>A relic lasts one run. A piece of gear is owned for good: bought in a shop for coins, or found in a treasure room's chest (about one chest in three holds one). There are three slots, head, body and feet, and one piece can be worn in each. Gear is chosen on the hero page and a new piece goes straight on if its slot is bare.</p>
+<h2 id="mechanics--gear-found-in-a-run-unlocked-for-good">Gear: found in a run, unlocked for good</h2>
+<figure class="shot"><img src="shots/gear_shop.png" width="640" height="360" loading="lazy" alt="A shop on floor 1. The fifth item is a piece of gear. The hero already wears a hat, a cloak and boots found earlier."><figcaption>A shop on floor 1. The fifth item is a piece of gear. The hero already wears a hat, a cloak and boots found earlier.</figcaption></figure>
+<p>The hero has three slots: head, body and feet. Every run starts with all three empty. Gear is found in treasure chests (every second chest holds a piece) and sold in shops, is put on the moment it is taken, replaces whatever was in that slot, and is gone when the run ends. Each piece improves one number: health, mana, damage, speed, the dash, coins, experience, or an effect on a hit.</p>
+<p>What lasts between runs is <i>which</i> gear can turn up. There are 48 pieces, 16 per slot. One per slot is available from the start; the other 45 are each unlocked by something the player achieves: reaching a floor, beating a number of bosses, opening chests, finding secrets, winning quickly. Another 15 pieces, five per slot, are outfits: they change nothing but the look, are unlocked the same way, and are chosen on the hero page to be worn from the start of a run.</p>
 <figure class="code"><figcaption><span>items/gear.gd</span><button class="copy" type="button">Copy</button></figcaption><pre><code class="language-gdscript">class_name Gear
-## Gear: pieces the hero owns for good. A relic lasts one run; a piece of gear,
-## once bought in a shop or found in a treasure chest, is kept in the save file
-## and can be worn in every run after that, one piece per slot.
+## Gear: what the hero wears on head, body and feet.
 ##
-## Effects use the same names as relics ("mul" multiplies, "add" adds), and
-## Run.mod() and Run.bonus() count the worn gear in, so no other code needs to
-## know that gear exists.
+## Every run starts with nothing on. Pieces are found in treasure chests and
+## bought in shops during the run, are worn at once (replacing what was in that
+## slot) and are lost when the run ends, like relics. What lasts between runs
+## is which pieces CAN turn up: each piece has an "unlock" condition on the
+## player's lifetime records (Save.records), and only unlocked pieces are put
+## into chests and shops. Nothing is stored for this: a piece is unlocked
+## exactly when the records satisfy its condition.
 ##
-## Gear shows on the hero, whose picture is three layers (HeroSprite): a head
-## piece is a hat drawn over the head, and a body or feet piece dyes its layer
-## in the piece's "dye" colour.
+## Effects use the same names as relics ("mul" multiplies, "add" adds);
+## Run.mod() and Run.bonus() count the worn gear in.
+##
+## The last fifteen rows are outfits, five per slot: no effect at all, chosen on the hero page
+## once unlocked, and worn from the start of a run until real gear replaces them.
+##
+## Looks: "shape" and "colors" (main, trim) are what tools/aseprite/make_gear.lua
+## draws the picture from. It reads this file, so keep one piece per line pair
+## in exactly this layout. A head piece's picture is also the hat on the hero;
+## body and feet pieces dye their layer of the hero in the main colour.
 
 const SLOTS: Array[StringName] = [&amp;"head", &amp;"body", &amp;"feet"]
 const SLOT_TITLES := {&amp;"head": "Head", &amp;"body": "Body", &amp;"feet": "Feet"}
 ## Where a head piece sits, measured from the middle of the hero's sprite.
 const HAT_OFFSET := Vector2(0, -19)
+## How each kind of unlock condition reads; %d is the number to reach.
+const UNLOCK_TEXTS := {
+	"start": "Always available",
+	"runs": "Finish %d runs",
+	"wins": "Win %d runs",
+	"best_floor": "Reach floor %d",
+	"best_level": "Reach level %d in a run",
+	"kills": "Beat %d enemies in total",
+	"bosses": "Beat %d bosses in total",
+	"elites": "Beat %d elite enemies in total",
+	"coins": "Collect %d coins in total",
+	"relics": "Find %d relics in total",
+	"secrets": "Find %d secret basements",
+	"chests": "Open %d treasure chests",
+	"gear": "Wear %d pieces of gear in total",
+	"fast_win": "Win a run in under %d minutes",
+}
 
 const ALL := {
-	&amp;"leather_cap": {"slot": &amp;"head", "title": "Leather Cap", "text": "+10 maximum health", "price": 20,
-		"add": {"max_hp": 10.0}},
-	&amp;"iron_helm": {"slot": &amp;"head", "title": "Iron Helm", "text": "Take 8% less damage", "price": 40,
-		"mul": {"damage_taken": 0.92}},
-	&amp;"wizard_hat": {"slot": &amp;"head", "title": "Wizard Hat", "text": "Mana returns 30% faster", "price": 35,
-		"mul": {"mana_regen": 1.3}},
-	&amp;"crown": {"slot": &amp;"head", "title": "Crown", "text": "Enemies drop 25% more coins", "price": 55,
-		"mul": {"coins": 1.25}},
-	&amp;"cloak": {"slot": &amp;"body", "title": "Traveller's Cloak", "text": "Move 6% faster", "price": 30,
-		"dye": Color(0.3, 0.62, 0.38), "mul": {"speed": 1.06}},
-	&amp;"chainmail": {"slot": &amp;"body", "title": "Chainmail", "text": "+25 maximum health", "price": 45,
-		"dye": Color(0.62, 0.66, 0.74), "add": {"max_hp": 25.0}},
-	&amp;"leather_boots": {"slot": &amp;"feet", "title": "Leather Boots", "text": "Dash again 15% sooner", "price": 30,
-		"dye": Color(0.34, 0.2, 0.12), "mul": {"dash_cooldown": 0.85}},
-	&amp;"duelist_boots": {"slot": &amp;"feet", "title": "Duelist Boots", "text": "Slashes hit 10% harder", "price": 50,
-		"dye": Color(0.72, 0.16, 0.2), "mul": {"slash_damage": 1.1}},
+	# ------------------------------------------------------------ head
+	&amp;"leather_cap": {"slot": &amp;"head", "title": "Leather Cap", "shape": "cap", "colors": ["92603a", "684226"], "price": 15,
+		"text": "+10 maximum health", "add": {"max_hp": 10.0}, "unlock": ["start", 0]},
+	&amp;"iron_helm": {"slot": &amp;"head", "title": "Iron Helm", "shape": "helm", "colors": ["969eac", "606878"], "price": 30,
+		"text": "Take 8% less damage", "mul": {"damage_taken": 0.92}, "unlock": ["best_floor", 2]},
+	&amp;"wizard_hat": {"slot": &amp;"head", "title": "Wizard Hat", "shape": "hat", "colors": ["6846aa", "e8b848"], "price": 30,
+		"text": "Mana returns 30% faster", "mul": {"mana_regen": 1.3}, "unlock": ["best_level", 3]},
+	&amp;"crown": {"slot": &amp;"head", "title": "Crown", "shape": "crown", "colors": ["ecbe46", "d63c46"], "price": 45,
+		"text": "Enemies drop 25% more coins", "mul": {"coins": 1.25}, "unlock": ["wins", 1]},
+	&amp;"scout_hood": {"slot": &amp;"head", "title": "Scout Hood", "shape": "hood", "colors": ["3e8254", "2c6240"], "price": 25,
+		"text": "Move 5% faster", "mul": {"speed": 1.05}, "unlock": ["runs", 3]},
+	&amp;"bandana": {"slot": &amp;"head", "title": "Red Bandana", "shape": "band", "colors": ["c8323c", "8c1e28"], "price": 20,
+		"text": "Slashes hit 6% harder", "mul": {"slash_damage": 1.06}, "unlock": ["kills", 25]},
+	&amp;"horned_helm": {"slot": &amp;"head", "title": "Horned Helm", "shape": "horned", "colors": ["7c8494", "ece4d0"], "price": 45,
+		"text": "Slashes hit 12% harder", "mul": {"slash_damage": 1.12}, "unlock": ["bosses", 3]},
+	&amp;"miner_cap": {"slot": &amp;"head", "title": "Miner Cap", "shape": "cap", "colors": ["e0b030", "fff0a0"], "price": 25,
+		"text": "Enemies drop 15% more coins", "mul": {"coins": 1.15}, "unlock": ["coins", 100]},
+	&amp;"frost_hood": {"slot": &amp;"head", "title": "Frost Hood", "shape": "hood", "colors": ["78b4e6", "d2ecff"], "price": 35,
+		"text": "The power slash slows for 1 second", "add": {"power_slow_time": 1.0}, "unlock": ["relics", 3]},
+	&amp;"ember_circlet": {"slot": &amp;"head", "title": "Ember Circlet", "shape": "band", "colors": ["f08228", "ffd25a"], "price": 40,
+		"text": "Slashes burn for 1 second", "add": {"slash_burn_time": 1.0}, "unlock": ["best_floor", 4]},
+	&amp;"sage_hat": {"slot": &amp;"head", "title": "Sage Hat", "shape": "hat", "colors": ["2e62b4", "c8dcff"], "price": 35,
+		"text": "+20 maximum mana", "add": {"max_mana": 20.0}, "unlock": ["best_level", 5]},
+	&amp;"knight_helm": {"slot": &amp;"head", "title": "Knight Helm", "shape": "helm", "colors": ["5a78aa", "c8d2e6"], "price": 45,
+		"text": "+30 maximum health", "add": {"max_hp": 30.0}, "unlock": ["kills", 150]},
+	&amp;"bone_crown": {"slot": &amp;"head", "title": "Bone Crown", "shape": "crown", "colors": ["e6dcc8", "786450"], "price": 40,
+		"text": "Each kill heals 1 health", "add": {"heal_on_kill": 1.0}, "unlock": ["elites", 5]},
+	&amp;"shadow_hood": {"slot": &amp;"head", "title": "Shadow Hood", "shape": "hood", "colors": ["3c3250", "6e5a8c"], "price": 35,
+		"text": "Dash again 15% sooner", "mul": {"dash_cooldown": 0.85}, "unlock": ["secrets", 1]},
+	&amp;"scholar_cap": {"slot": &amp;"head", "title": "Scholar Cap", "shape": "cap", "colors": ["284682", "e8b848"], "price": 35,
+		"text": "Gain 15% more experience", "mul": {"xp": 1.15}, "unlock": ["runs", 10]},
+	&amp;"master_crown": {"slot": &amp;"head", "title": "Master Crown", "shape": "crown", "colors": ["b4283c", "ecbe46"], "price": 60,
+		"text": "Take 12% less damage", "mul": {"damage_taken": 0.88}, "unlock": ["wins", 3]},
+	# ------------------------------------------------------------ body
+	&amp;"padded_vest": {"slot": &amp;"body", "title": "Padded Vest", "shape": "shirt", "colors": ["b89668", "8c6e46"], "price": 15,
+		"text": "+10 maximum health", "add": {"max_hp": 10.0}, "unlock": ["start", 0]},
+	&amp;"cloak": {"slot": &amp;"body", "title": "Traveller's Cloak", "shape": "cloak", "colors": ["4c9e60", "e8b848"], "price": 25,
+		"text": "Move 6% faster", "mul": {"speed": 1.06}, "unlock": ["runs", 1]},
+	&amp;"chainmail": {"slot": &amp;"body", "title": "Chainmail", "shape": "armor", "colors": ["9ea8bc", "5c6474"], "price": 35,
+		"text": "+25 maximum health", "add": {"max_hp": 25.0}, "unlock": ["best_floor", 3]},
+	&amp;"apprentice_robe": {"slot": &amp;"body", "title": "Apprentice Robe", "shape": "cloak", "colors": ["466ec8", "c8dcff"], "price": 30,
+		"text": "+15 maximum mana", "add": {"max_mana": 15.0}, "unlock": ["kills", 75]},
+	&amp;"thief_jacket": {"slot": &amp;"body", "title": "Thief Jacket", "shape": "shirt", "colors": ["46465a", "b4b4c8"], "price": 30,
+		"text": "Enemies drop 20% more coins", "mul": {"coins": 1.2}, "unlock": ["chests", 3]},
+	&amp;"brawler_wrap": {"slot": &amp;"body", "title": "Brawler Wrap", "shape": "shirt", "colors": ["c84632", "ffd2a0"], "price": 30,
+		"text": "Slashes hit 8% harder", "mul": {"slash_damage": 1.08}, "unlock": ["bosses", 1]},
+	&amp;"scale_mail": {"slot": &amp;"body", "title": "Scale Mail", "shape": "armor", "colors": ["5a966e", "2c5a40"], "price": 40,
+		"text": "Take 10% less damage", "mul": {"damage_taken": 0.9}, "unlock": ["elites", 1]},
+	&amp;"ember_cloak": {"slot": &amp;"body", "title": "Ember Cloak", "shape": "cloak", "colors": ["e66e28", "ffd25a"], "price": 45,
+		"text": "Slashes burn for 1.5 seconds", "add": {"slash_burn_time": 1.5}, "unlock": ["best_floor", 5]},
+	&amp;"frost_robe": {"slot": &amp;"body", "title": "Frost Robe", "shape": "cloak", "colors": ["8cc8f0", "ffffff"], "price": 45,
+		"text": "The power slash slows for 1.5 seconds", "add": {"power_slow_time": 1.5}, "unlock": ["relics", 10]},
+	&amp;"plate_armor": {"slot": &amp;"body", "title": "Plate Armor", "shape": "armor", "colors": ["c8d2e6", "6e7896"], "price": 55,
+		"text": "+45 maximum health", "add": {"max_hp": 45.0}, "unlock": ["kills", 300]},
+	&amp;"vampire_cape": {"slot": &amp;"body", "title": "Vampire Cape", "shape": "cloak", "colors": ["961e32", "281420"], "price": 50,
+		"text": "Each kill heals 2 health", "add": {"heal_on_kill": 2.0}, "unlock": ["bosses", 6]},
+	&amp;"wind_tunic": {"slot": &amp;"body", "title": "Wind Tunic", "shape": "shirt", "colors": ["50beb4", "d2fff0"], "price": 45,
+		"text": "Dash again 20% sooner", "mul": {"dash_cooldown": 0.8}, "unlock": ["secrets", 3]},
+	&amp;"arcane_robe": {"slot": &amp;"body", "title": "Arcane Robe", "shape": "cloak", "colors": ["8246c8", "f0c8ff"], "price": 50,
+		"text": "Mana returns 50% faster", "mul": {"mana_regen": 1.5}, "unlock": ["best_level", 7]},
+	&amp;"gilded_plate": {"slot": &amp;"body", "title": "Gilded Plate", "shape": "armor", "colors": ["e6be46", "a07828"], "price": 55,
+		"text": "Enemies drop 30% more coins", "mul": {"coins": 1.3}, "unlock": ["coins", 700]},
+	&amp;"scholar_coat": {"slot": &amp;"body", "title": "Scholar Coat", "shape": "shirt", "colors": ["283c78", "e8b848"], "price": 45,
+		"text": "Gain 20% more experience", "mul": {"xp": 1.2}, "unlock": ["runs", 20]},
+	&amp;"champion_mail": {"slot": &amp;"body", "title": "Champion Mail", "shape": "armor", "colors": ["b43232", "ecbe46"], "price": 60,
+		"text": "Slashes hit 15% harder", "mul": {"slash_damage": 1.15}, "unlock": ["wins", 2]},
+	# ------------------------------------------------------------ feet
+	&amp;"worn_shoes": {"slot": &amp;"feet", "title": "Worn Shoes", "shape": "boot", "colors": ["a08260", "6e5840"], "price": 15,
+		"text": "Move 3% faster", "mul": {"speed": 1.03}, "unlock": ["start", 0]},
+	&amp;"leather_boots": {"slot": &amp;"feet", "title": "Leather Boots", "shape": "boot", "colors": ["6e4228", "96643c"], "price": 25,
+		"text": "Dash again 15% sooner", "mul": {"dash_cooldown": 0.85}, "unlock": ["gear", 3]},
+	&amp;"duelist_boots": {"slot": &amp;"feet", "title": "Duelist Boots", "shape": "boot", "colors": ["b82c36", "ecbe46"], "price": 45,
+		"text": "Slashes hit 10% harder", "mul": {"slash_damage": 1.1}, "unlock": ["elites", 15]},
+	&amp;"iron_greaves": {"slot": &amp;"feet", "title": "Iron Greaves", "shape": "greave", "colors": ["969eac", "606878"], "price": 30,
+		"text": "+15 maximum health", "add": {"max_hp": 15.0}, "unlock": ["chests", 10]},
+	&amp;"swift_sandals": {"slot": &amp;"feet", "title": "Swift Sandals", "shape": "boot", "colors": ["e6c850", "fff0b4"], "price": 45,
+		"text": "Move 8% faster", "mul": {"speed": 1.08}, "unlock": ["fast_win", 15]},
+	&amp;"miner_boots": {"slot": &amp;"feet", "title": "Miner Boots", "shape": "boot", "colors": ["b48c32", "5a4628"], "price": 30,
+		"text": "Enemies drop 15% more coins", "mul": {"coins": 1.15}, "unlock": ["coins", 300]},
+	&amp;"mage_slippers": {"slot": &amp;"feet", "title": "Mage Slippers", "shape": "boot", "colors": ["8250be", "e8b848"], "price": 40,
+		"text": "+15 maximum mana", "add": {"max_mana": 15.0}, "unlock": ["best_level", 9]},
+	&amp;"frost_treads": {"slot": &amp;"feet", "title": "Frost Treads", "shape": "greave", "colors": ["8cc8f0", "ffffff"], "price": 35,
+		"text": "The power slash slows for 1 second", "add": {"power_slow_time": 1.0}, "unlock": ["gear", 10]},
+	&amp;"ember_soles": {"slot": &amp;"feet", "title": "Ember Soles", "shape": "boot", "colors": ["e66e28", "501e14"], "price": 40,
+		"text": "Slashes burn for 1 second", "add": {"slash_burn_time": 1.0}, "unlock": ["kills", 500]},
+	&amp;"spiked_boots": {"slot": &amp;"feet", "title": "Spiked Boots", "shape": "greave", "colors": ["4b4b5a", "d2d2dc"], "price": 40,
+		"text": "Slashes hit 6% harder", "mul": {"slash_damage": 1.06}, "unlock": ["bosses", 10]},
+	&amp;"guardian_greaves": {"slot": &amp;"feet", "title": "Guardian Greaves", "shape": "greave", "colors": ["5a78aa", "c8d2e6"], "price": 50,
+		"text": "Take 7% less damage", "mul": {"damage_taken": 0.93}, "unlock": ["kills", 800]},
+	&amp;"pilgrim_sandals": {"slot": &amp;"feet", "title": "Pilgrim Sandals", "shape": "boot", "colors": ["e6e6dc", "b4a078"], "price": 45,
+		"text": "Each kill heals 1 health", "add": {"heal_on_kill": 1.0}, "unlock": ["relics", 20]},
+	&amp;"shadow_steps": {"slot": &amp;"feet", "title": "Shadow Steps", "shape": "boot", "colors": ["322840", "6e5a8c"], "price": 50,
+		"text": "Dash again 25% sooner", "mul": {"dash_cooldown": 0.75}, "unlock": ["secrets", 6]},
+	&amp;"scholar_shoes": {"slot": &amp;"feet", "title": "Scholar Shoes", "shape": "boot", "colors": ["283c78", "e8b848"], "price": 40,
+		"text": "Gain 10% more experience", "mul": {"xp": 1.1}, "unlock": ["runs", 35]},
+	&amp;"gold_boots": {"slot": &amp;"feet", "title": "Gold Boots", "shape": "greave", "colors": ["e6be46", "a07828"], "price": 55,
+		"text": "Enemies drop 25% more coins", "mul": {"coins": 1.25}, "unlock": ["coins", 1500]},
+	&amp;"master_treads": {"slot": &amp;"feet", "title": "Master Treads", "shape": "greave", "colors": ["b4283c", "ecbe46"], "price": 60,
+		"text": "Move 10% faster", "mul": {"speed": 1.1}, "unlock": ["wins", 5]},
+	# ------------------------------------------------------------ outfits: looks only
+	&amp;"flower_crown": {"slot": &amp;"head", "title": "Flower Crown", "shape": "band", "colors": ["f078b4", "64c864"], "price": 0,
+		"text": "Looks only", "outfit": true, "unlock": ["chests", 25]},
+	&amp;"top_hat": {"slot": &amp;"head", "title": "Top Hat", "shape": "tophat", "colors": ["282832", "c8323c"], "price": 0,
+		"text": "Looks only", "outfit": true, "unlock": ["gear", 25]},
+	&amp;"party_hat": {"slot": &amp;"head", "title": "Party Hat", "shape": "hat", "colors": ["f078b4", "ffe65a"], "price": 0,
+		"text": "Looks only", "outfit": true, "unlock": ["runs", 2]},
+	&amp;"pumpkin_cap": {"slot": &amp;"head", "title": "Pumpkin Cap", "shape": "cap", "colors": ["f08c28", "50a03c"], "price": 0,
+		"text": "Looks only", "outfit": true, "unlock": ["kills", 50]},
+	&amp;"halo": {"slot": &amp;"head", "title": "Halo", "shape": "band", "colors": ["fff0a0", "ffffff"], "price": 0,
+		"text": "Looks only", "outfit": true, "unlock": ["wins", 4]},
+	&amp;"royal_robe": {"slot": &amp;"body", "title": "Royal Robe", "shape": "cloak", "colors": ["783cb4", "ecbe46"], "price": 0,
+		"text": "Looks only", "outfit": true, "unlock": ["bosses", 15]},
+	&amp;"pajamas": {"slot": &amp;"body", "title": "Pajamas", "shape": "shirt", "colors": ["a0c8f0", "ffffff"], "price": 0,
+		"text": "Looks only", "outfit": true, "unlock": ["best_level", 12]},
+	&amp;"hero_tunic": {"slot": &amp;"body", "title": "Hero Tunic", "shape": "shirt", "colors": ["50aa46", "e8b848"], "price": 0,
+		"text": "Looks only", "outfit": true, "unlock": ["runs", 7]},
+	&amp;"ghost_sheet": {"slot": &amp;"body", "title": "Ghost Sheet", "shape": "cloak", "colors": ["f0f0f5", "b4b4c8"], "price": 0,
+		"text": "Looks only", "outfit": true, "unlock": ["secrets", 2]},
+	&amp;"festival_coat": {"slot": &amp;"body", "title": "Festival Coat", "shape": "shirt", "colors": ["d246b4", "ffe65a"], "price": 0,
+		"text": "Looks only", "outfit": true, "unlock": ["coins", 2500]},
+	&amp;"bunny_slippers": {"slot": &amp;"feet", "title": "Bunny Slippers", "shape": "boot", "colors": ["f5aac8", "ffffff"], "price": 0,
+		"text": "Looks only", "outfit": true, "unlock": ["elites", 30]},
+	&amp;"clown_shoes": {"slot": &amp;"feet", "title": "Clown Shoes", "shape": "boot", "colors": ["e63232", "ffe65a"], "price": 0,
+		"text": "Looks only", "outfit": true, "unlock": ["runs", 15]},
+	&amp;"beach_sandals": {"slot": &amp;"feet", "title": "Beach Sandals", "shape": "boot", "colors": ["3cc8dc", "fff0b4"], "price": 0,
+		"text": "Looks only", "outfit": true, "unlock": ["fast_win", 10]},
+	&amp;"snow_boots": {"slot": &amp;"feet", "title": "Snow Boots", "shape": "greave", "colors": ["e6f0ff", "8cb4f0"], "price": 0,
+		"text": "Looks only", "outfit": true, "unlock": ["relics", 30]},
+	&amp;"lucky_socks": {"slot": &amp;"feet", "title": "Lucky Socks", "shape": "boot", "colors": ["46b464", "ffffff"], "price": 0,
+		"text": "Looks only", "outfit": true, "unlock": ["chests", 15]},
 }
 
 
@@ -4456,19 +4677,75 @@ static func icon(id: StringName) -&gt; Texture2D:
 	return load("res://assets/gear/%s.png" % id)
 
 
-## The pieces of one slot, in table order.
-static func in_slot(slot: StringName) -&gt; Array[StringName]:
+## The colour a body or feet piece dyes its layer of the hero in.
+static func dye(id: StringName) -&gt; Color:
+	return Color(ALL[id]["colors"][0])
+
+
+static func is_outfit(id: StringName) -&gt; bool:
+	return ALL[id].get("outfit", false)
+
+
+## The pieces of one slot, in table order: real gear, or the outfits.
+static func in_slot(slot: StringName, outfits := false) -&gt; Array[StringName]:
 	var ids: Array[StringName] = []
 	for id: StringName in ALL:
-		if ALL[id]["slot"] == slot:
+		if ALL[id]["slot"] == slot and is_outfit(id) == outfits:
 			ids.append(id)
 	return ids
 
 
+# ---------------------------------------------------------------- unlocking
+
+## What must be done to unlock a piece, in words.
+static func unlock_text(id: StringName) -&gt; String:
+	var unlock: Array = ALL[id]["unlock"]
+	var words: String = UNLOCK_TEXTS[unlock[0]]
+	return words % unlock[1] if words.contains("%d") else words
+
+
+## Whether the given lifetime records (Save.records) unlock a piece.
+static func is_unlocked(id: StringName, records: Dictionary = Save.records) -&gt; bool:
+	var unlock: Array = ALL[id]["unlock"]
+	match unlock[0]:
+		"start":
+			return true
+		"fast_win":
+			var fastest := float(records.get("fastest_win", 0.0))
+			return fastest &gt; 0.0 and fastest &lt; float(unlock[1]) * 60.0
+		_:
+			return float(records.get(unlock[0], 0)) &gt;= float(unlock[1])
+
+
+## Every unlocked piece, in table order.
+static func unlocked(records: Dictionary = Save.records) -&gt; Array[StringName]:
+	var ids: Array[StringName] = []
+	for id: StringName in ALL:
+		if is_unlocked(id, records):
+			ids.append(id)
+	return ids
+
+
+## A piece of real gear that is unlocked, not worn and not already lying
+## somewhere in this run. An empty name when there is none.
+static func next_find(rng: RandomNumberGenerator) -&gt; StringName:
+	var open: Array[StringName] = []
+	for id: StringName in ALL:
+		if not is_outfit(id) and is_unlocked(id) and not Run.gear_seen.has(id):
+			open.append(id)
+	if open.is_empty():
+		return &amp;""
+	var pick := open[rng.randi() % open.size()]
+	Run.gear_seen.append(pick)
+	return pick
+
+
+# ---------------------------------------------------------------- effects
+
 ## All "mul" values of the worn pieces for this name, multiplied. 1 if none.
 static func mul(key: StringName) -&gt; float:
 	var total := 1.0
-	for id: StringName in Save.gear_worn.values():
+	for id: StringName in Run.gear_worn.values():
 		total *= float(ALL[id].get("mul", {}).get(key, 1.0))
 	return total
 
@@ -4476,22 +4753,106 @@ static func mul(key: StringName) -&gt; float:
 ## All "add" values of the worn pieces for this name, summed. 0 if none.
 static func add(key: StringName) -&gt; float:
 	var total := 0.0
-	for id: StringName in Save.gear_worn.values():
+	for id: StringName in Run.gear_worn.values():
 		total += float(ALL[id].get("add", {}).get(key, 0.0))
-	return total
+	return total</code></pre></figure>
+<h3>Unlocking without storing anything</h3>
+<figure class="code"><figcaption><span>items/gear.gd  ·  unlock_text(), is_unlocked(), unlocked(), next_find()</span><button class="copy" type="button">Copy</button></figcaption><pre><code class="language-gdscript">## What must be done to unlock a piece, in words.
+static func unlock_text(id: StringName) -&gt; String:
+	var unlock: Array = ALL[id]["unlock"]
+	var words: String = UNLOCK_TEXTS[unlock[0]]
+	return words % unlock[1] if words.contains("%d") else words
 
 
-## A piece the player does not own yet, or an empty name when there is none.
-static func next_unowned(rng: RandomNumberGenerator) -&gt; StringName:
+## Whether the given lifetime records (Save.records) unlock a piece.
+static func is_unlocked(id: StringName, records: Dictionary = Save.records) -&gt; bool:
+	var unlock: Array = ALL[id]["unlock"]
+	match unlock[0]:
+		"start":
+			return true
+		"fast_win":
+			var fastest := float(records.get("fastest_win", 0.0))
+			return fastest &gt; 0.0 and fastest &lt; float(unlock[1]) * 60.0
+		_:
+			return float(records.get(unlock[0], 0)) &gt;= float(unlock[1])
+
+
+## Every unlocked piece, in table order.
+static func unlocked(records: Dictionary = Save.records) -&gt; Array[StringName]:
+	var ids: Array[StringName] = []
+	for id: StringName in ALL:
+		if is_unlocked(id, records):
+			ids.append(id)
+	return ids
+
+
+## A piece of real gear that is unlocked, not worn and not already lying
+## somewhere in this run. An empty name when there is none.
+static func next_find(rng: RandomNumberGenerator) -&gt; StringName:
 	var open: Array[StringName] = []
 	for id: StringName in ALL:
-		if not Save.gear_owned.has(id):
+		if not is_outfit(id) and is_unlocked(id) and not Run.gear_seen.has(id):
 			open.append(id)
 	if open.is_empty():
 		return &amp;""
-	return open[rng.randi() % open.size()]</code></pre></figure>
-<p>The table has the same shape as the relic table and uses the same effect names, and that is the whole integration: <code>Run.mod()</code> and <code>Run.bonus()</code> start from the worn gear and then go through the relics, so the player, the room and everything else that already asked those two functions gets gear for free.</p>
-<figure class="code"><figcaption><span>autoload/run.gd  ·  mod(), bonus()</span><button class="copy" type="button">Copy</button></figcaption><pre><code class="language-gdscript">## All "mul" values of the held relics and the worn gear for this name,
+	var pick := open[rng.randi() % open.size()]
+	Run.gear_seen.append(pick)
+	return pick</code></pre></figure>
+<p>No list of unlocked gear is saved anywhere. A piece is unlocked exactly when the lifetime records satisfy its condition, so the question is answered by a function of the records each time it is asked. There is nothing to keep in step, nothing to migrate when a condition is rebalanced, and an edited save file cannot contain an unlock that the records do not justify.</p>
+<figure class="code"><figcaption><span>autoload/save.gd  ·  record_run()</span><button class="copy" type="button">Copy</button></figcaption><pre><code class="language-gdscript">## Adds a finished run to the records. Returns true if it set a new best floor.
+func record_run(won: bool) -&gt; bool:
+	var best := Run.floor_num &gt; int(records["best_floor"])
+	var unlocked_before := Gear.unlocked()
+	records["runs"] += 1
+	records["kills"] += Run.kills
+	records["bosses"] += Run.bosses
+	records["elites"] += Run.elites
+	records["coins"] += Run.coins_collected
+	records["relics"] += Run.relics.size()
+	records["secrets"] += Run.secrets
+	records["chests"] += Run.chests
+	records["gear"] += Run.gear_found
+	records["best_floor"] = maxi(records["best_floor"], Run.floor_num)
+	records["best_level"] = maxi(records["best_level"], Run.level)
+	if won:
+		records["wins"] += 1
+		if records["fastest_win"] &lt;= 0.0 or Run.time &lt; records["fastest_win"]:
+			records["fastest_win"] = Run.time
+	if Run.daily:
+		_record_daily(won)
+	# gear is unlocked by the records, so what this run unlocked is whatever
+	# the records allow now and did not before
+	newly_unlocked.clear()
+	for id in Gear.unlocked():
+		if not unlocked_before.has(id):
+			newly_unlocked.append(id)
+	var file := ConfigFile.new()
+	for key: String in records:
+		file.set_value("records", key, records[key])
+	file.save(records_path)
+	return best</code></pre></figure>
+<p>The records grew for this: bosses, elites, coins, relics, secrets, treasure chests and gear worn are counted during a run (in <code>Run</code>) and added to the lifetime totals when the run ends. "What did this run unlock" is then the difference between the set of unlocked pieces before and after adding, which the result screen lists.</p>
+<aside class="lens backend"><b>Backend lens</b><p>This is a derived value instead of stored state: unlocked = f(records). The same choice as computing a user's badge from their activity instead of writing a badge row. It costs a loop over 63 rows when asked; it saves every bug where the stored copy and the source disagree.</p></aside>
+<h3>Wearing it</h3>
+<figure class="code"><figcaption><span>autoload/run.gd  ·  wear_gear(), worn(), mod(), bonus()</span><button class="copy" type="button">Copy</button></figcaption><pre><code class="language-gdscript">## Puts a piece on, in place of whatever was in its slot. The old piece is gone.
+func wear_gear(id: StringName) -&gt; void:
+	if not Gear.ALL.has(id):
+		return
+	gear_worn[Gear.ALL[id]["slot"]] = id
+	if not gear_seen.has(id):
+		gear_seen.append(id)
+	if not Gear.is_outfit(id):
+		gear_found += 1
+	Events.gear_gained.emit(id)
+	Events.gear_changed.emit()
+
+
+## The piece worn in a slot, or an empty name.
+func worn(slot: StringName) -&gt; StringName:
+	return gear_worn.get(slot, &amp;"")
+
+
+## All "mul" values of the held relics and the worn gear for this name,
 ## multiplied. 1 if none.
 func mod(key: StringName) -&gt; float:
 	var total := Gear.mul(key)
@@ -4507,64 +4868,364 @@ func bonus(key: StringName) -&gt; float:
 	for id in relics:
 		total += float(Relics.ALL[id].get("add", {}).get(key, 0.0))
 	return total</code></pre></figure>
-<figure class="code"><figcaption><span>autoload/save.gd  ·  own_gear(), wear(), worn(), _load_gear()</span><button class="copy" type="button">Copy</button></figcaption><pre><code class="language-gdscript">## Adds a piece to what the player owns, puts it on if that slot is empty, and
-## writes the file at once: gear must survive even a run that is never finished.
-## Returns false for a piece already owned.
-func own_gear(id: StringName) -&gt; bool:
-	if not Gear.ALL.has(id) or gear_owned.has(id):
-		return false
-	gear_owned.append(id)
-	var slot: StringName = Gear.ALL[id]["slot"]
-	if not gear_worn.has(slot):
-		gear_worn[slot] = id
-	save_settings()
-	Events.gear_gained.emit(id)
-	Events.gear_changed.emit()
-	return true
-
-
-## Puts an owned piece on, or with an empty name leaves the slot bare.
-func wear(slot: StringName, id: StringName) -&gt; void:
-	if id == &amp;"":
-		gear_worn.erase(slot)
-	elif gear_owned.has(id) and Gear.ALL[id]["slot"] == slot:
-		gear_worn[slot] = id
-	Events.gear_changed.emit()
-
-
-## The piece worn in a slot, or an empty name.
-func worn(slot: StringName) -&gt; StringName:
-	return gear_worn.get(slot, &amp;"")
-
-
-## Only names the gear table knows are taken from the file, and only owned
-## pieces can be worn, so an edited or outdated file cannot break a run.
-func _load_gear(file: ConfigFile) -&gt; void:
-	gear_owned.clear()
-	gear_worn.clear()
-	var owned: Variant = file.get_value("gear", "owned", [])
-	if owned is Array:
-		for entry: Variant in owned:
-			var id := StringName(str(entry))
-			if Gear.ALL.has(id) and not gear_owned.has(id):
-				gear_owned.append(id)
-	var worn_names: Variant = file.get_value("gear", "worn", {})
-	if worn_names is Dictionary:
-		for key: Variant in worn_names:
-			var slot := StringName(str(key))
-			var id := StringName(str(worn_names[key]))
-			if Gear.SLOTS.has(slot) and gear_owned.has(id) and Gear.ALL[id]["slot"] == slot:
-				gear_worn[slot] = id</code></pre></figure>
+<p>The table has the same shape as the relic table and uses the same effect names, so <code>Run.mod()</code> and <code>Run.bonus()</code> start from the worn gear and then go through the relics, and everything that already asked those two functions gets gear for free. Maximum health and mana need one more step, because a piece can be replaced: the player remembers how much of its maximum came from gear, and on a change moves the maximum by the difference.</p>
+<figure class="code"><figcaption><span>actors/player/player.gd  ·  _on_gear_changed()</span><button class="copy" type="button">Copy</button></figcaption><pre><code class="language-gdscript">## The picture dresses itself (HeroSprite). Here the numbers change: the
+## multipliers are read again, and maximum health and mana move by the
+## difference between what the old gear gave and what the new gear gives.
+func _on_gear_changed() -&gt; void:
+	_apply_relics()
+	var hp_now := Gear.add(&amp;"max_hp")
+	if hp_now != _gear_hp:
+		var gain := hp_now - _gear_hp
+		_gear_hp = hp_now
+		health.set_max(maxf(health.max_hp + gain, 1.0))
+		if gain &gt; 0.0:
+			health.heal(gain)
+	var mana_now := Gear.add(&amp;"max_mana")
+	if mana_now != _gear_mana:
+		var gain := mana_now - _gear_mana
+		_gear_mana = mana_now
+		max_mana = maxf(max_mana + gain, 0.0)
+		mana = clampf(mana + maxf(gain, 0.0), 0.0, max_mana)
+		_announce_mana()</code></pre></figure>
 <ul>
-  <li><b>Owning writes the file at once.</b> Gear bought on floor 2 must still be there if the run is never finished, so <code>own_gear</code> saves immediately instead of waiting for the result screen.</li>
-  <li><b>The shop rolls its gear last.</b> Which piece is offered depends on what this player owns, and that differs from player to player. Rolled last, it cannot change anything else the seed decides, so two players with the same seed still get the same potions, weapon and enemies. A check builds the same shop for a player with no gear, some gear and all gear, and compares everything else.</li>
+  <li><b>The shop rolls its gear last.</b> Which pieces a player has unlocked differs from player to player. Rolled last, the gear on offer cannot change anything else the seed decides, so two players with the same seed still get the same potions, weapon and enemies. A check builds the same shop for a new player and for one with a lot unlocked and compares everything else.</li>
+  <li><b>Nothing is offered twice in a run.</b> <code>Run.gear_seen</code> holds every piece that already lies somewhere.</li>
   <li><b>For sale and found are one scene.</b> The piece that jumps out of a chest is a <code>ShopItem</code> with <code>free = true</code> and its price tag hidden.</li>
-  <li><b>The file is not trusted.</b> Only names the table knows are loaded, and a piece can only be worn if it is owned and belongs in that slot. Typing <code>crown</code> into the save file by hand does give you a crown; typing <code>golden_socks</code> gives you nothing and breaks nothing.</li>
+  <li><b>Files are not trusted.</b> A continued run may only wear pieces that exist, fit their slot and are unlocked; a chosen outfit must be an unlocked outfit. Typing <code>master_crown</code> into the run file by hand gives you nothing.</li>
 </ul>
-<aside class="lens gamer"><b>Gamer lens</b><p>This is the "meta progression" of a roguelite: something small that a lost run still leaves you with. The numbers are kept low on purpose (6% speed, 10 health) so gear changes how a run feels without deciding it. Note that it also applies in the daily run, so daily results are only strictly comparable between players with the same gear.</p></aside>
+<h3>The pictures</h3>
+<figure class="code"><figcaption><span>tools/aseprite/make_gear.lua</span><button class="copy" type="button">Copy</button></figcaption><pre><code class="language-lua">-- Draws the picture of every piece of gear, 24 x 24 pixels each.
+--
+-- Run (from the project folder), with the path to your Aseprite.exe:
+--   Aseprite.exe -b --script-param root=&lt;project folder&gt; --script tools/aseprite/make_gear.lua
+--
+-- The list of pieces is not repeated here: this script reads items/gear.gd and
+-- takes each piece's name, "shape" and "colors" from its line. A shape is one
+-- of the small pixel maps below; in a map
+--     #  is the outline          M  the piece's main colour
+--     m  a darker main colour    T  the trim colour
+--     t  a darker trim colour    W  a highlight (main colour, lightened)
+--     .  nothing
+-- Head shapes end on row 20: that row sits on the hero's hair in the game.
+--
+-- Writes art/gear/&lt;name&gt;.aseprite (to edit by hand) and assets/gear/&lt;name&gt;.png
+-- (what the game loads). To redraw one piece by hand, edit its .aseprite file
+-- and export it to the .png of the same name; running this script again
+-- overwrites both.
+
+local root = app.params["root"]
+if not root then
+  print("pass the project folder: --script-param root=C:/path/to/project")
+  return
+end
+
+local SIZE = 24
+local pc = app.pixelColor
+
+local SHAPES = {
+  cap = { top = 8,
+    "........######..........",
+    "......##WWMMMM##........",
+    ".....#WWMMMMMMMM#.......",
+    "....#WMMMMMMMMMMm#......",
+    "...#MMMMMMMMMMMMmm#.....",
+    "...#MMMMMMMMMMMMmm#.....",
+    "..#MMMMMMMMMMMMMMmm#....",
+    "..#MMMMMMMMMMMMMMmm#....",
+    "..#TTTTTTTTTTTTTTTT####.",
+    "..#ttttttttttttttttTTT#.",
+    "..#####################.",
+    ".......................",
+    ".......................",
+  },
+  helm = { top = 6,
+    "........######..........",
+    "......##WWTMMM##........",
+    ".....#WWMMTMMMMM#.......",
+    "....#WMMMMTMMMMMm#......",
+    "....#MMMMMTMMMMMm#......",
+    "...#MMMMMMTMMMMMMm#.....",
+    "...#MMMMMMTMMMMMMm#.....",
+    "...#MMMMMMTMMMMMMm#.....",
+    "...#MMMMMMTMMMMMMm#.....",
+    "...#MMMMMMTMMMMMMm#.....",
+    "..#tttttttTtttttttt#....",
+    "..#tWttttttttttttWt#....",
+    "..#tttttt###ttttttt#....",
+    "..########.#########....",
+    ".......................",
+  },
+  hat = { top = 1,
+    "............##..........",
+    "...........#MM#.........",
+    "...........#MW#.........",
+    "..........#MMMM#........",
+    "..........#MWMM#........",
+    ".........#MMMMMm#.......",
+    ".........#MMMMMm#.......",
+    "........#MMMMWMMm#......",
+    "........#MMMMMMMm#......",
+    ".......#MMMMMMMMMm#.....",
+    ".......#MWMMMMMMMm#.....",
+    "......#MMMMMMMMMMMm#....",
+    "......#MMMMMMMMMMMm#....",
+    "......#TTTTTTTTTTTT#....",
+    "..####tttttttttttttt####",
+    ".#MMMMMMMMMMMMMMMMMMMMm#",
+    "#MMMMMMMMMMMMMMMMMMMMmm#",
+    ".#mmmmmmmmmmmmmmmmmmmm#.",
+    "..####################..",
+    ".......................",
+  },
+  crown = { top = 8,
+    "...#........#........#..",
+    "..#M#......#M#......#M#.",
+    "..#M#......#M#......#M#.",
+    "..#MM#....#MMM#....#MM#.",
+    "..#MMM#..#MMMMM#..#MMM#.",
+    "..#MMMM##MMMMMMM##MMMM#.",
+    "..#MMMMMMMMMTMMMMMMMMM#.",
+    "..#MMTMMMMMTTTMMMMMTMM#.",
+    "..#MMMMMMMMMTMMMMMMMMM#.",
+    "..#mmmmmmmmmmmmmmmmmmm#.",
+    "..#WWWWWWWWWWWWWWWWWmm#.",
+    "..#####################.",
+    ".......................",
+  },
+  hood = { top = 5,
+    ".........#####..........",
+    ".......##WWMMM##........",
+    "......#WWMMMMMMM#.......",
+    ".....#WMMMMMMMMMM#......",
+    "....#MMMMMMMMMMMMm#.....",
+    "....#MMMMMMMMMMMMm#.....",
+    "...#MMMMMMMMMMMMMMm#....",
+    "...#MMMMMMMMMMMMMMm#....",
+    "..#MMMMMMMMMMMMMMMMm#...",
+    "..#MMMMMMMMMMMMMMMMm#...",
+    "..#MMMmmmmmmmmmmmMMm##..",
+    "..#MMm##########mMMmm#..",
+    "..#TTm#........#mTTTt#..",
+    "..#Tt#..........#tTt#...",
+    "..###............###....",
+    ".......................",
+  },
+  band = { top = 14,
+    "..##################....",
+    ".#WWMMMMMMMMMMMMMMMM#...",
+    ".#MMMMMTMMMMTMMMMTMm####",
+    ".#mmmmmmmmmmmmmmmmmm#MM#",
+    "..##################mM#.",
+    "...................#m#..",
+    "....................#...",
+    ".......................",
+  },
+  horned = { top = 3,
+    "..##................##..",
+    ".#TT#..............#TT#.",
+    ".#TTT#............#TTT#.",
+    ".#tTTT#..######..#TTTt#.",
+    "..#tTTT##WWMMMM##TTTt#..",
+    "...#tTT#WWMMMMMMM#Tt#...",
+    "....#t#WMMMMMMMMMm##....",
+    "....##MMMMMMMMMMMMm#....",
+    "...#MMMMMMMMMMMMMMm#....",
+    "...#MMMMMMMMMMMMMMm#....",
+    "...#MMMMMMMMMMMMMMm#....",
+    "...#MMMMMMMMMMMMMMm#....",
+    "..#mmmmmmmmmmmmmmmmm#...",
+    "..#mWmmmmmm##mmmmmWm#...",
+    "..#mmmmmmm#..#mmmmmm#...",
+    "..########....#######...",
+    ".......................",
+  },
+  tophat = { top = 3,
+    "......############......",
+    ".....#WWMMMMMMMMMM#.....",
+    ".....#WMMMMMMMMMMm#.....",
+    ".....#MMMMMMMMMMMm#.....",
+    ".....#MMMMMMMMMMMm#.....",
+    ".....#MMMMMMMMMMMm#.....",
+    ".....#MMMMMMMMMMMm#.....",
+    ".....#MMMMMMMMMMMm#.....",
+    ".....#MMMMMMMMMMMm#.....",
+    ".....#MMMMMMMMMMMm#.....",
+    ".....#TTTTTTTTTTTT#.....",
+    ".....#tttttttttttt#.....",
+    ".....#MMMMMMMMMMMm#.....",
+    ".####MMMMMMMMMMMMmm####.",
+    "#MMMMMMMMMMMMMMMMMMMMmm#",
+    "#mmmmmmmmmmmmmmmmmmmmmm#",
+    ".######################.",
+    ".......................",
+  },
+  shirt = { top = 2,
+    ".......###....###.......",
+    "....###WMM####MMM###....",
+    "..##WWMMMMTTTTMMMMMM##..",
+    ".#WWMMMMMMMTTMMMMMMMMm#.",
+    "#WMMMMMMMMMMMMMMMMMMMmm#",
+    "#MMMMMMMMMMMMMMMMMMMMmm#",
+    "#MMMm#MMMMMMMMMMMM#MMmm#",
+    ".####MMMMMMMMMMMMMm####.",
+    "....#MMMMMMTTMMMMMm#....",
+    "....#MMMMMMTTMMMMMm#....",
+    "....#MMMMMMMMMMMMMm#....",
+    "....#MMMMMMTTMMMMMm#....",
+    "....#MMMMMMTTMMMMMm#....",
+    "....#MMMMMMMMMMMMMm#....",
+    "....#MMMMMMTTMMMMMm#....",
+    "....#MMMMMMMMMMMMMm#....",
+    "....#mmmmmmmmmmmmmm#....",
+    "....#TTTTTTTTTTTTTt#....",
+    "....################....",
+    ".......................",
+  },
+  cloak = { top = 1,
+    "........########........",
+    ".......#TTTTTTTT#.......",
+    ".......#tTTWWTTt#.......",
+    "......#MM######MM#......",
+    "......#WMMMmmMMMm#......",
+    ".....#WMMMMmmMMMMm#.....",
+    ".....#WMMMMmmMMMMm#.....",
+    "....#WMMMMMmmMMMMMm#....",
+    "....#MMMMMMmmMMMMMm#....",
+    "....#MMMMMMmmMMMMMm#....",
+    "...#MMMMMMMmmMMMMMMm#...",
+    "...#MMMMMMMmmMMMMMMm#...",
+    "...#MMMMMMMmmMMMMMMm#...",
+    "..#MMMMMMMMmmMMMMMMMm#..",
+    "..#MMMMMMMMmmMMMMMMMm#..",
+    "..#MMMMMMMMmmMMMMMMMm#..",
+    ".#MMMMMMMMMmmMMMMMMMMm#.",
+    ".#MMMMMMMMMmmMMMMMMMMm#.",
+    ".#TTTTTTTTTmmTTTTTTTTt#.",
+    ".#tttttttttmmtttttttt#..",
+    ".######################.",
+    ".......................",
+  },
+  armor = { top = 2,
+    ".......###....###.......",
+    "...####WMM####MMM####...",
+    ".##TTTTMMMMmmMMMMTTTT##.",
+    "#TTTTTtMMMMMMMMMMtTTTTt#",
+    "#TTTTt#MMMMMMMMMMM#tTTt#",
+    "#tttt##WMMMMMMMMMm##ttt#",
+    ".####.#WMMMMMMMMMm#.###.",
+    "......#WMMMMTTMMMm#.....",
+    "......#MMMMTTTTMMm#.....",
+    "......#MMMMTTTTMMm#.....",
+    "......#MMMMMTTMMMm#.....",
+    "......#MMMMMMMMMMm#.....",
+    "......#mMmMmMmMmMm#.....",
+    "......#MmMmMmMmMmm#.....",
+    "......#mMmMmMmMmMm#.....",
+    "......#TTTTTTTTTTt#.....",
+    "......#tttttttttt#......",
+    "......############......",
+    ".......................",
+  },
+  boot = { top = 3,
+    "......#########.........",
+    "......#TTTTTTT#.........",
+    "......#tTTTTTt#.........",
+    "......#WMMMMMm#.........",
+    "......#WMMMMMm#.........",
+    "......#WMMMMMm#.........",
+    "......#WMMMMMm#.........",
+    "......#MMMMMMm#.........",
+    "......#MMMMMMm#.........",
+    "......#MMMMMMm####......",
+    "......#MMMMMMMMWWM##....",
+    "......#MMMMMMMMMMMMm#...",
+    "......#MMMMMMMMMMMMmm#..",
+    "......#mmmmmmmmmmmmmm#..",
+    "......#ttttttttttttttt#.",
+    "......#################.",
+    ".......................",
+  },
+  greave = { top = 2,
+    ".....###########........",
+    ".....#TTTTTTTTT#........",
+    ".....#WMMMMMMMm#........",
+    ".....#WMMMTMMMm#........",
+    ".....#WMMMTMMMm#........",
+    ".....#TTTTTTTTt#........",
+    ".....#WMMMTMMMm#........",
+    ".....#WMMMTMMMm#........",
+    ".....#MMMMTMMMm#........",
+    ".....#TTTTTTTTt#........",
+    ".....#MMMMMMMMm####.....",
+    ".....#MMMMMMMMMMWWM##...",
+    ".....#MMMMMMMMMMMMMMm#..",
+    ".....#MMMMMMMMMMMMMMmm#.",
+    ".....#mmmmmmmmmmmmmmmm#.",
+    ".....#tttttttttttttttt#.",
+    ".....##################.",
+    ".......................",
+  },
+}
+
+local function hex(text)
+  return tonumber(text:sub(1, 2), 16), tonumber(text:sub(3, 4), 16), tonumber(text:sub(5, 6), 16)
+end
+
+local function shade(r, g, b, factor)
+  local function one(v)
+    if factor &gt; 1 then return math.floor(math.min(255, v + (255 - v) * (factor - 1))) end
+    return math.floor(v * factor)
+  end
+  return pc.rgba(one(r), one(g), one(b), 255)
+end
+
+local function draw(shape, main, trim)
+  local map = SHAPES[shape]
+  local mr, mg, mb = hex(main)
+  local tr, tg, tb = hex(trim)
+  local colours = {
+    ["#"] = pc.rgba(30, 24, 38, 255),
+    M = pc.rgba(mr, mg, mb, 255), m = shade(mr, mg, mb, 0.72), W = shade(mr, mg, mb, 1.45),
+    T = pc.rgba(tr, tg, tb, 255), t = shade(tr, tg, tb, 0.72),
+  }
+  local image = Image(SIZE, SIZE)
+  for row, line in ipairs(map) do
+    for x = 1, math.min(#line, SIZE) do
+      local colour = colours[line:sub(x, x)]
+      local y = map.top + row - 1
+      if colour and y &lt; SIZE then image:putPixel(x - 1, y, colour) end
+    end
+  end
+  return image
+end
+
+local count = 0
+for line in io.lines(root .. "/items/gear.gd") do
+  local id = line:match('^%s*&amp;"([%w_]+)": {"slot"')
+  local shape = line:match('"shape": "(%w+)"')
+  local main, trim = line:match('"colors": %["(%x+)", "(%x+)"%]')
+  if id and shape and main then
+    if not SHAPES[shape] then
+      print("unknown shape " .. shape .. " for " .. id)
+    else
+      local sprite = Sprite(SIZE, SIZE)
+      sprite.layers[1].name = id
+      sprite:newCel(sprite.layers[1], 1, draw(shape, main, trim), Point(0, 0))
+      sprite:saveAs(root .. "/art/gear/" .. id .. ".aseprite")
+      sprite:saveCopyAs(root .. "/assets/gear/" .. id .. ".png")
+      sprite:close()
+      count = count + 1
+    end
+  end
+end
+print("drew " .. count .. " pieces of gear")</code></pre></figure>
+<p>All 63 pictures are drawn by one Aseprite script from twelve small pixel maps (cap, helm, pointed hat, crown, hood, band, horned helm, top hat, shirt, cloak, armour, boot, greave). The script does not have its own list of gear: it reads <code>items/gear.gd</code> and takes each piece's name, shape and two colours from its row, so the table stays the only place a piece is described. It writes an <code>.aseprite</code> file per piece to edit by hand, and the <code>.png</code> the game loads.</p>
+<aside class="lens gamer"><b>Gamer lens</b><p>This is the "meta progression" of a roguelite done as a widening pool: a lost run still counts towards something, but no run starts stronger than the first one did. What grows is what a chest might hold. The early conditions are met within a run or two on purpose, so the collection starts moving at once; the last ones (five wins, 800 enemies) are for people who keep playing.</p></aside>
+<aside class="lens try"><b>Try it</b><p>Add a piece: copy a row of <code>items/gear.gd</code>, give it a new name such as <code>&amp;"jester_cap"</code>, a shape, two colours, an effect and an unlock like <code>["runs", 4]</code>. Run <code>tools\aseprite\build_art.bat</code> with the path to Aseprite to draw its picture, then play: after four runs it can turn up in chests and shops, shows on the hero, and is listed on the hero page, with no other change.</p></aside>
 
 <h2 id="mechanics--the-hero-in-three-layers">The hero in three layers</h2>
-<p>For gear to show, the hero's picture had to stop being one picture. Each of the 13 sprite sheets is cut into three: head, body and feet, in <code>assets/player/parts/</code>. Laid over each other they give the original back exactly; separately, each can be recoloured or redrawn without touching the others.</p>
+<p>For gear to show on the hero, the hero's picture had to stop being one picture. Each of the 13 sprite sheets is cut into three: head, body and feet, in <code>assets/player/parts/</code>. Laid over each other they give the original back exactly; separately, each can be recoloured or redrawn without touching the others.</p>
 <figure class="code"><figcaption><span>tools/split_player_parts.py</span><button class="copy" type="button">Copy</button></figcaption><pre><code class="language-python">"""Cuts the hero's sprite sheets into three layers: head, body and feet.
 
     python tools/split_player_parts.py
@@ -4689,6 +5350,8 @@ const FRAMES := {
 var layers := {}                       # part -&gt; the AnimatedSprite2D showing it (feet: this node)
 var materials := {}                    # part -&gt; its ShaderMaterial
 var hat := Sprite2D.new()
+## The hero page sets this: show the chosen outfit, not what a run is wearing.
+var show_outfit := false
 
 var _flash_tween: Tween
 
@@ -4733,13 +5396,16 @@ func dress() -&gt; void:
 	set_shader_value(&amp;"hue_shift", look["hue"])
 	set_shader_value(&amp;"saturation", look["saturation"])
 	for part: StringName in [&amp;"body", &amp;"feet"]:
-		var id := Save.worn(part)
-		var dyed: bool = id != &amp;"" and Gear.ALL[id].has("dye")
-		(materials[part] as ShaderMaterial).set_shader_parameter(&amp;"dye", 1.0 if dyed else 0.0)
-		if dyed:
-			(materials[part] as ShaderMaterial).set_shader_parameter(&amp;"dye_color", Gear.ALL[id]["dye"])
-	var head := Save.worn(&amp;"head")
+		var id := _worn(part)
+		(materials[part] as ShaderMaterial).set_shader_parameter(&amp;"dye", 1.0 if id != &amp;"" else 0.0)
+		if id != &amp;"":
+			(materials[part] as ShaderMaterial).set_shader_parameter(&amp;"dye_color", Gear.dye(id))
+	var head := _worn(&amp;"head")
 	hat.texture = Gear.icon(head) if head != &amp;"" else null
+
+
+func _worn(slot: StringName) -&gt; StringName:
+	return Save.outfit_of(slot) if show_outfit else Run.worn(slot)
 
 
 ## Sets one shader value on all three layers.
@@ -4848,14 +5514,12 @@ void fragment() {
 <div class="table-wrap"><table>
   <thead><tr><th>How to show equipment on a character</th><th>Fits</th><th>Notes</th></tr></thead>
   <tbody>
-    <tr class="chosen"><td>Layers cut from the base art, dyed by a shader (chosen)</td><td>Many pieces, little art</td><td>A new piece is a row in the table and a colour; shapes do not change</td></tr>
+    <tr class="chosen"><td>Layers cut from the base art, dyed by a shader (chosen)</td><td>Many pieces, little art: 32 body and feet pieces and 10 outfits need no drawing on the hero at all</td><td>A new piece is a row in the table and a colour; shapes do not change</td></tr>
     <tr class="chosen"><td>An extra sprite on top (the hats)</td><td>Pieces with a shape of their own that sits still on the body</td><td>One small picture per piece; must be placed per view</td></tr>
     <tr><td>A full sprite sheet per piece and layer</td><td>Pieces that change the silhouette in every frame</td><td>Best looking; 13 sheets to draw for every piece</td></tr>
     <tr><td>Palette swap with a lookup texture</td><td>Art drawn with a fixed palette</td><td>Exact control of every colour; needs art made for it</td></tr>
   </tbody>
 </table></div>
-<aside class="lens try"><b>Try it</b><p>Add a piece: in <code>items/gear.gd</code> add <code>&amp;"snow_boots": {"slot": &amp;"feet", "title": "Snow Boots", "text": "Move 4% faster", "price": 25, "dye": Color(0.8, 0.9, 1.0), "mul": {"speed": 1.04}}</code>, put any 24 × 24 picture at <code>assets/gear/snow_boots.png</code>, and run the game. It will turn up in shops and chests, save, show on the hero page and whiten the hero's shoes, with no other change.</p></aside>
-
 <h2 id="mechanics--breakable-props">Breakable props</h2>
 <figure class="code"><figcaption><span>objects/breakable.gd</span><button class="copy" type="button">Copy</button></figcaption><pre><code class="language-gdscript">class_name Breakable
 extends Prop
@@ -4935,6 +5599,163 @@ func _throw_debris() -&gt; void:
 func hurtbox_for_checks() -&gt; Hurtbox:
 	return _hurtbox</code></pre></figure>
 <p><code>Breakable</code> extends <code>Prop</code> and adds a hurtbox on the enemy layer, built in code from the prop's own collision rectangle. Whatever hurts enemies now breaks barrels and crates, with no change to the weapon. When one breaks, the room rebuilds its path grid so enemies can walk through the gap. The debris is a <code>CPUParticles2D</code>: a node that throws many small squares with a velocity, a spread and gravity.</p>
+
+<h2 id="mechanics--more-in-the-way-extras-and-a-spike-trap">More in the way: extras, and a spike trap</h2>
+<figure class="shot"><img src="shots/props.png" width="640" height="360" loading="lazy" alt="A fight room on floor 4 with its extras: vases, bones on the floor, and two spike traps."><figcaption>A fight room on floor 4 with its extras: vases, bones on the floor, and two spike traps.</figcaption></figure>
+<p>The room templates came from the Unity prototype and say where furniture <i>may</i> stand. On top of them, every fight room now adds things of its own: one to three obstacles (vases that break, rubble, a brazier with a flame), sometimes a bookshelf against the back wall, bones on the floor, and from the second floor on, spike traps.</p>
+<figure class="code"><figcaption><span>dungeon/room.gd  ·  _add_extras(), _add_obstacle(), _open_around(), _add_bookshelf(), _add_spikes()</span><button class="copy" type="button">Copy</button></figcaption><pre><code class="language-gdscript">## More to walk around, added to fight rooms after the template is in.
+## These use a random source of their own, so adding or changing extras never
+## changes what the room's main source decides (furniture, enemies, loot).
+func _add_extras() -&gt; void:
+	if data["type"] != "combat":
+		return
+	var extra := RandomNumberGenerator.new()
+	extra.seed = hash([rng.seed, "extras"])
+	if extra.randf() &lt; 0.7:
+		_add_bookshelf(extra)
+	for i in extra.randi_range(1, 3):
+		_add_obstacle(OBSTACLES[extra.randi() % OBSTACLES.size()], extra)
+	for i in extra.randi_range(0, 2):
+		var bones: Prop = BONES.instantiate()
+		bones.position = Vector2(extra.randf_range(60, 580), extra.randf_range(100, 310))
+		bones.rotation = extra.randf_range(-0.6, 0.6)
+		floor_layer.add_child(bones)
+	if Run.floor_num &gt;= SPIKES_FROM_FLOOR:
+		for i in extra.randi_range(0, 2) + (1 if Run.floor_num &gt;= 4 else 0):
+			_add_spikes(extra)
+
+
+## A solid thing on a free cell whose eight neighbours are free too: with open
+## floor all round it, it can never close a passage or seal a door.
+func _add_obstacle(scene: PackedScene, extra: RandomNumberGenerator) -&gt; void:
+	for attempt in 12:
+		var cell_pos := Vector2i(extra.randi_range(2, GRID.x - 3), extra.randi_range(4, GRID.y - 3))
+		if not _open_around(cell_pos):
+			continue
+		var prop: Prop = scene.instantiate()
+		prop.position = (Vector2(cell_pos) + Vector2(0.5, 0.8)) * CELL
+		if _blocks_a_doorway(prop):
+			prop.free()
+			continue
+		if prop is Breakable:
+			(prop as Breakable).broken.connect(_on_prop_broken)
+		sorted.add_child(prop)
+		astar.set_point_solid(cell_pos)            # the next extra must keep clear of this one
+		return
+
+
+func _open_around(cell_pos: Vector2i) -&gt; bool:
+	for x in range(cell_pos.x - 1, cell_pos.x + 2):
+		for y in range(cell_pos.y - 1, cell_pos.y + 2):
+			if not astar.is_in_boundsv(Vector2i(x, y)) or astar.is_point_solid(Vector2i(x, y)):
+				return false
+	return true
+
+
+## A bookshelf stands against the back wall, where nothing else is and no
+## door is near.
+func _add_bookshelf(extra: RandomNumberGenerator) -&gt; void:
+	for attempt in 8:
+		var shelf: Prop = BOOKSHELF.instantiate()
+		shelf.position = Vector2(extra.randf_range(50, 590), 80)
+		var taken := _blocks_a_doorway(shelf)
+		for d: Door in doors.get_children():
+			if d.bit == DungeonGenerator.NORTH and absf(d.gap.get_center().x - shelf.position.x) &lt; 60.0:
+				taken = true                       # also clear of a walled-up north door: its arch is drawn there
+		for child in sorted.get_children():
+			var other := child as Node2D
+			if other and other.position.y &lt; 105.0 and absf(other.position.x - shelf.position.x) &lt; 44.0:
+				taken = true
+		if taken:
+			shelf.free()
+			continue
+		sorted.add_child(shelf)
+		_build_path_grid()
+		return
+
+
+## A spike trap on open floor, well away from the doors: nobody should walk
+## into a room and onto spikes.
+func _add_spikes(extra: RandomNumberGenerator) -&gt; void:
+	for attempt in 12:
+		var cell_pos := Vector2i(extra.randi_range(3, GRID.x - 4), extra.randi_range(5, GRID.y - 4))
+		if astar.is_point_solid(cell_pos):
+			continue
+		var at := (Vector2(cell_pos) + Vector2(0.5, 0.5)) * CELL
+		var near_a_door := false
+		for d: Door in doors.get_children():
+			if d.clearance().grow(50.0).has_point(at):
+				near_a_door = true
+		if near_a_door or at.distance_to(SIZE / 2.0) &lt; 40.0:
+			continue
+		var trap: SpikeTrap = SPIKES.instantiate()
+		trap.position = at
+		trap.damage = 6.0 + 2.0 * Run.floor_num
+		trap.start_at = extra.randf_range(0.0, 3.0)
+		floor_layer.add_child(trap)
+		return</code></pre></figure>
+<ul>
+  <li><b>A second random source.</b> The extras use their own <code>RandomNumberGenerator</code>, seeded from the room's seed and the word "extras". They are still the same for the same seed, but drawing from a separate source means adding or changing extras cannot shift what the room's main source decides: the furniture, the enemies and the loot of every seed stayed exactly as they were.</li>
+  <li><b>The path grid doubles as a map of free floor.</b> An obstacle goes on a cell whose eight neighbours are all free. With open floor all round it, it can be walked around on every side, so it can never close a passage or seal a door. That is a local rule that guarantees a global property, and it is far cheaper than placing something and then searching for a route to check. A check still walks from the middle of every room to every door, over 200 doors, to prove it.</li>
+  <li><b>Traps keep away from doors.</b> No trap is placed within 50 pixels of a doorway, so nobody walks into a room and onto spikes.</li>
+</ul>
+<figure class="code"><figcaption><span>objects/spike_trap.gd</span><button class="copy" type="button">Copy</button></figcaption><pre><code class="language-gdscript">class_name SpikeTrap
+extends Area2D
+## A plate in the floor whose spikes come up on a timer. It shows the tips for
+## a moment first (the warning), and hurts the player once each time it is up.
+## It does nothing to enemies: walkers do not know to avoid it.
+
+const DOWN_TIME := 1.7
+const WARN_TIME := 0.6
+const UP_TIME := 0.8
+const KNOCKBACK := 70.0
+
+@export var damage := 8.0
+## Where in its cycle the trap starts, in seconds, so that a room's traps do
+## not all move together. Set before it enters the tree.
+var start_at := 0.0
+
+var _time := 0.0
+var _inside: Hurtbox
+var _has_hit := false
+
+@onready var sprite: Sprite2D = $Sprite2D
+
+
+func _ready() -&gt; void:
+	_time = start_at
+	area_entered.connect(func(area: Area2D) -&gt; void:
+		if area is Hurtbox:
+			_inside = area)
+	area_exited.connect(func(area: Area2D) -&gt; void:
+		if area == _inside:
+			_inside = null)
+
+
+func is_up() -&gt; bool:
+	return fmod(_time, DOWN_TIME + WARN_TIME + UP_TIME) &gt;= DOWN_TIME + WARN_TIME
+
+
+func is_warning() -&gt; bool:
+	var at := fmod(_time, DOWN_TIME + WARN_TIME + UP_TIME)
+	return at &gt;= DOWN_TIME and at &lt; DOWN_TIME + WARN_TIME
+
+
+func _physics_process(delta: float) -&gt; void:
+	var was_up := is_up()
+	_time += delta
+	sprite.frame = 2 if is_up() else 1 if is_warning() else 0
+	if not is_up():
+		_has_hit = false
+		return
+	if not was_up:
+		Sfx.play(&amp;"spikes")
+	if _inside and not _has_hit:
+		_has_hit = true                     # once per rise, however long the player stands there
+		_inside.take_hit(damage, global_position, KNOCKBACK)</code></pre></figure>
+<p>The trap is an <code>Area2D</code> on the floor layer with a three-frame picture: down, tips showing, up. It runs on a clock of its own, with a different starting point per trap so a room's traps do not move together. It hurts the player once per rise, however long they stand there, and never hurts enemies, who do not know to avoid it. The brazier's flame is a <code>CPUParticles2D</code> in the scene: fourteen small squares rising and fading, no picture needed.</p>
+<aside class="lens gamer"><b>Gamer lens</b><p>The warning frame is the point of the trap. A hazard that can be read and timed is a decision (wait, or dash across?); one that cannot is just damage. The same rule made the bosses' attacks draw their shape on the floor first.</p></aside>
+<aside class="lens note"><b>Note</b><p>The tables are now three quarters of their old size. They were the largest things in a room by far and left little floor to fight on. A sprite's <code>scale</code> shrinks the picture; the collider and the node's base had to be shrunk by hand to match, and the check that compares each prop's collider with its painted pixels is what confirmed they did.</p></aside>
 
 <h2 id="mechanics--the-secret-basement">The secret basement</h2>
 <p>One combat room per floor hides a hatch under a crate. Break the crate, step on the hatch, and you are in a dark room holding a relic and a hatch back up.</p>
@@ -5724,7 +6545,7 @@ void fragment() {
 <section class="chapter" id="testing" data-part="Working practices" data-title="Checking the game">
 <div class="eyebrow">Working practices</div>
 <h1>Checking the game</h1>
-<p class="lede">Every phase of this game was checked by a script before it was called done: 543 checks in 15 scenes, run from the command line with no window. They found real bugs that playing would have taken hours to hit, and they are why later phases could change early code without fear.</p>
+<p class="lede">Every phase of this game was checked by a script before it was called done: 582 checks in 16 scenes, run from the command line with no window. They found real bugs that playing would have taken hours to hit, and they are why later phases could change early code without fear.</p>
 <div class="uses"><b>Godot features used</b><span>--headless</span><span>--fixed-fps</span><span>Input.action_press()</span><span>physics_frame</span><span>get_tree().quit()</span><span>viewport screenshots</span></div>
 
 <h2 id="testing--a-check-is-a-scene">A check is a scene</h2>

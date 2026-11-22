@@ -26,6 +26,7 @@ func _make_room(which: String, room_seed: int) -> Room:
 	var room: Room = ROOM.instantiate()
 	room.template = load("res://dungeon/templates/room_template_%s.tscn" % which)
 	room.rng.seed = room_seed
+	room.data = {"type": "start", "mask": 0, "dist": 0}     # a quiet room: the template alone, no extras
 	add_child(room)
 	return room
 

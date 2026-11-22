@@ -15,6 +15,19 @@ var mana_potions := 0
 var kills := 0
 ## The relics held, as keys of Relics.ALL, in the order they were found.
 var relics: Array[StringName] = []
+## The gear worn in this run: slot -> key of Gear.ALL. Empty at the start of
+## every run (but for the outfit chosen on the hero page, which does nothing).
+var gear_worn := {}
+## Gear that already lies somewhere in this run, so nothing is offered twice.
+var gear_seen: Array[StringName] = []
+## Counted during the run and added to the lifetime records when it ends;
+## those records are what unlocks gear.
+var bosses := 0
+var elites := 0
+var coins_collected := 0
+var secrets := 0
+var chests := 0
+var gear_found := 0
 ## True when the seed came from today's date, the same for every player.
 var daily := false
 ## The weapon in hand: a key of Weapons.ALL.
@@ -26,7 +39,14 @@ var continuing := false
 
 
 func _ready() -> void:
-	Events.enemy_died.connect(func(_enemy: Enemy) -> void: kills += 1)
+	Events.enemy_died.connect(func(enemy: Enemy) -> void:
+		kills += 1
+		if enemy.elite:
+			elites += 1)
+	Events.hatch_taken.connect(func(_target: Vector2) -> void:
+		if _secret_floor != floor_num:      # down and back up is one secret
+			_secret_floor = floor_num
+			secrets += 1)
 
 
 func start_new(seed_override := -1) -> void:
@@ -39,8 +59,20 @@ func start_new(seed_override := -1) -> void:
 	mana_potions = 0
 	kills = 0
 	time = 0.0
+	bosses = 0
+	elites = 0
+	coins_collected = 0
+	secrets = 0
+	chests = 0
+	gear_found = 0
+	_secret_floor = 0
 	relics.clear()
 	_offered.clear()
+	gear_seen.clear()
+	gear_worn.clear()
+	for slot: StringName in Save.outfit:    # the chosen look: worn from the start, changes nothing
+		gear_worn[slot] = Save.outfit[slot]
+	Events.gear_changed.emit()
 	set_weapon(Weapons.STARTING)
 	Events.relics_changed.emit()
 	Events.xp_changed.emit(xp, xp_needed(), level)
@@ -55,9 +87,17 @@ func to_data() -> Dictionary:
 	var offered_names: Array[String] = []
 	for id in _offered:
 		offered_names.append(String(id))
+	var seen_names: Array[String] = []
+	for id in gear_seen:
+		seen_names.append(String(id))
+	var worn_names := {}
+	for slot: StringName in gear_worn:
+		worn_names[String(slot)] = String(gear_worn[slot])
 	return {"seed": run_seed, "floor": floor_num, "level": level, "xp": xp, "coins": coins,
 		"health_potions": health_potions, "mana_potions": mana_potions, "kills": kills, "time": time,
-		"daily": daily, "weapon": String(weapon), "relics": relic_names, "offered": offered_names}
+		"daily": daily, "weapon": String(weapon), "relics": relic_names, "offered": offered_names,
+		"gear": worn_names, "gear_seen": seen_names, "bosses": bosses, "elites": elites,
+		"coins_collected": coins_collected, "secrets": secrets, "chests": chests, "gear_found": gear_found}
 
 
 ## Puts a saved run back. Whatever the file says is brought into range, and
@@ -83,6 +123,28 @@ func restore(data: Dictionary) -> void:
 		var id := StringName(str(entry))
 		if Relics.ALL.has(id) and not _offered.has(id):
 			_offered.append(id)
+	bosses = maxi(int(data.get("bosses", 0)), 0)
+	elites = maxi(int(data.get("elites", 0)), 0)
+	coins_collected = maxi(int(data.get("coins_collected", 0)), 0)
+	secrets = maxi(int(data.get("secrets", 0)), 0)
+	chests = maxi(int(data.get("chests", 0)), 0)
+	gear_found = maxi(int(data.get("gear_found", 0)), 0)
+	_secret_floor = 0
+	gear_seen.clear()
+	gear_worn.clear()
+	for entry: Variant in _as_array(data.get("gear_seen")):
+		var id := StringName(str(entry))
+		if Gear.ALL.has(id) and not gear_seen.has(id):
+			gear_seen.append(id)
+	var worn: Variant = data.get("gear")
+	if worn is Dictionary:
+		for key: Variant in worn:
+			var slot := StringName(str(key))
+			var id := StringName(str(worn[key]))
+			# a piece must exist, fit the slot and be unlocked: the file cannot hand out gear
+			if Gear.SLOTS.has(slot) and Gear.ALL.has(id) and Gear.ALL[id]["slot"] == slot and Gear.is_unlocked(id):
+				gear_worn[slot] = id
+	Events.gear_changed.emit()
 	var weapon_id := StringName(str(data.get("weapon", "")))
 	set_weapon(weapon_id if Weapons.ALL.has(weapon_id) else Weapons.STARTING)
 	Events.relics_changed.emit()
@@ -101,7 +163,7 @@ func xp_needed() -> int:
 
 ## Adds XP and levels up as many times as it pays for. Leftover XP carries over.
 func add_xp(amount: int) -> void:
-	xp += amount
+	xp += roundi(amount * mod(&"xp"))
 	while xp >= xp_needed():
 		xp -= xp_needed()
 		level += 1
@@ -114,6 +176,7 @@ func collect(kind: Pickup.Kind, amount: int) -> void:
 	match kind:
 		Pickup.Kind.COIN:
 			coins += amount
+			coins_collected += amount
 		Pickup.Kind.HEALTH_POTION:
 			health_potions += amount
 		Pickup.Kind.MANA_POTION:
@@ -146,6 +209,29 @@ func take_potion(kind: Pickup.Kind) -> bool:
 func set_weapon(id: StringName) -> void:
 	weapon = id
 	Events.weapon_changed.emit(id)
+
+
+# ---------------------------------------------------------------- gear
+
+var _secret_floor := 0                     # the floor whose basement was already counted
+
+
+## Puts a piece on, in place of whatever was in its slot. The old piece is gone.
+func wear_gear(id: StringName) -> void:
+	if not Gear.ALL.has(id):
+		return
+	gear_worn[Gear.ALL[id]["slot"]] = id
+	if not gear_seen.has(id):
+		gear_seen.append(id)
+	if not Gear.is_outfit(id):
+		gear_found += 1
+	Events.gear_gained.emit(id)
+	Events.gear_changed.emit()
+
+
+## The piece worn in a slot, or an empty name.
+func worn(slot: StringName) -> StringName:
+	return gear_worn.get(slot, &"")
 
 
 # ---------------------------------------------------------------- relics

@@ -37,6 +37,10 @@ func _unhandled_input(event: InputEvent) -> void:
 func pause() -> void:
 	get_tree().paused = true
 	info_label.text = "Floor %d    Seed %d    Time %s" % [Run.floor_num, Run.run_seed, Save.time_text(Run.time)]
+	for slot in Gear.SLOTS:
+		var worn := Run.worn(slot)
+		if worn != &"":
+			info_label.text += "\n%s  %s: %s" % [Gear.SLOT_TITLES[slot], Gear.title(worn), Gear.text(worn)]
 	for id in Run.relics:
 		info_label.text += "\n%s: %s" % [Relics.title(id), Relics.text(id)]
 	menu.show()

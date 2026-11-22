@@ -1,12 +1,14 @@
 extends Node
-## Automated check of gear: owning and wearing, what it changes, the save file,
-## the shop offer, the find in a treasure chest, the hero page.
+## Automated check of gear: the table, unlocking by the lifetime records, a run
+## that starts with nothing, finding and buying, what gear changes on the
+## hero, outfits, the hero page, the result screen.
 ## Run: godot --headless --fixed-fps 60 --path . res://tests/gear_check.tscn
 
 const PLAYER := preload("res://actors/player/player.tscn")
 
 var _failures := 0
 var _gained: Array[StringName] = []
+var _clean_records := {}
 
 
 func _ready() -> void:
@@ -24,113 +26,187 @@ func _frames(n: int) -> void:
 		await get_tree().physics_frame
 
 
+## Records as they are before anyone has played.
+func _reset_records() -> void:
+	Save.records = _clean_records.duplicate(true)
+	Save.outfit.clear()
+	Save.newly_unlocked.clear()
+
+
 func _run() -> void:
 	Save.settings_path = "user://check_gear.cfg"
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(Save.settings_path))
+	Save.records_path = "user://check_gear_records.cfg"
+	Save.run_path = "user://check_gear_run.cfg"
+	for key: String in Save.records:
+		var value: Variant = Save.records[key]
+		_clean_records[key] = "" if value is String else false if value is bool else 0.0 if value is float else 0
+	_reset_records()
 	Events.gear_gained.connect(func(id: StringName) -> void: _gained.append(id))
-	await _table_and_ownership()
+	_table()
+	_unlocking()
 	await _on_the_hero()
 	await _in_the_dungeon()
-	await _hero_page()
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(Save.settings_path))
+	await _outfits_and_page()
+	for path: String in [Save.settings_path, Save.records_path, Save.run_path]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	print("\n%d failure(s)" % _failures)
 	get_tree().quit(1 if _failures > 0 else 0)
 
 
-func _table_and_ownership() -> void:
-	var table_ok := true
+func _table() -> void:
+	var rows_ok := true
+	var conditions := {}
+	var doubled := 0
 	for id: StringName in Gear.ALL:
 		var piece: Dictionary = Gear.ALL[id]
-		if not Gear.SLOTS.has(piece["slot"]) or piece["price"] <= 0 or Gear.icon(id) == null \
-				or not (piece.has("mul") or piece.has("add")):
-			table_ok = false
-	_check("every piece has a slot, a price, a picture and an effect", table_ok and Gear.ALL.size() == 8)
+		var unlock: Array = piece["unlock"]
+		var has_effect: bool = piece.has("mul") or piece.has("add")
+		if not Gear.SLOTS.has(piece["slot"]) or Gear.icon(id) == null or not Gear.UNLOCK_TEXTS.has(unlock[0]) \
+				or (piece["colors"] as Array).size() != 2 or has_effect == Gear.is_outfit(id) \
+				or (not Gear.is_outfit(id) and piece["price"] <= 0) or Gear.icon(id).get_size() != Vector2(24, 24):
+			rows_ok = false
+			print("      bad row: %s" % id)
+		var key := "%s %s" % [unlock[0], unlock[1]]
+		if unlock[0] != "start" and conditions.has(key):
+			doubled += 1
+		conditions[key] = true
+	_check("every piece has a slot, a picture, colours and a known unlock condition; gear has an effect and a price, outfits have neither", rows_ok)
+	_check("no two pieces are unlocked by the same deed", doubled == 0, "%d doubled" % doubled)
 	for slot in Gear.SLOTS:
-		_check("the %s slot has at least two pieces to choose from" % slot, Gear.in_slot(slot).size() >= 2)
+		var gear := Gear.in_slot(slot)
+		var locked := gear.filter(func(id: StringName) -> bool: return Gear.ALL[id]["unlock"][0] != "start")
+		_check("%s: 15 unlockable pieces, one to start with, and 5 looks" % slot,
+			locked.size() == 15 and gear.size() == 16 and Gear.in_slot(slot, true).size() == 5,
+			"%d + %d, %d looks" % [locked.size(), gear.size() - locked.size(), Gear.in_slot(slot, true).size()])
+	var keys_ok := true
+	for id: StringName in Gear.ALL:
+		for kind: String in ["mul", "add"]:
+			for key: String in Gear.ALL[id].get(kind, {}):
+				if not ["max_hp", "max_mana", "damage_taken", "mana_regen", "coins", "speed", "slash_damage", "dash_cooldown",
+						"heal_on_kill", "slash_burn_time", "power_slow_time", "xp"].has(key):
+					keys_ok = false
+					print("      %s uses an effect the game does not read: %s" % [id, key])
+	_check("every effect is one the game reads", keys_ok)
+	_check("an unlock condition reads as a sentence", Gear.unlock_text(&"iron_helm") == "Reach floor 2"
+		and Gear.unlock_text(&"leather_cap") == "Always available" and Gear.unlock_text(&"swift_sandals") == "Win a run in under 15 minutes")
 
-	_check("the checks start with no gear", Save.gear_owned.is_empty() and Save.gear_worn.is_empty())
-	_check("with no gear nothing is changed", Run.mod(&"slash_damage") == 1.0 and Run.bonus(&"max_hp") == 0.0)
-	_check("a new piece is owned and goes straight on", Save.own_gear(&"leather_cap")
-		and Save.gear_owned == [&"leather_cap"] and Save.worn(&"head") == &"leather_cap" and _gained == [&"leather_cap"])
-	_check("the same piece cannot be gained twice", not Save.own_gear(&"leather_cap") and Save.gear_owned.size() == 1 and _gained.size() == 1)
-	_check("a name that is not in the table is refused", not Save.own_gear(&"golden_socks") and Save.gear_owned.size() == 1)
-	Save.own_gear(&"crown")
-	_check("a second piece for a slot is owned but the first stays on", Save.gear_owned.has(&"crown") and Save.worn(&"head") == &"leather_cap")
-	Save.wear(&"head", &"iron_helm")
-	_check("a piece that is not owned cannot be worn", Save.worn(&"head") == &"leather_cap")
-	Save.wear(&"body", &"crown")
-	_check("a piece cannot be worn in the wrong slot", Save.worn(&"body") == &"")
-	Save.wear(&"head", &"crown")
-	_check("wearing the crown raises the coins enemies drop", Save.worn(&"head") == &"crown" and is_equal_approx(Run.mod(&"coins"), 1.25)
-		and Run.bonus(&"max_hp") == 0.0)
-	Save.own_gear(&"duelist_boots")
+
+func _unlocking() -> void:
+	_reset_records()
+	var at_first := Gear.unlocked()
+	_check("a new player has the three starting pieces and nothing else", at_first == [&"leather_cap", &"padded_vest", &"worn_shoes"], str(at_first))
+	Save.records["best_floor"] = 2
+	_check("reaching floor 2 unlocks the Iron Helm", Gear.is_unlocked(&"iron_helm") and not Gear.is_unlocked(&"chainmail"))
+	Save.records["best_floor"] = 5
+	_check("a higher number unlocks everything below it too", Gear.is_unlocked(&"iron_helm") and Gear.is_unlocked(&"chainmail")
+		and Gear.is_unlocked(&"ember_circlet") and Gear.is_unlocked(&"ember_cloak"))
+	_check("a fast win needs a win", not Gear.is_unlocked(&"swift_sandals"))
+	Save.records["fastest_win"] = 16.0 * 60.0
+	_check("and one that is fast enough", not Gear.is_unlocked(&"swift_sandals"))
+	Save.records["fastest_win"] = 14.0 * 60.0
+	_check("under 15 minutes unlocks the sandals, not the 10 minute look", Gear.is_unlocked(&"swift_sandals") and not Gear.is_unlocked(&"beach_sandals"))
+	var everything := _clean_records.duplicate(true)
+	for key: String in ["runs", "wins", "best_floor", "best_level", "kills", "bosses", "elites", "coins", "relics", "secrets", "chests", "gear"]:
+		everything[key] = 100000
+	everything["fastest_win"] = 60.0
+	_check("every piece can be unlocked", Gear.unlocked(everything).size() == Gear.ALL.size(),
+		"%d of %d" % [Gear.unlocked(everything).size(), Gear.ALL.size()])
+
+	# a run feeds the records, and the records unlock
+	_reset_records()
 	Run.start_new(1)
+	Run.floor_num = 2
+	Run.kills = 30
+	Run.bosses = 1
+	Run.chests = 3
+	Run.coins_collected = 120
 	Run.add_relic(&"whetstone")
-	_check("gear and relics multiply together", is_equal_approx(Run.mod(&"slash_damage"), 1.1 * 1.25), "%.3f" % Run.mod(&"slash_damage"))
+	Run.wear_gear(&"leather_cap")
+	Save.record_run(false)
+	_check("the end of a run adds what it did to the lifetime records", Save.records["runs"] == 1 and Save.records["kills"] == 30
+		and Save.records["bosses"] == 1 and Save.records["chests"] == 3 and Save.records["coins"] == 120
+		and Save.records["relics"] == 1 and Save.records["gear"] == 1 and Save.records["best_floor"] == 2)
+	var wanted: Array[StringName] = [&"iron_helm", &"bandana", &"miner_cap", &"cloak", &"thief_jacket", &"brawler_wrap"]
+	var got := Save.newly_unlocked.duplicate()
+	got.sort()
+	wanted.sort()
+	_check("and names exactly the pieces that run unlocked", got == wanted, str(Save.newly_unlocked))
 	Run.start_new(1)
-	_check("a new run keeps the gear and loses the relics", is_equal_approx(Run.mod(&"slash_damage"), 1.1) and Save.gear_owned.size() == 3)
-
-	# the file
-	Save.save_settings()
-	Save.gear_owned.clear()
-	Save.gear_worn.clear()
-	Save._load_settings()
-	_check("gear comes back from the save file", Save.gear_owned == [&"leather_cap", &"crown", &"duelist_boots"]
-		and Save.worn(&"head") == &"crown" and Save.worn(&"feet") == &"duelist_boots" and Save.worn(&"body") == &"")
+	Save.record_run(false)
+	_check("a second run with nothing new names only what two runs unlock", Save.records["runs"] == 2
+		and Save.newly_unlocked == [&"party_hat"], str(Save.newly_unlocked))
 	var file := ConfigFile.new()
-	file.load(Save.settings_path)
-	file.set_value("gear", "owned", ["crown", "golden_socks", 7, "crown"])
-	file.set_value("gear", "worn", {"head": "iron_helm", "body": "crown", "hands": "crown", "feet": "golden_socks"})
-	file.save(Save.settings_path)
-	Save._load_settings()
-	_check("a tampered file gives only what the table knows, and nothing is worn that is not owned or does not fit",
-		Save.gear_owned == [&"crown"] and Save.gear_worn.is_empty(), "%s / %s" % [Save.gear_owned, Save.gear_worn])
-	file.set_value("gear", "owned", "everything")
-	file.set_value("gear", "worn", 3)
-	file.save(Save.settings_path)
-	Save._load_settings()
-	_check("gear entries of the wrong type are ignored", Save.gear_owned.is_empty() and Save.gear_worn.is_empty())
-	await _frames(1)
+	file.load(Save.records_path)
+	_check("the new records are in the records file", int(file.get_value("records", "bosses", 0)) == 1 and int(file.get_value("records", "coins", 0)) == 120)
+	Save.records = _clean_records.duplicate(true)
+	Save._load_records()
+	_check("and come back from it, unlocks included", Save.records["chests"] == 3 and Gear.is_unlocked(&"thief_jacket"))
+
+
+func _dye(material_of_part: ShaderMaterial) -> float:
+	var value: Variant = material_of_part.get_shader_parameter(&"dye")
+	return float(value) if value != null else 0.0
 
 
 func _on_the_hero() -> void:
-	Save.gear_owned.clear()
-	Save.gear_worn.clear()
+	_reset_records()
 	Run.start_new(1)
-	var bare: Player = PLAYER.instantiate()
-	add_child(bare)
+	_check("a run starts with nothing on", Run.gear_worn.is_empty() and Run.gear_found == 0)
+	var hero: Player = PLAYER.instantiate()
+	add_child(hero)
 	await _frames(2)
-	var base_hp := bare.health.max_hp
-	_check("a bare hero wears no hat", bare.sprite.hat.texture == null)
-	Save.own_gear(&"chainmail")
+	var base_hp := hero.health.max_hp
+	var base_mana := hero.max_mana
+	_check("a bare hero has no hat and no dye", hero.sprite.hat.texture == null and _dye(hero.sprite.materials[&"body"]) == 0.0)
+	_gained.clear()
+	Run.wear_gear(&"padded_vest")
 	await _frames(1)
-	_check("chainmail gained during a run raises maximum health at once", is_equal_approx(bare.health.max_hp, base_hp + 25.0))
-	Save.own_gear(&"wizard_hat")
+	_check("putting on the vest raises maximum health by 10 and heals that much", is_equal_approx(hero.health.max_hp, base_hp + 10.0)
+		and is_equal_approx(hero.health.hp, base_hp + 10.0) and _gained == [&"padded_vest"])
+	_check("and dyes the body layer in the vest's colour", _dye(hero.sprite.materials[&"body"]) == 1.0
+		and hero.sprite.materials[&"body"].get_shader_parameter(&"dye_color") == Gear.dye(&"padded_vest"))
+	hero.health.hp = 50.0
+	Run.wear_gear(&"plate_armor")
 	await _frames(1)
-	_check("a hat gained during a run is on the hero's head", bare.sprite.hat.texture == Gear.icon(&"wizard_hat")
-		and bare.sprite.hat.get_parent() == bare.sprite and bare.sprite.hat.get_index() == bare.sprite.get_child_count() - 1)
-	Save.own_gear(&"leather_cap")           # head is taken: owned, not worn
+	_check("a better body piece replaces it: +45 in place of +10, not on top", is_equal_approx(hero.health.max_hp, base_hp + 45.0)
+		and Run.worn(&"body") == &"plate_armor" and Run.gear_worn.size() == 1 and is_equal_approx(hero.health.hp, 85.0),
+		"%.0f of %.0f" % [hero.health.hp, hero.health.max_hp])
+	Run.wear_gear(&"cloak")
 	await _frames(1)
-	_check("a piece that is not put on changes nothing", is_equal_approx(bare.health.max_hp, base_hp + 25.0)
-		and bare.sprite.hat.texture == Gear.icon(&"wizard_hat"))
-	bare.sprite.play(&"walk_left")
-	var left_x := bare.sprite.hat.position.x
-	bare.sprite.play(&"walk_down")
-	_check("the hat follows the head in the side views", left_x < 0.0 and bare.sprite.hat.position.x == 0.0)
-	bare.queue_free()
-	await _frames(2)
+	_check("swapping to a piece without health takes the bonus away and never kills", is_equal_approx(hero.health.max_hp, base_hp)
+		and hero.health.hp <= hero.health.max_hp and hero.health.hp > 0.0 and is_equal_approx(hero._speed_mod, 1.06))
+	Run.wear_gear(&"sage_hat")
+	await _frames(1)
+	_check("a head piece is the hat on the hero, and the Sage Hat adds 20 mana", hero.sprite.hat.texture == Gear.icon(&"sage_hat")
+		and is_equal_approx(hero.max_mana, base_mana + 20.0))
+	Run.wear_gear(&"mage_slippers")
+	await _frames(1)
+	_check("mana from two pieces adds up", is_equal_approx(hero.max_mana, base_mana + 35.0))
+	Run.wear_gear(&"iron_helm")
+	await _frames(1)
+	_check("changing the hat takes its mana away again", is_equal_approx(hero.max_mana, base_mana + 15.0) and hero.mana <= hero.max_mana
+		and is_equal_approx(hero.hurtbox.damage_scale, 0.92))
+	Run.wear_gear(&"champion_mail")
+	Run.wear_gear(&"duelist_boots")
+	Run.add_relic(&"whetstone")
+	_check("gear from different slots and relics multiply", is_equal_approx(Run.mod(&"slash_damage"), 1.15 * 1.1 * 1.25),
+		"%.3f" % Run.mod(&"slash_damage"))
+	Run.wear_gear(&"scholar_cap")
+	Run.xp = 0
+	Run.level = 1
+	Run.add_xp(40)
+	_check("the Scholar Cap gives 15% more experience", Run.xp == 46, "%d" % Run.xp)
+	_check("pieces worn are counted, three are on", Run.gear_found >= 6 and Run.gear_worn.size() == 3)
+	hero.sprite.play(&"walk_left")
+	var left_x := hero.sprite.hat.position.x
+	hero.sprite.play(&"walk_down")
+	_check("the hat follows the head in the side views", left_x < 0.0 and hero.sprite.hat.position.x == 0.0)
 
-	Save.wear(&"head", &"leather_cap")
-	var dressed: Player = PLAYER.instantiate()
-	add_child(dressed)
-	await _frames(2)
-	_check("a hero who starts a run dressed has the health of everything worn", is_equal_approx(dressed.health.max_hp, base_hp + 35.0)
-		and is_equal_approx(dressed.health.hp, dressed.health.max_hp), "%.0f" % dressed.health.max_hp)
-	Save.own_gear(&"cloak")                 # body is taken
-	Save.wear(&"body", &"cloak")
+	Run.start_new(2)
 	await _frames(1)
-	_check("the cloak makes the hero faster", is_equal_approx(dressed._speed_mod, 1.06))
-	dressed.queue_free()
+	_check("the next run starts bare again: no gear, no bonus, no hat", Run.gear_worn.is_empty() and is_equal_approx(hero.health.max_hp, base_hp)
+		and is_equal_approx(hero.max_mana, base_mana) and hero.sprite.hat.texture == null and Run.mod(&"slash_damage") == 1.0)
+	hero.queue_free()
 	await _frames(2)
 
 
@@ -157,68 +233,50 @@ func _goods(room: Room) -> Array:
 	return goods
 
 
-func _in_the_dungeon() -> void:
-	Save.gear_owned.clear()
-	Save.gear_worn.clear()
-	_gained.clear()
+func _new_game() -> Node2D:
 	Run.next_seed = 12
-	Run.start_new(12)
+	Run.continuing = false
 	var game: Node2D = load("res://game.tscn").instantiate()
 	add_child(game)
 	await _frames(5)
-	var player: Player = game.player
-	player.hurtbox.set_deferred("monitorable", false)      # nothing may kill the tester
+	game.player.hurtbox.set_deferred("monitorable", false)      # nothing may kill the tester
+	return game
 
-	# the shop
+
+func _in_the_dungeon() -> void:
+	_reset_records()
+	_gained.clear()
+	var game := await _new_game()
+	var player: Player = game.player
+
+	# the shop of a new player
 	var shop := _room_of_type(game, "shop")
 	var offers := _gear_items(shop)
 	_check("the shop offers one piece of gear, with its price", offers.size() == 1 and not offers[0].free
 		and offers[0].price == Gear.ALL[offers[0].gear_id]["price"] and offers[0].price_label.visible)
 	var offer := offers[0]
 	var offered := offer.gear_id
+	_check("a new player is only offered a starting piece", Gear.ALL[offered]["unlock"][0] == "start", offered)
 	var goods_before := _goods(shop)
 	Run.coins = 0
 	player.global_position = offer.global_position
 	await _frames(6)
-	_check("too few coins: the gear stays in the shop", is_instance_valid(offer) and Save.gear_owned.is_empty())
+	_check("too few coins: the gear stays in the shop", is_instance_valid(offer) and Run.gear_worn.is_empty())
 	player.global_position = shop.global_position + Vector2(320, 300)
 	await _frames(6)
 	Run.coins = 100
 	player.global_position = offer.global_position
 	await _frames(6)
-	_check("with the coins it is bought, owned, worn and saved", not is_instance_valid(offer) and Save.gear_owned == [offered]
-		and Save.gear_worn.values() == [offered] and Run.coins == 100 - Gear.ALL[offered]["price"] and _gained == [offered])
-	var on_disk := ConfigFile.new()
-	on_disk.load(Save.settings_path)
-	_check("the purchase is on disk before the run is over", (on_disk.get_value("gear", "owned", []) as Array).has(String(offered)))
-	_check("the HUD names the piece and says it is kept", game.get_node("HUD/Hud").toast.text.contains(Gear.title(offered))
-		and game.get_node("HUD/Hud").toast.text.contains("Yours to keep"))
-
-	# the same seed for a player who owns other things: the rest of the shop is the same
-	Run.coins = 0                           # the tester stands where the next shop puts its shelf
-	Run.floor_num = 1
-	game.start_floor()
-	await _frames(4)
-	shop = _room_of_type(game, "shop")
-	var again := _gear_items(shop)
-	_check("the same floor again offers a piece not owned yet", again.size() == 1 and again[0].gear_id != offered,
-		"%d offered" % again.size())
-	_check("what is owned changes nothing else in the shop", _goods(shop) == goods_before)
-	for id: StringName in Gear.ALL:
-		Save.own_gear(id)
-	game.start_floor()
-	await _frames(4)
-	shop = _room_of_type(game, "shop")
-	_check("a player who owns everything is offered no gear, and the shop is otherwise the same",
-		_gear_items(shop).is_empty() and _goods(shop) == goods_before)
+	_check("with the coins it is bought and worn", not is_instance_valid(offer) and Run.gear_worn.values() == [offered]
+		and Run.coins == 100 - Gear.ALL[offered]["price"] and _gained == [offered])
+	var hud: Control = game.get_node("HUD/Hud")
+	_check("the HUD names the piece and what it does", hud.toast.text.contains(Gear.title(offered)) and hud.toast.text.contains(Gear.text(offered)))
+	game.pause_menu.pause()
+	_check("the pause menu lists what is worn and what it does", game.pause_menu.info_label.text.contains(Gear.title(offered))
+		and game.pause_menu.info_label.text.contains(Gear.text(offered)))
+	game.pause_menu.resume()
 
 	# the treasure chest
-	Save.gear_owned.clear()
-	Save.gear_worn.clear()
-	_gained.clear()
-	game.start_floor()
-	await _frames(4)
-	player = game.player
 	var treasure := _room_of_type(game, "treasure")
 	var chest: TreasureChest = null
 	for child in treasure.sorted.get_children():
@@ -228,49 +286,156 @@ func _in_the_dungeon() -> void:
 	chest.hurtbox.take_hit(5.0, chest.global_position + Vector2(0, 20))
 	await _frames(4)
 	var finds := _gear_items(treasure)
-	_check("a treasure chest can hold a piece of gear, free to take", finds.size() == 1 and finds[0].free and not finds[0].price_label.visible)
+	_check("a treasure chest can hold a piece of gear, free to take, and not the one already found",
+		finds.size() == 1 and finds[0].free and not finds[0].price_label.visible and finds[0].gear_id != offered)
+	_check("opening it counts as a treasure chest for the records", Run.chests == 1)
 	if finds.size() == 1:
 		var found := finds[0].gear_id
 		Run.coins = 0
 		player.global_position = finds[0].global_position
 		await _frames(6)
-		_check("walking into it takes it without paying", Save.gear_owned == [found] and Run.coins == 0 and _gained == [found])
+		_check("walking into it puts it on without paying", Run.gear_worn.values().has(found) and Run.coins == 0)
 	var small_with_gear := 0
 	for cell: Vector2i in game.dungeon.rooms:
 		for child in (game.dungeon.rooms[cell] as Room).sorted.get_children():
 			if child is TreasureChest and child.coins_max <= 3 and child.gear_chance > 0.0:
 				small_with_gear += 1
 	_check("the small chests of ordinary rooms hold no gear", small_with_gear == 0)
+	_check("nothing is offered twice in one run", Run.gear_seen.size() == 2)
+	game.queue_free()
+	await _frames(3)
+
+	# the same seed for players who have unlocked different things
+	Save.records["best_floor"] = 5
+	Save.records["kills"] = 1000
+	Save.records["wins"] = 5
+	game = await _new_game()
+	shop = _room_of_type(game, "shop")
+	_check("what is unlocked changes the gear on offer and nothing else in the shop", _gear_items(shop).size() == 1
+		and _goods(shop) == goods_before)
+	var seen := {}
+	for seed_value in 30:
+		Run.gear_seen.clear()
+		var rng := RandomNumberGenerator.new()
+		rng.seed = seed_value
+		seen[Gear.next_find(rng)] = true
+	var only_unlocked := true
+	for id: StringName in seen:
+		if id == &"" or not Gear.is_unlocked(id) or Gear.is_outfit(id):
+			only_unlocked = false
+	_check("only unlocked gear is ever offered, never a look, and more than the starting three", only_unlocked and seen.size() > 3,
+		"%d different pieces" % seen.size())
+	game.queue_free()
+	await _frames(3)
+
+	# continue keeps the gear
+	_reset_records()
+	Save.records["best_floor"] = 3
+	game = await _new_game()
+	Run.wear_gear(&"chainmail")
+	Run.wear_gear(&"leather_cap")
+	await _frames(2)
+	var max_hp: float = game.player.health.max_hp
+	Run.floor_num = 2
+	game.start_floor()
+	await _frames(3)
+	game.queue_free()
+	await _frames(3)
+	Run.start_new(999)
+	Run.continuing = true
+	game = load("res://game.tscn").instantiate()
+	add_child(game)
+	await _frames(5)
+	_check("a continued run wears what it wore, with the same health, counted once", Run.worn(&"body") == &"chainmail"
+		and Run.worn(&"head") == &"leather_cap" and is_equal_approx(game.player.health.max_hp, max_hp)
+		and game.player.sprite.hat.texture == Gear.icon(&"leather_cap"), "%.0f, was %.0f" % [game.player.health.max_hp, max_hp])
+	Run.wear_gear(&"padded_vest")
+	await _frames(1)
+	_check("and swapping after continuing still takes the old bonus off", is_equal_approx(game.player.health.max_hp, max_hp - 15.0))
+	var data := Run.to_data()
+	data["gear"] = {"head": "master_crown", "body": "leather_cap", "hands": "crown", "feet": "golden_socks"}
+	Run.restore(data)
+	_check("a run file cannot hand out locked gear, gear in the wrong slot, or gear that does not exist", Run.gear_worn.is_empty(), str(Run.gear_worn))
+
+	# the result screen
+	Save.records["kills"] = 20
+	Run.kills = 10
+	game._end_run(false)
+	await _frames(2)
+	_check("the result screen names what the run unlocked", game.result_screen.stats_label.text.contains("Unlocked")
+		and game.result_screen.stats_label.text.contains("Red Bandana"), str(Save.newly_unlocked))
 	game.queue_free()
 	await _frames(3)
 
 
-func _hero_page() -> void:
-	Save.gear_owned.clear()
-	Save.gear_worn.clear()
+func _outfits_and_page() -> void:
+	_reset_records()
+	Save.set_outfit(&"head", &"party_hat")
+	_check("a locked look cannot be chosen", Save.outfit.is_empty())
+	Save.records["runs"] = 2
+	Save.set_outfit(&"head", &"party_hat")
+	Save.set_outfit(&"body", &"party_hat")
+	Save.set_outfit(&"head", &"iron_helm")
+	_check("an unlocked look can, in its own slot; real gear cannot be a look", Save.outfit == {&"head": &"party_hat"}, str(Save.outfit))
+	Run.start_new(1)
+	var hero: Player = PLAYER.instantiate()
+	add_child(hero)
+	await _frames(2)
+	_check("the run starts in the chosen look, which changes no number", Run.worn(&"head") == &"party_hat"
+		and hero.sprite.hat.texture == Gear.icon(&"party_hat") and Run.gear_found == 0
+		and Run.mod(&"slash_damage") == 1.0 and Run.mod(&"speed") == 1.0 and Run.bonus(&"max_hp") == 0.0)
+	Run.wear_gear(&"leather_cap")
+	_check("real gear found in the run replaces the look", Run.worn(&"head") == &"leather_cap" and Run.gear_found == 1)
+	hero.queue_free()
+	Save.save_settings()
+	Save.outfit.clear()
+	Save._load_settings()
+	_check("the look is kept in the settings file", Save.outfit == {&"head": &"party_hat"})
+	var file := ConfigFile.new()
+	file.load(Save.settings_path)
+	file.set_value("hero", "outfit", {"head": "halo", "body": "crown", "feet": "golden_socks", "hands": "party_hat"})
+	file.save(Save.settings_path)
+	Save._load_settings()
+	_check("a tampered file cannot choose a locked look, real gear, or a piece that does not exist", Save.outfit.is_empty(), str(Save.outfit))
+	file.set_value("hero", "outfit", "everything")
+	file.save(Save.settings_path)
+	Save._load_settings()
+	_check("an outfit entry of the wrong type is ignored", Save.outfit.is_empty())
+
+	# the hero page
+	_reset_records()
+	Save.records["runs"] = 7
+	Save.records["best_floor"] = 2
 	var page: HomeScreen = load("res://ui/home.tscn").instantiate()
 	add_child(page)
 	page.open()
 	await _frames(2)
-	var head: Button = page._gear_buttons[&"head"]
-	_check("with no gear every slot says Nothing", head.text == "Head: Nothing" and page._gear_count.text.begins_with("Owned 0 of 8"))
+	var head: Button = page._outfit_buttons[&"head"]
+	var body: Button = page._outfit_buttons[&"body"]
+	_check("the page lists all 48 pieces of gear and counts what is unlocked", page._collection.item_count == 48
+		and page._gear_count.text == "Gear 6 of 48   Looks 2 of 15", page._gear_count.text)
+	_check("with no look chosen the slots say Nothing", head.text == "Head look: Nothing")
 	head.pressed.emit()
-	_check("pressing an empty slot with nothing owned changes nothing", Save.worn(&"head") == &"")
-	Save.own_gear(&"leather_cap")
-	Save.own_gear(&"crown")
-	page.open()
-	_check("the page shows what is worn, what it does, and the hat on the hero", head.text == "Head: Leather Cap"
-		and (page._gear_texts[&"head"] as Label).text == "+10 maximum health" and page.preview.hat.texture == Gear.icon(&"leather_cap")
-		and page._gear_count.text.begins_with("Owned 2 of 8"))
+	_check("pressing a slot puts on the next unlocked look, on the preview too", Save.outfit_of(&"head") == &"party_hat"
+		and head.text == "Head look: Party Hat" and page.preview.hat.texture == Gear.icon(&"party_hat"))
 	head.pressed.emit()
-	_check("pressing the slot puts on the next owned piece", Save.worn(&"head") == &"crown" and head.text == "Head: Crown")
-	head.pressed.emit()
-	_check("then nothing", Save.worn(&"head") == &"" and page.preview.hat.texture == null)
-	head.pressed.emit()
-	_check("then the first piece again", Save.worn(&"head") == &"leather_cap")
+	_check("then nothing again, since no other head look is unlocked", Save.outfit_of(&"head") == &"" and page.preview.hat.texture == null)
+	body.pressed.emit()
+	_check("a body look dyes the preview's body", Save.outfit_of(&"body") == &"hero_tunic" and _dye(page.preview.materials[&"body"]) == 1.0)
+	Run.gear_worn = {&"head": &"crown"}
+	page.preview.dress()
+	_check("the preview shows the chosen look, not what the last run wore", page.preview.hat.texture == null)
+	Run.gear_worn.clear()
+	var helm_row := page._collection_ids.find(&"iron_helm")
+	var crown_row := page._collection_ids.find(&"crown")
+	page._show_piece(helm_row)
+	_check("selecting an unlocked piece says what it does and how it was unlocked",
+		page._detail.text.contains("Take 8% less damage") and page._detail.text.contains("Unlocked: Reach floor 2"), page._detail.text)
+	page._show_piece(crown_row)
+	_check("selecting a locked piece says what to do for it", page._detail.text.contains("Locked: Win 1 runs"), page._detail.text)
 	page.close()
-	Save.gear_worn.clear()
+	Save.outfit.clear()
 	Save._load_settings()
-	_check("leaving the page saves what is worn", Save.worn(&"head") == &"leather_cap")
+	_check("leaving the page saves the look", Save.outfit == {&"body": &"hero_tunic"})
 	page.queue_free()
 	await _frames(2)

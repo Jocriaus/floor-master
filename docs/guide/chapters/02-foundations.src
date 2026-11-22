@@ -235,7 +235,7 @@ func _ready() -> void:
   <li>Right-clicking a node gives the jobs you will use most: <b>Attach Script</b>, <b>Change Type</b>, <b>Save Branch as Scene</b> (turn part of a scene into its own file), and <b>Access as Unique Name</b> (so code can find it with `%Name`).</li>
 </ul>
 :::try
-<p>Open `actors/player/player.tscn`, select `Player`, press <kbd>Ctrl</kbd>+<kbd>A</kbd>, add a `Sprite2D`, and drag `icon.svg` from the FileSystem dock onto its <b>Texture</b> field in the Inspector. Then close the scene without saving.</p>
+<p>Open `actors/player/player.tscn`, select `Player`, press <kbd>Ctrl</kbd>+<kbd>A</kbd>, add a `Sprite2D`, and drag `icon.png` from the FileSystem dock onto its <b>Texture</b> field in the Inspector. Then close the scene without saving.</p>
 :::
 
 <h2>4. The Inspector</h2>

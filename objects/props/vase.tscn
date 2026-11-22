@@ -1,0 +1,23 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://objects/breakable.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/props/vase.png" id="2"]
+
+[sub_resource type="RectangleShape2D" id="shape"]
+size = Vector2(14, 10)
+
+[node name="Vase" type="Node2D"]
+script = ExtResource("1")
+base_offset = 10.0
+solid = true
+coin_chance = 0.45
+
+[node name="Sprite2D" type="Sprite2D" parent="."]
+position = Vector2(0, -10)
+texture = ExtResource("2")
+
+[node name="Body" type="StaticBody2D" parent="."]
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Body"]
+position = Vector2(0, -5)
+shape = SubResource("shape")

@@ -11,7 +11,7 @@ const NAMES: Array[StringName] = [
 	&"slash", &"power_slash", &"enemy_hit", &"enemy_die", &"player_hurt", &"player_die",
 	&"pickup_coin", &"pickup_potion", &"drink", &"level_up", &"door_lock", &"door_unlock",
 	&"chest_open", &"buy", &"deny", &"boss_roar", &"boss_slam", &"boss_charge", &"stairs",
-	&"ui_move", &"ui_click", &"victory", &"game_over", &"dash", &"prop_break", &"relic", &"throw",
+	&"ui_move", &"ui_click", &"victory", &"game_over", &"dash", &"prop_break", &"spikes", &"relic", &"throw",
 ]
 const VOICES := 12                 # how many sounds can overlap
 const MIN_GAP_MS := 40             # the same sound again sooner than this is dropped

@@ -240,9 +240,10 @@ slash=[{"type": "mouse", "button": 1}, {"type": "key", "code": 74}, {"type": "jo
 </table>
 
 <h2>The hero page</h2>
-:::shot hero The hero page: Violet colours, a wizard hat, the green cloak and red boots.
-:::src ui/home.gd#_ready,_choose_look,_show_look,_build_gear_rows,_next_piece,_show_gear
-<p>The preview is the same `HeroSprite` node the game uses for the player, inside the UI, so whatever the page shows is what the dungeon will show. The six colour schemes are two numbers each (a hue turn and a saturation) handed to the character's shader. The gear column has one button per slot; pressing it steps through the owned pieces of that slot and "Nothing". How gear works is in <a href="#mechanics">Extra mechanics</a>.</p>
+:::shot hero The hero page: a look chosen for each slot, and the gear collection with what is unlocked so far.
+:::src ui/home.gd#_ready,_choose_look,_show_look,_build_gear_rows,_next_outfit,_show_gear,_show_piece
+<p>The preview is the same `HeroSprite` node the game uses for the player, inside the UI. The six colour schemes are two numbers each (a hue turn and a saturation) handed to the character's shader. The gear column has a look per slot (outfits, which change nothing but the picture) and the collection: an `ItemList` of every piece of gear, greyed while locked. Selecting a piece shows what it does and what unlocks it. How gear works is in <a href="#mechanics">Extra mechanics</a>.</p>
+<p>`ItemList` was chosen over a column of labels because it scrolls, takes an icon per row and can be walked with the keyboard and a controller without any code.</p>
 
 <h2>Exporting a build</h2>
 :::editor dialog_export The export dialog with this project's Windows preset.
@@ -252,7 +253,8 @@ slash=[{"type": "mouse", "button": 1}, {"type": "key", "code": 74}, {"type": "jo
   <li>Export Project, or from a terminal: `godot --headless --path . --export-release "Windows Desktop" build/FloorMaster.exe`.</li>
 </ol>
 <p>The preset excludes `tests/*` and `tools/*` and embeds the data in the executable, so the build is one file of about 105 MB, most of it the engine.</p>
-<p>The game's version is one project setting, Application → Config → Version (`1.1.0`). The title screen reads it with `ProjectSettings.get_setting("application/config/version")` and shows it in the corner, so the number on screen can never disagree with the build. The export preset repeats it as the file and product version that Windows shows in the file's properties.</p>
+<p>The icon is `icon.png` in the project folder, set under Application → Config → Icon. It is a 32 × 32 pixel drawing of a sword, enlarged to 256 × 256 without smoothing, made by `tools/aseprite/make_props.lua`. The running game uses it for its window and taskbar button. The `.exe` file gets it from the export preset: "Modify Resources" is switched on and the preset's icon is `icon.ico`, the same drawing saved in six sizes from 16 to 256 pixels, which is the format Windows wants.</p>
+<p>The game's version is one project setting, Application → Config → Version (`1.2.0`). The title screen reads it with `ProjectSettings.get_setting("application/config/version")` and shows it in the corner, so the number on screen can never disagree with the build. The export preset repeats it as the file and product version that Windows shows in the file's properties.</p>
 :::note
 <p>Before exporting a build to keep, run the checks. Every check in `tests/` passed on the build this manual describes; the commands are in <a href="#testing">Checking the game</a>.</p>
 :::

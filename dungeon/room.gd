@@ -28,6 +28,14 @@ const SHOP_ITEM := preload("res://objects/shop_item.tscn")
 const STAIRS := preload("res://objects/stairs.tscn")
 const RELIC := preload("res://objects/relic_pickup.tscn")
 const CRATE := preload("res://objects/props/crate.tscn")
+## What a fight room may get on top of its template: things in the way, a
+## shelf against the back wall, bones on the floor, and spike traps.
+const OBSTACLES: Array[PackedScene] = [preload("res://objects/props/vase.tscn"), preload("res://objects/props/vase.tscn"),
+	preload("res://objects/props/rubble.tscn"), preload("res://objects/props/brazier.tscn")]
+const BOOKSHELF := preload("res://objects/props/bookshelf.tscn")
+const BONES := preload("res://objects/decor/bones.tscn")
+const SPIKES := preload("res://objects/spike_trap.tscn")
+const SPIKES_FROM_FLOOR := 2            # the first floor has no traps
 const BASEMENT_TINT := Color(0.55, 0.55, 0.72)
 const SHOP_SPOTS: Array[Vector2] = [Vector2(180, 200), Vector2(250, 200), Vector2(320, 200), Vector2(390, 200), Vector2(460, 200)]
 
@@ -83,6 +91,7 @@ func _ready() -> void:
 	if template:
 		_fill_from_template()
 	_build_path_grid()
+	_add_extras()
 	_add_special_contents()
 	trigger.body_entered.connect(_on_trigger_body_entered)
 
@@ -173,10 +182,10 @@ func _add_special_contents() -> void:
 			weapon.weapon_id = Weapons.FOR_SALE[rng.randi() % Weapons.FOR_SALE.size()]
 			weapon.position = _free_spot(SHOP_SPOTS[3])
 			sorted.add_child(weapon)
-			# and one piece of gear the player does not own yet, if any is left.
-			# Rolled last: what is owned differs between players, and must not
-			# change anything else a seed decides
-			var gear_id := Gear.next_unowned(rng)
+			# and one piece of gear the player has unlocked, if any is left.
+			# Rolled last: what is unlocked differs between players, and must
+			# not change anything else a seed decides
+			var gear_id := Gear.next_find(rng)
 			if gear_id != &"":
 				_add_gear(gear_id, _free_spot(SHOP_SPOTS[4]), false)
 
@@ -250,8 +259,10 @@ func _on_chest_opened(chest: TreasureChest) -> void:
 		_add_pickup.call_deferred(HEALTH_POTION, chest.position + Vector2(-34, 4), 1)
 	if rng.randf() < chest.mana_potion_chance:
 		_add_pickup.call_deferred(MANA_POTION, chest.position + Vector2(34, 4), 1)
+	if chest.gear_chance > 0.0:
+		Run.chests += 1                     # the treasure chests, not the small ones, count for the records
 	if chest.gear_chance > 0.0 and rng.randf() < chest.gear_chance:
-		var gear_id := Gear.next_unowned(rng)
+		var gear_id := Gear.next_find(rng)
 		if gear_id != &"":
 			_add_gear.call_deferred(gear_id, chest.position + Vector2(0, 44), true)
 
@@ -364,6 +375,7 @@ func _on_enemy_died(enemy: Enemy) -> void:
 	_drop_loot.call_deferred(enemy.position, enemy.stats, enemy.elite)
 	_wake_the_last_ones()
 	if enemy == _boss:
+		Run.bosses += 1
 		var relic_id := Run.next_relic(rng)     # every boss leaves a relic
 		if relic_id != &"":
 			_add_relic.call_deferred(relic_id, enemy.position.clamp(FLOOR_RECT.position, FLOOR_RECT.end) + Vector2(0, 24))
@@ -435,6 +447,99 @@ func _add_front_piece(region: Rect2) -> Sprite2D:
 	piece.position = region.position
 	front_walls.add_child(piece)
 	return piece
+
+
+## More to walk around, added to fight rooms after the template is in.
+## These use a random source of their own, so adding or changing extras never
+## changes what the room's main source decides (furniture, enemies, loot).
+func _add_extras() -> void:
+	if data["type"] != "combat":
+		return
+	var extra := RandomNumberGenerator.new()
+	extra.seed = hash([rng.seed, "extras"])
+	if extra.randf() < 0.7:
+		_add_bookshelf(extra)
+	for i in extra.randi_range(1, 3):
+		_add_obstacle(OBSTACLES[extra.randi() % OBSTACLES.size()], extra)
+	for i in extra.randi_range(0, 2):
+		var bones: Prop = BONES.instantiate()
+		bones.position = Vector2(extra.randf_range(60, 580), extra.randf_range(100, 310))
+		bones.rotation = extra.randf_range(-0.6, 0.6)
+		floor_layer.add_child(bones)
+	if Run.floor_num >= SPIKES_FROM_FLOOR:
+		for i in extra.randi_range(0, 2) + (1 if Run.floor_num >= 4 else 0):
+			_add_spikes(extra)
+
+
+## A solid thing on a free cell whose eight neighbours are free too: with open
+## floor all round it, it can never close a passage or seal a door.
+func _add_obstacle(scene: PackedScene, extra: RandomNumberGenerator) -> void:
+	for attempt in 12:
+		var cell_pos := Vector2i(extra.randi_range(2, GRID.x - 3), extra.randi_range(4, GRID.y - 3))
+		if not _open_around(cell_pos):
+			continue
+		var prop: Prop = scene.instantiate()
+		prop.position = (Vector2(cell_pos) + Vector2(0.5, 0.8)) * CELL
+		if _blocks_a_doorway(prop):
+			prop.free()
+			continue
+		if prop is Breakable:
+			(prop as Breakable).broken.connect(_on_prop_broken)
+		sorted.add_child(prop)
+		astar.set_point_solid(cell_pos)            # the next extra must keep clear of this one
+		return
+
+
+func _open_around(cell_pos: Vector2i) -> bool:
+	for x in range(cell_pos.x - 1, cell_pos.x + 2):
+		for y in range(cell_pos.y - 1, cell_pos.y + 2):
+			if not astar.is_in_boundsv(Vector2i(x, y)) or astar.is_point_solid(Vector2i(x, y)):
+				return false
+	return true
+
+
+## A bookshelf stands against the back wall, where nothing else is and no
+## door is near.
+func _add_bookshelf(extra: RandomNumberGenerator) -> void:
+	for attempt in 8:
+		var shelf: Prop = BOOKSHELF.instantiate()
+		shelf.position = Vector2(extra.randf_range(50, 590), 80)
+		var taken := _blocks_a_doorway(shelf)
+		for d: Door in doors.get_children():
+			if d.bit == DungeonGenerator.NORTH and absf(d.gap.get_center().x - shelf.position.x) < 60.0:
+				taken = true                       # also clear of a walled-up north door: its arch is drawn there
+		for child in sorted.get_children():
+			var other := child as Node2D
+			if other and other.position.y < 105.0 and absf(other.position.x - shelf.position.x) < 44.0:
+				taken = true
+		if taken:
+			shelf.free()
+			continue
+		sorted.add_child(shelf)
+		_build_path_grid()
+		return
+
+
+## A spike trap on open floor, well away from the doors: nobody should walk
+## into a room and onto spikes.
+func _add_spikes(extra: RandomNumberGenerator) -> void:
+	for attempt in 12:
+		var cell_pos := Vector2i(extra.randi_range(3, GRID.x - 4), extra.randi_range(5, GRID.y - 4))
+		if astar.is_point_solid(cell_pos):
+			continue
+		var at := (Vector2(cell_pos) + Vector2(0.5, 0.5)) * CELL
+		var near_a_door := false
+		for d: Door in doors.get_children():
+			if d.clearance().grow(50.0).has_point(at):
+				near_a_door = true
+		if near_a_door or at.distance_to(SIZE / 2.0) < 40.0:
+			continue
+		var trap: SpikeTrap = SPIKES.instantiate()
+		trap.position = at
+		trap.damage = 6.0 + 2.0 * Run.floor_num
+		trap.start_at = extra.randf_range(0.0, 3.0)
+		floor_layer.add_child(trap)
+		return
 
 
 ## Instantiates the template, replaces each prop spawn point with one of its

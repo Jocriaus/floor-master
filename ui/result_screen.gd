@@ -40,6 +40,12 @@ func open(won: bool, new_best: bool) -> void:
 	])
 	if Run.daily:
 		lines.append("Best daily today   %s" % Save.daily_text())
+	if not Save.newly_unlocked.is_empty():
+		var names := PackedStringArray()
+		for id in Save.newly_unlocked:
+			names.append(Gear.title(id))
+		lines.append("")
+		lines.append("Unlocked   %s" % ", ".join(names))
 	stats_label.text = "\n".join(lines)
 	show()
 	new_run_button.grab_focus()

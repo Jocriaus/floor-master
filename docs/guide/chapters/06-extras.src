@@ -28,25 +28,41 @@
   </tbody>
 </table>
 
-<h2>Gear: what you keep</h2>
-:::shot gear_shop A shop on floor 1. The fifth item is a piece of gear the player does not own yet.
-<p>A relic lasts one run. A piece of gear is owned for good: bought in a shop for coins, or found in a treasure room's chest (about one chest in three holds one). There are three slots, head, body and feet, and one piece can be worn in each. Gear is chosen on the hero page and a new piece goes straight on if its slot is bare.</p>
+<h2>Gear: found in a run, unlocked for good</h2>
+:::shot gear_shop A shop on floor 1. The fifth item is a piece of gear. The hero already wears a hat, a cloak and boots found earlier.
+<p>The hero has three slots: head, body and feet. Every run starts with all three empty. Gear is found in treasure chests (every second chest holds a piece) and sold in shops, is put on the moment it is taken, replaces whatever was in that slot, and is gone when the run ends. Each piece improves one number: health, mana, damage, speed, the dash, coins, experience, or an effect on a hit.</p>
+<p>What lasts between runs is <i>which</i> gear can turn up. There are 48 pieces, 16 per slot. One per slot is available from the start; the other 45 are each unlocked by something the player achieves: reaching a floor, beating a number of bosses, opening chests, finding secrets, winning quickly. Another 15 pieces, five per slot, are outfits: they change nothing but the look, are unlocked the same way, and are chosen on the hero page to be worn from the start of a run.</p>
 :::src items/gear.gd
-<p>The table has the same shape as the relic table and uses the same effect names, and that is the whole integration: `Run.mod()` and `Run.bonus()` start from the worn gear and then go through the relics, so the player, the room and everything else that already asked those two functions gets gear for free.</p>
-:::src autoload/run.gd#mod,bonus
-:::src autoload/save.gd#own_gear,wear,worn,_load_gear
+<h3>Unlocking without storing anything</h3>
+:::src items/gear.gd#unlock_text,is_unlocked,unlocked,next_find
+<p>No list of unlocked gear is saved anywhere. A piece is unlocked exactly when the lifetime records satisfy its condition, so the question is answered by a function of the records each time it is asked. There is nothing to keep in step, nothing to migrate when a condition is rebalanced, and an edited save file cannot contain an unlock that the records do not justify.</p>
+:::src autoload/save.gd#record_run
+<p>The records grew for this: bosses, elites, coins, relics, secrets, treasure chests and gear worn are counted during a run (in `Run`) and added to the lifetime totals when the run ends. "What did this run unlock" is then the difference between the set of unlocked pieces before and after adding, which the result screen lists.</p>
+:::backend
+<p>This is a derived value instead of stored state: unlocked = f(records). The same choice as computing a user's badge from their activity instead of writing a badge row. It costs a loop over 63 rows when asked; it saves every bug where the stored copy and the source disagree.</p>
+:::
+<h3>Wearing it</h3>
+:::src autoload/run.gd#wear_gear,worn,mod,bonus
+<p>The table has the same shape as the relic table and uses the same effect names, so `Run.mod()` and `Run.bonus()` start from the worn gear and then go through the relics, and everything that already asked those two functions gets gear for free. Maximum health and mana need one more step, because a piece can be replaced: the player remembers how much of its maximum came from gear, and on a change moves the maximum by the difference.</p>
+:::src actors/player/player.gd#_on_gear_changed
 <ul>
-  <li><b>Owning writes the file at once.</b> Gear bought on floor 2 must still be there if the run is never finished, so `own_gear` saves immediately instead of waiting for the result screen.</li>
-  <li><b>The shop rolls its gear last.</b> Which piece is offered depends on what this player owns, and that differs from player to player. Rolled last, it cannot change anything else the seed decides, so two players with the same seed still get the same potions, weapon and enemies. A check builds the same shop for a player with no gear, some gear and all gear, and compares everything else.</li>
+  <li><b>The shop rolls its gear last.</b> Which pieces a player has unlocked differs from player to player. Rolled last, the gear on offer cannot change anything else the seed decides, so two players with the same seed still get the same potions, weapon and enemies. A check builds the same shop for a new player and for one with a lot unlocked and compares everything else.</li>
+  <li><b>Nothing is offered twice in a run.</b> `Run.gear_seen` holds every piece that already lies somewhere.</li>
   <li><b>For sale and found are one scene.</b> The piece that jumps out of a chest is a `ShopItem` with `free = true` and its price tag hidden.</li>
-  <li><b>The file is not trusted.</b> Only names the table knows are loaded, and a piece can only be worn if it is owned and belongs in that slot. Typing `crown` into the save file by hand does give you a crown; typing `golden_socks` gives you nothing and breaks nothing.</li>
+  <li><b>Files are not trusted.</b> A continued run may only wear pieces that exist, fit their slot and are unlocked; a chosen outfit must be an unlocked outfit. Typing `master_crown` into the run file by hand gives you nothing.</li>
 </ul>
+<h3>The pictures</h3>
+:::src tools/aseprite/make_gear.lua
+<p>All 63 pictures are drawn by one Aseprite script from twelve small pixel maps (cap, helm, pointed hat, crown, hood, band, horned helm, top hat, shirt, cloak, armour, boot, greave). The script does not have its own list of gear: it reads `items/gear.gd` and takes each piece's name, shape and two colours from its row, so the table stays the only place a piece is described. It writes an `.aseprite` file per piece to edit by hand, and the `.png` the game loads.</p>
 :::gamer
-<p>This is the "meta progression" of a roguelite: something small that a lost run still leaves you with. The numbers are kept low on purpose (6% speed, 10 health) so gear changes how a run feels without deciding it. Note that it also applies in the daily run, so daily results are only strictly comparable between players with the same gear.</p>
+<p>This is the "meta progression" of a roguelite done as a widening pool: a lost run still counts towards something, but no run starts stronger than the first one did. What grows is what a chest might hold. The early conditions are met within a run or two on purpose, so the collection starts moving at once; the last ones (five wins, 800 enemies) are for people who keep playing.</p>
+:::
+:::try
+<p>Add a piece: copy a row of `items/gear.gd`, give it a new name such as `&"jester_cap"`, a shape, two colours, an effect and an unlock like `["runs", 4]`. Run `tools\aseprite\build_art.bat` with the path to Aseprite to draw its picture, then play: after four runs it can turn up in chests and shops, shows on the hero, and is listed on the hero page, with no other change.</p>
 :::
 
 <h2>The hero in three layers</h2>
-<p>For gear to show, the hero's picture had to stop being one picture. Each of the 13 sprite sheets is cut into three: head, body and feet, in `assets/player/parts/`. Laid over each other they give the original back exactly; separately, each can be recoloured or redrawn without touching the others.</p>
+<p>For gear to show on the hero, the hero's picture had to stop being one picture. Each of the 13 sprite sheets is cut into three: head, body and feet, in `assets/player/parts/`. Laid over each other they give the original back exactly; separately, each can be recoloured or redrawn without touching the others.</p>
 :::src tools/split_player_parts.py
 <p>The cut is made by colour, not by a straight line, because the head bobs and the hair hangs down beside the body in the side views. Hair colours are always head, shirt colours always body, shoe colours below the shirt are feet, and skin goes by height: face above the first shirt row, hands below it. Outline pixels join whichever part they touch. A check lays the three parts back together and compares every pixel with the original, and fails if any pixel is in two parts.</p>
 :::src actors/player/hero_sprite.gd
@@ -60,19 +76,33 @@
 <table>
   <thead><tr><th>How to show equipment on a character</th><th>Fits</th><th>Notes</th></tr></thead>
   <tbody>
-    <tr class="chosen"><td>Layers cut from the base art, dyed by a shader (chosen)</td><td>Many pieces, little art</td><td>A new piece is a row in the table and a colour; shapes do not change</td></tr>
+    <tr class="chosen"><td>Layers cut from the base art, dyed by a shader (chosen)</td><td>Many pieces, little art: 32 body and feet pieces and 10 outfits need no drawing on the hero at all</td><td>A new piece is a row in the table and a colour; shapes do not change</td></tr>
     <tr class="chosen"><td>An extra sprite on top (the hats)</td><td>Pieces with a shape of their own that sits still on the body</td><td>One small picture per piece; must be placed per view</td></tr>
     <tr><td>A full sprite sheet per piece and layer</td><td>Pieces that change the silhouette in every frame</td><td>Best looking; 13 sheets to draw for every piece</td></tr>
     <tr><td>Palette swap with a lookup texture</td><td>Art drawn with a fixed palette</td><td>Exact control of every colour; needs art made for it</td></tr>
   </tbody>
 </table>
-:::try
-<p>Add a piece: in `items/gear.gd` add `&"snow_boots": {"slot": &"feet", "title": "Snow Boots", "text": "Move 4% faster", "price": 25, "dye": Color(0.8, 0.9, 1.0), "mul": {"speed": 1.04}}`, put any 24 × 24 picture at `assets/gear/snow_boots.png`, and run the game. It will turn up in shops and chests, save, show on the hero page and whiten the hero's shoes, with no other change.</p>
-:::
-
 <h2>Breakable props</h2>
 :::src objects/breakable.gd
 <p>`Breakable` extends `Prop` and adds a hurtbox on the enemy layer, built in code from the prop's own collision rectangle. Whatever hurts enemies now breaks barrels and crates, with no change to the weapon. When one breaks, the room rebuilds its path grid so enemies can walk through the gap. The debris is a `CPUParticles2D`: a node that throws many small squares with a velocity, a spread and gravity.</p>
+
+<h2>More in the way: extras, and a spike trap</h2>
+:::shot props A fight room on floor 4 with its extras: vases, bones on the floor, and two spike traps.
+<p>The room templates came from the Unity prototype and say where furniture <i>may</i> stand. On top of them, every fight room now adds things of its own: one to three obstacles (vases that break, rubble, a brazier with a flame), sometimes a bookshelf against the back wall, bones on the floor, and from the second floor on, spike traps.</p>
+:::src dungeon/room.gd#_add_extras,_add_obstacle,_open_around,_add_bookshelf,_add_spikes
+<ul>
+  <li><b>A second random source.</b> The extras use their own `RandomNumberGenerator`, seeded from the room's seed and the word "extras". They are still the same for the same seed, but drawing from a separate source means adding or changing extras cannot shift what the room's main source decides: the furniture, the enemies and the loot of every seed stayed exactly as they were.</li>
+  <li><b>The path grid doubles as a map of free floor.</b> An obstacle goes on a cell whose eight neighbours are all free. With open floor all round it, it can be walked around on every side, so it can never close a passage or seal a door. That is a local rule that guarantees a global property, and it is far cheaper than placing something and then searching for a route to check. A check still walks from the middle of every room to every door, over 200 doors, to prove it.</li>
+  <li><b>Traps keep away from doors.</b> No trap is placed within 50 pixels of a doorway, so nobody walks into a room and onto spikes.</li>
+</ul>
+:::src objects/spike_trap.gd
+<p>The trap is an `Area2D` on the floor layer with a three-frame picture: down, tips showing, up. It runs on a clock of its own, with a different starting point per trap so a room's traps do not move together. It hurts the player once per rise, however long they stand there, and never hurts enemies, who do not know to avoid it. The brazier's flame is a `CPUParticles2D` in the scene: fourteen small squares rising and fading, no picture needed.</p>
+:::gamer
+<p>The warning frame is the point of the trap. A hazard that can be read and timed is a decision (wait, or dash across?); one that cannot is just damage. The same rule made the bosses' attacks draw their shape on the floor first.</p>
+:::
+:::note
+<p>The tables are now three quarters of their old size. They were the largest things in a room by far and left little floor to fight on. A sprite's `scale` shrinks the picture; the collider and the node's base had to be shrunk by hand to match, and the check that compares each prop's collider with its painted pixels is what confirmed they did.</p>
+:::
 
 <h2>The secret basement</h2>
 <p>One combat room per floor hides a hatch under a crate. Break the crate, step on the hatch, and you are in a dark room holding a relic and a hatch back up.</p>

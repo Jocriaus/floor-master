@@ -12,8 +12,8 @@ const OPENED_TINT := Color(0.45, 0.45, 0.5)
 ## How many separate coin pickups the coins are split into.
 @export var coin_piles := 4
 @export_range(0.0, 1.0) var health_potion_chance := 1.0
-## How often a piece of gear the player does not own yet comes out as well.
-@export_range(0.0, 1.0) var gear_chance := 0.35
+## How often a piece of unlocked gear comes out as well.
+@export_range(0.0, 1.0) var gear_chance := 0.5
 @export_range(0.0, 1.0) var mana_potion_chance := 0.5
 
 var is_open := false

@@ -5,23 +5,25 @@
 [ext_resource type="Texture2D" path="res://assets/props/table_nakatumba2_paa.png" id="3_q0d05"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_gwh7j"]
-size = Vector2(47, 163)
+size = Vector2(35, 122)
 
 [node name="TableNakatumba2" type="Node2D" unique_id=1106022897]
 script = ExtResource("1_d0tde")
-base_offset = 80.0
+base_offset = 60.0
 solid = true
 
 [node name="TableNakatumba2" type="Sprite2D" parent="." unique_id=150653631]
-position = Vector2(0, -80)
+position = Vector2(0, -60)
+scale = Vector2(0.75, 0.75)
 texture = ExtResource("2_p4wtk")
 
 [node name="TableNakatumba2Paa" type="Sprite2D" parent="." unique_id=1465039797]
-position = Vector2(0, -80)
+position = Vector2(0, -60)
+scale = Vector2(0.75, 0.75)
 texture = ExtResource("3_q0d05")
 
 [node name="Body" type="StaticBody2D" parent="." unique_id=877160476]
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Body" unique_id=195966094]
-position = Vector2(0, -81.5)
+position = Vector2(0, -61)
 shape = SubResource("RectangleShape2D_gwh7j")
