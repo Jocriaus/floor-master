@@ -220,13 +220,13 @@ dungeon/               generator, builder, room, door, spawn points, enemy pools
 objects/               props, pickups, chest, shop item, stairs, relic, fire patch
 items/                 relics.gd, weapons.gd, gear.gd and spells.gd: the four data tables
 ui/                    HUD, minimap, title, hero page, pause, settings, result screen, theme
-assets/                images, fonts
+assets/                images (classic, plus enemies_new/ and props_new/ for the new style), fonts
 audio/                 sound effects and music
 art/                   Aseprite source files (not loaded by the game)
-tools/                 one-off scripts that built scenes, frames, placeholder art and sound
+tools/                 scripts that built scenes, frames, art and sound; tools/style/ draws the new art style
 icon.png               the game's icon, drawn by tools/aseprite/make_props.lua
 tests/                 the automated checks and screenshot scenes
-docs/                  the Unity reference files and this guide</code></pre></figure>
+docs/                  this guide, the art style sheets (design/), the plan, the Unity reference files</code></pre></figure>
 <aside class="lens backend"><b>Backend lens</b><p>If you come from web backends, map it like this: a <b>scene</b> is a class with a visual editor, a <b>node</b> is a component, a <b>signal</b> is an in-process event, an <b>autoload</b> is a singleton service, a <b>Resource</b> is a typed config object, and <b><code>_physics_process</code></b> is a handler called 60 times a second. The <a href="#mental-model">next chapters</a> make each of these precise.</p></aside>
 <aside class="lens gamer"><b>Gamer lens</b><p>If you play roguelites, you already know the design: room-by-room combat with locked doors, a map that reveals as you go, a shop and a secret per floor, relics that stack, a boss that telegraphs. This manual is about how each of those familiar things is put together.</p></aside>
 
