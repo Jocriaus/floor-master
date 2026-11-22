@@ -37,6 +37,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func pause() -> void:
 	get_tree().paused = true
 	info_label.text = "Floor %d    Seed %d    Time %s" % [Run.floor_num, Run.run_seed, Save.time_text(Run.time)]
+	info_label.text += "\nMana attack  %s: %s" % [Spells.title(Run.spell), Spells.text(Run.spell)]
 	for slot in Gear.SLOTS:
 		var worn := Run.worn(slot)
 		if worn != &"":

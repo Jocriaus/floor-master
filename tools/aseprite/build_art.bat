@@ -27,6 +27,7 @@ if not "%~2"=="export-only" (
   "%ASE%" -b --script-param root=%ROOT% --script tools\aseprite\make_gear.lua
   "%ASE%" -b --script-param root=%ROOT% --script tools\aseprite\make_props.lua
   "%ASE%" -b --script-param root=%ROOT% --script tools\aseprite\make_demon_king.lua
+  "%ASE%" -b --script-param root=%ROOT% --script tools\aseprite\make_spells.lua
 )
 
 for %%W in (sword dagger spear greataxe) do (

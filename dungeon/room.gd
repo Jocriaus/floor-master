@@ -42,7 +42,7 @@ const BONES := preload("res://objects/decor/bones.tscn")
 const SPIKES := preload("res://objects/spike_trap.tscn")
 const SPIKES_FROM_FLOOR := 2            # the first floor has no traps
 const BASEMENT_TINT := Color(0.55, 0.55, 0.72)
-const SHOP_SPOTS: Array[Vector2] = [Vector2(180, 200), Vector2(250, 200), Vector2(320, 200), Vector2(390, 200), Vector2(460, 200)]
+const SHOP_SPOTS: Array[Vector2] = [Vector2(170, 200), Vector2(230, 200), Vector2(290, 200), Vector2(350, 200), Vector2(410, 200), Vector2(470, 200)]
 
 ## Background variants (the three Closed Room images). One is picked per room.
 @export var backgrounds: Array[Texture2D] = []
@@ -196,6 +196,15 @@ func _add_special_contents() -> void:
 			weapon.weapon_id = Weapons.FOR_SALE[rng.randi() % Weapons.FOR_SALE.size()]
 			weapon.position = _free_spot(SHOP_SPOTS[3])
 			sorted.add_child(weapon)
+			# a spell scroll, from a random source of its own: adding it must
+			# not shift what the seed decided before spells existed
+			var scrolls := RandomNumberGenerator.new()
+			scrolls.seed = hash([rng.seed, "spell"])
+			var scroll: ShopItem = SHOP_ITEM.instantiate()
+			scroll.kind = ShopItem.Kind.SPELL
+			scroll.spell_id = Spells.for_sale()[scrolls.randi() % Spells.for_sale().size()]
+			scroll.position = _free_spot(SHOP_SPOTS[5])
+			sorted.add_child(scroll)
 			# and one piece of gear the player has unlocked, if any is left.
 			# Rolled last: what is unlocked differs between players, and must
 			# not change anything else a seed decides

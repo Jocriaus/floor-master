@@ -1,7 +1,6 @@
 [gd_scene format=3 uid="uid://dq2jd8rvod1o5"]
 
 [ext_resource type="Script" uid="uid://buvpvxtek8y0l" path="res://game.gd" id="1"]
-[ext_resource type="PackedScene" path="res://actors/enemies/demon_king.tscn" id="demon_king"]
 [ext_resource type="Script" uid="uid://b37e021ca32io" path="res://dungeon/dungeon_builder.gd" id="2"]
 [ext_resource type="PackedScene" path="res://actors/player/player.tscn" id="3"]
 [ext_resource type="Script" uid="uid://bicmwthxxupd5" path="res://ui/minimap.gd" id="4"]
@@ -21,6 +20,7 @@
 [ext_resource type="PackedScene" path="res://actors/enemies/ember_skull.tscn" id="18"]
 [ext_resource type="PackedScene" path="res://actors/enemies/floor_master.tscn" id="19"]
 [ext_resource type="Script" uid="uid://dp50h61ls1y80" path="res://ui/damage_numbers.gd" id="20"]
+[ext_resource type="PackedScene" path="res://actors/enemies/demon_king.tscn" id="demon_king"]
 
 [node name="Game" type="Node2D" unique_id=1571104624]
 y_sort_enabled = true
@@ -32,8 +32,8 @@ script = ExtResource("2")
 start_template = ExtResource("5")
 combat_templates = Array[PackedScene]([ExtResource("6"), ExtResource("7"), ExtResource("8"), ExtResource("9"), ExtResource("10")])
 boss_template = ExtResource("11")
-final_boss = ExtResource("demon_king")
 bosses = Array[PackedScene]([ExtResource("16"), ExtResource("17"), ExtResource("13"), ExtResource("18"), ExtResource("19")])
+final_boss = ExtResource("demon_king")
 
 [node name="Player" parent="." unique_id=224703904 instance=ExtResource("3")]
 

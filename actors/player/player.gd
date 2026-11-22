@@ -1,6 +1,7 @@
 class_name Player
 extends CharacterBody2D
 
+const SPELL_SHOT := preload("res://actors/enemies/projectile.tscn")
 const HEAL_COLOR := Color(0.45, 1.0, 0.5)
 const MANA_COLOR := Color(0.45, 0.65, 1.0)
 const DASH_ALPHA := 0.55            # how see-through the player is while dashing
@@ -31,6 +32,7 @@ var _regen_mod := 1.0
 var _dash_cooldown_mod := 1.0
 var _heal_on_kill := 0.0
 var _weapon: Dictionary = Weapons.ALL[Weapons.STARTING]
+var _spell: Dictionary = Spells.ALL[Spells.STARTING]
 var _knock := Vector2.ZERO
 # how much of the maximum health and mana is from gear right now, so that
 # changing a piece can take the old bonus off before adding the new one
@@ -75,6 +77,7 @@ func _ready() -> void:
 	Events.gear_gained.connect(_on_gear_gained)
 	Events.gear_changed.connect(_on_gear_changed)
 	Events.weapon_changed.connect(func(_id: StringName) -> void: _apply_relics())
+	Events.spell_changed.connect(func(_id: StringName) -> void: _apply_relics())
 	sprite.play("idle")
 	_apply_relics()
 
@@ -130,8 +133,8 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 
 	if _cooldown == 0.0:
-		if Input.is_action_pressed("power_slash") and mana >= stats.power_mana_cost:
-			_power_slash()
+		if Input.is_action_pressed("power_slash") and mana >= float(_spell["cost"]) and _worth_casting():
+			_cast()
 		elif Input.is_action_pressed("slash"):
 			_slash()
 	if Input.is_action_just_pressed("use_health_potion"):
@@ -173,18 +176,77 @@ func _slash() -> void:
 	_swing(slash_shape, _weapon["delay"])
 
 
-func _power_slash() -> void:
-	_cooldown = stats.power_cooldown
+## Mend is not cast at full health: the mana would be wasted.
+func _worth_casting() -> bool:
+	return _spell["kind"] != "mend" or health.hp < health.max_hp
+
+
+## Casts the spell the hero knows (Spells.ALL): the mana attack.
+func _cast() -> void:
+	_cooldown = _spell["cooldown"]
 	_slashing = true
-	mana -= stats.power_mana_cost
+	mana -= float(_spell["cost"])
 	_announce_mana()
-	power_hitbox.damage = stats.slash_damage * Run.level * _damage_mod * stats.power_damage_multiplier
 	sprite.play("slash_idle")
 	sprite.frame = 0
-	power_ring.play(stats.power_radius)
-	Events.shake.emit(2.0)
 	Sfx.play(&"power_slash")
-	_swing(power_shape)
+	var hit: float = stats.slash_damage * Run.level * _damage_mod * float(_spell.get("damage", 0.0))
+	match _spell["kind"]:
+		"ring":
+			power_hitbox.damage = hit
+			power_hitbox.knockback = stats.power_knockback * float(_spell.get("knockback", 1.0))
+			(power_shape.shape as CircleShape2D).radius = _spell["radius"]
+			power_ring.play(_spell["radius"])
+			Events.shake.emit(2.0)
+			_swing(power_shape)
+		"bolt":
+			var shots: int = _spell["count"]
+			for i in shots:
+				var share := 0.0 if shots == 1 else float(i) / (shots - 1) - 0.5
+				_shoot(facing.rotated(deg_to_rad(_spell["arc"]) * share), hit)
+		"storm":
+			for i in int(_spell["count"]):
+				_shoot(Vector2.from_angle(TAU * i / int(_spell["count"])), hit)
+			Events.shake.emit(1.5)
+		"seek":
+			var targets := _nearest_enemies(int(_spell["count"]))
+			for i in int(_spell["count"]):
+				# with fewer enemies than shots the spare ones go to the nearest again; with none, ahead
+				var aim := facing if targets.is_empty() else \
+					global_position.direction_to((targets[i % targets.size()] as Node2D).global_position)
+				_shoot(aim, hit)
+		"mend":
+			health.heal(health.max_hp * float(_spell["heal"]))
+			sparkles.burst(HEAL_COLOR)
+			_flash_once(HEAL_COLOR, 0.8, 0.3)
+
+
+## The living enemies closest to the hero, nearest first.
+func _nearest_enemies(most: int) -> Array:
+	var living := get_tree().get_nodes_in_group("enemies").filter(func(enemy: Node) -> bool:
+		return (enemy as Enemy).state != Enemy.State.DEAD and not (enemy as Enemy).is_dormant())
+	living.sort_custom(func(a: Node2D, b: Node2D) -> bool:
+		return global_position.distance_squared_to(a.global_position) < global_position.distance_squared_to(b.global_position))
+	return living.slice(0, most)
+
+
+## One shot of a spell. It is the enemies' projectile with its aim reversed:
+## it hits what enemies are hit by, and passes through the hero.
+func _shoot(direction: Vector2, damage: float) -> void:
+	var shot: Projectile = SPELL_SHOT.instantiate()
+	shot.collision_mask = 1 | 16            # walls, and enemy hurtboxes
+	shot.velocity = direction * float(_spell["speed"])
+	shot.damage = damage
+	shot.look = int(_spell.get("look", Projectile.Look.BLADE)) as Projectile.Look
+	if _spell.has("burn"):
+		shot.inflicts = Status.Kind.BURN
+		shot.inflict_time = _spell["burn"]
+		shot.inflict_strength = 2.0 + Run.level
+	elif _spell.has("slow"):
+		shot.inflicts = Status.Kind.SLOW
+		shot.inflict_time = _spell["slow"]
+	get_parent().add_child(shot)
+	shot.global_position = global_position + Vector2(0.0, -12.0)
 
 
 ## Switches a hit shape on for a moment. Everything inside it is hit once.
@@ -247,9 +309,16 @@ func _apply_relics() -> void:
 	var burn_time := Run.bonus(&"slash_burn_time")
 	slash_hitbox.inflicts = Status.Kind.BURN if burn_time > 0.0 else Status.Kind.NONE
 	slash_hitbox.inflict_time = burn_time
-	var slow_time := Run.bonus(&"power_slow_time")
+	# a ring spell slows for as long as the spell or the relics say, whichever
+	# is longer; a ring of fire burns instead
+	_spell = Spells.ALL[Run.spell]
+	var slow_time := maxf(Run.bonus(&"power_slow_time"), float(_spell.get("slow", 0.0)))
 	power_hitbox.inflicts = Status.Kind.SLOW if slow_time > 0.0 else Status.Kind.NONE
 	power_hitbox.inflict_time = slow_time
+	if _spell.has("burn") and _spell["kind"] == "ring":
+		power_hitbox.inflicts = Status.Kind.BURN
+		power_hitbox.inflict_time = _spell["burn"]
+		power_hitbox.inflict_strength = 2.0 + Run.level
 
 
 func _on_gear_gained(_id: StringName) -> void:

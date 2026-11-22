@@ -42,6 +42,8 @@
     <tr><td>Gear found during a run, unlocked by what you have achieved, shown on the hero</td><td>A data table, records in a `ConfigFile`, three layered `AnimatedSprite2D`, a shader uniform per layer</td><td><a href="#mechanics">Extra mechanics</a></td></tr>
     <tr><td>Extra obstacles and spike traps placed by the room itself</td><td>A second `RandomNumberGenerator`, `AStarGrid2D` as a map of free floor, `Area2D`</td><td><a href="#mechanics">Extra mechanics</a></td></tr>
     <tr><td>Fifty floors in ten sections, each with its own look and music</td><td>A canvas item shader (gradient map), one shared `ShaderMaterial` per section, a data table</td><td><a href="#bosses">Bosses and floors</a></td></tr>
+    <tr><td>Bosses that learn a move each time they return, and a last boss that reads repeated habits</td><td>Exported lists as data, a sliding window of the player's last answers</td><td><a href="#bosses">Bosses and floors</a></td></tr>
+    <tr><td>Eleven mana attacks, one known at a time</td><td>A data table with a `kind` per row, one projectile scene for both sides, node groups</td><td><a href="#hud">HUD, items and shops</a></td></tr>
     <tr><td>A final boss, and endless floors below him</td><td>Inheritance from the boss base script, a seeded pick, recording a run twice without counting it twice</td><td><a href="#bosses">Bosses and floors</a></td></tr>
     <tr><td>A score and a history of every run</td><td>`ConfigFile`, `ItemList`, a screen built in code</td><td><a href="#menus">Menus and saving</a></td></tr>
     <tr><td>Continue a run after closing the game</td><td>`ConfigFile`, plain-data snapshots, validation on load</td><td><a href="#menus">Menus and saving</a></td></tr>
@@ -59,7 +61,7 @@ autoload/              Events, Run, Save, Sfx, Music: the five globals
 actors/                health, hurtbox, hitbox, status; player/; enemies/ (10 enemies, 5 bosses)
 dungeon/               generator, builder, room, door, spawn points, enemy pools, room templates
 objects/               props, pickups, chest, shop item, stairs, relic, fire patch
-items/                 relics.gd, weapons.gd and gear.gd: the three data tables
+items/                 relics.gd, weapons.gd, gear.gd and spells.gd: the four data tables
 ui/                    HUD, minimap, title, hero page, pause, settings, result screen, theme
 assets/                images, fonts
 audio/                 sound effects and music

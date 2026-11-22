@@ -70,6 +70,7 @@ var _flash_tween: Tween
 
 
 func _ready() -> void:
+	add_to_group("enemies")                 # seeking spells look their targets up here
 	_apply_stats()
 	hurtbox.hit.connect(_on_hit)
 	health.died.connect(_on_died)

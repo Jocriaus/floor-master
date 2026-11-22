@@ -37,6 +37,8 @@ var gear_found := 0
 var daily := false
 ## The weapon in hand: a key of Weapons.ALL.
 var weapon: StringName = Weapons.STARTING
+## The mana attack the hero knows: a key of Spells.ALL.
+var spell: StringName = Spells.STARTING
 var time := 0.0               # seconds played, pauses not counted
 ## True once the Demon King is beaten and the player has gone on below him.
 var endless := false
@@ -87,6 +89,7 @@ func start_new(seed_override := -1) -> void:
 		gear_worn[slot] = Save.outfit[slot]
 	Events.gear_changed.emit()
 	set_weapon(Weapons.STARTING)
+	set_spell(Spells.STARTING)
 	Events.relics_changed.emit()
 	Events.xp_changed.emit(xp, xp_needed(), level)
 	Events.inventory_changed.emit(coins, health_potions, mana_potions)
@@ -108,7 +111,7 @@ func to_data() -> Dictionary:
 		worn_names[String(slot)] = String(gear_worn[slot])
 	return {"seed": run_seed, "floor": floor_num, "level": level, "xp": xp, "coins": coins,
 		"health_potions": health_potions, "mana_potions": mana_potions, "kills": kills, "time": time,
-		"daily": daily, "weapon": String(weapon), "relics": relic_names, "offered": offered_names,
+		"daily": daily, "weapon": String(weapon), "spell": String(spell), "relics": relic_names, "offered": offered_names,
 		"endless": endless, "banked": banked, "gear": worn_names, "gear_seen": seen_names, "bosses": bosses, "elites": elites,
 		"coins_collected": coins_collected, "secrets": secrets, "chests": chests, "gear_found": gear_found}
 
@@ -168,6 +171,8 @@ func restore(data: Dictionary) -> void:
 	Events.gear_changed.emit()
 	var weapon_id := StringName(str(data.get("weapon", "")))
 	set_weapon(weapon_id if Weapons.ALL.has(weapon_id) else Weapons.STARTING)
+	var spell_id := StringName(str(data.get("spell", "")))
+	set_spell(spell_id if Spells.ALL.has(spell_id) else Spells.STARTING)
 	Events.relics_changed.emit()
 	Events.xp_changed.emit(xp, xp_needed(), level)
 	Events.inventory_changed.emit(coins, health_potions, mana_potions)
@@ -251,6 +256,11 @@ func take_potion(kind: Pickup.Kind) -> bool:
 			return false
 	Events.inventory_changed.emit(coins, health_potions, mana_potions)
 	return true
+
+
+func set_spell(id: StringName) -> void:
+	spell = id
+	Events.spell_changed.emit(id)
 
 
 func set_weapon(id: StringName) -> void:

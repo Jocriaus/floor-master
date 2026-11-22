@@ -6,7 +6,7 @@ extends Area2D
 
 signal bought(item: ShopItem)
 
-enum Kind { HEALTH_POTION, MANA_POTION, MAX_HP, MAX_MANA, WEAPON, GEAR }
+enum Kind { HEALTH_POTION, MANA_POTION, MAX_HP, MAX_MANA, WEAPON, GEAR, SPELL }
 
 const HEALTH_POTION_ART := preload("res://assets/items/health_potion.png")
 const MANA_POTION_ART := preload("res://assets/items/mana_potion.png")
@@ -27,6 +27,8 @@ const SHINE := preload("res://objects/shine_material.tres")
 
 ## For Kind.WEAPON: which one, a key of Weapons.ALL.
 var weapon_id: StringName = &""
+## For Kind.SPELL: which one, a key of Spells.ALL.
+var spell_id: StringName = &""
 
 ## For Kind.GEAR: which piece, a key of Gear.ALL, and whether it is a find
 ## (free) or for sale.
@@ -43,6 +45,9 @@ func _ready() -> void:
 	if kind == Kind.WEAPON:
 		price = Weapons.ALL[weapon_id]["price"]
 		sprite.texture = Weapons.ALL[weapon_id]["icon"]
+	elif kind == Kind.SPELL:
+		price = Spells.ALL[spell_id]["price"]
+		sprite.texture = Spells.icon(spell_id)
 	elif kind == Kind.GEAR:
 		price = 0 if free else Gear.ALL[gear_id]["price"]
 		sprite.texture = Gear.icon(gear_id)
@@ -65,14 +70,17 @@ func _on_body_entered(body: Node2D) -> void:
 	var player := body as Player
 	if player == null:
 		return
-	# the weapon already in hand is refused before any coins change hands
-	if (kind == Kind.WEAPON and Run.weapon == weapon_id) or not Run.spend_coins(price):
+	# the weapon already in hand, or the spell already known, is refused before any coins change hands
+	if (kind == Kind.WEAPON and Run.weapon == weapon_id) or (kind == Kind.SPELL and Run.spell == spell_id) \
+			or not Run.spend_coins(price):
 		Sfx.play(&"deny")
 		price_label.modulate = CANNOT_AFFORD
 		create_tween().tween_property(price_label, "modulate", Color.WHITE, 0.6)
 		return
 	var amount: int = OFFERS[kind]["amount"] if OFFERS.has(kind) else 0
 	match kind:
+		Kind.SPELL:
+			Run.set_spell(spell_id)             # replaces the one known
 		Kind.GEAR:
 			Run.wear_gear(gear_id)              # worn at once, in place of what was in that slot
 		Kind.WEAPON:

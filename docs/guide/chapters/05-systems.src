@@ -44,6 +44,33 @@ Run    ──emit──▶ Events.xp_changed ─────────▶ HUD
 :::src actors/player/player.gd#_power_slash,drink_health_potion,drink_mana_potion
 <p>Mana, the power slash and potions did not exist in the Unity prototype, which only had their art. The numbers (50 mana, 20 per power slash, 2 regained per second) are in `player_stats.tres`.</p>
 
+<h2>Spells: the mana attack can be changed</h2>
+:::src items/spells.gd
+:::src actors/player/player.gd#_cast,_nearest_enemies,_shoot
+<p>The power slash is now one spell of eleven. The hero knows one at a time, cast with the same button and paid for in mana; every run starts with the Power Slash, and each shop sells one scroll that replaces it for the rest of the run.</p>
+<ul>
+  <li><b>Five kinds, eleven rows.</b> A spell's `kind` picks one of five small pieces of code: a ring round the hero, shots ahead, shots in every direction, shots that pick the nearest enemies, or a heal. Everything else (damage, size, count, speed, burn, slow, knockback, cost) is numbers in the row. Fire Bolt, Ice Lance and Spread Shot are the same code with different rows.</li>
+  <li><b>The hero's shots are the enemies' projectile.</b> One scene, with its collision mask set the other way round when the hero fires it: it looks for enemy hurtboxes instead of the player's. No second projectile script.</li>
+  <li><b>Seeking uses a group.</b> Every enemy adds itself to the group `enemies` when it enters the tree; `get_tree().get_nodes_in_group("enemies")` is then a list of all of them without anyone keeping one.</li>
+  <li><b>The scroll's shelf has its own random source</b>, seeded from the room's seed and the word "spell", so adding scrolls did not change what any seed's shop sold before.</li>
+</ul>
+<table>
+  <thead><tr><th>Spell</th><th>Kind</th><th>Mana</th><th>What it does</th></tr></thead>
+  <tbody>
+    <tr><td>Power Slash</td><td>ring</td><td class="num">20</td><td>A heavy burst all round the hero (the starting spell)</td></tr>
+    <tr><td>Fire Bolt</td><td>bolt</td><td class="num">10</td><td>One bolt ahead that burns</td></tr>
+    <tr><td>Ice Lance</td><td>bolt</td><td class="num">14</td><td>One fast, hard bolt that slows</td></tr>
+    <tr><td>Spread Shot</td><td>bolt</td><td class="num">15</td><td>Three shots in a fan</td></tr>
+    <tr><td>Seeking Sparks</td><td>seek</td><td class="num">18</td><td>Three sparks, each at a nearby enemy</td></tr>
+    <tr><td>Frost Nova</td><td>ring</td><td class="num">25</td><td>A wide burst that slows</td></tr>
+    <tr><td>Flame Wave</td><td>ring</td><td class="num">24</td><td>A burst that sets enemies alight</td></tr>
+    <tr><td>Shockwave</td><td>ring</td><td class="num">16</td><td>A very wide blast that throws enemies back</td></tr>
+    <tr><td>Blade Storm</td><td>storm</td><td class="num">25</td><td>Ten blades in every direction</td></tr>
+    <tr><td>Bone Hail</td><td>storm</td><td class="num">35</td><td>Sixteen bones in every direction</td></tr>
+    <tr><td>Mend</td><td>mend</td><td class="num">30</td><td>Heals a quarter of maximum health</td></tr>
+  </tbody>
+</table>
+
 <h2>Treasure chest and shop</h2>
 :::src objects/treasure_chest.gd
 <p>The chest is a prop with a hurtbox on the enemy layer, so "open the chest" is "hit it with your weapon" and needed no interaction system. It emits `opened`; the room, which owns the random generator, decides the loot.</p>
@@ -103,6 +130,22 @@ Run    ──emit──▶ Events.xp_changed ─────────▶ HUD
 <p>The last boss is one more script on the same base, 100 lines, and uses nothing the base did not already offer: rings and fans of projectiles, a charge down a marked lane, guards called at marks of his health, and the burning floor the Ember Skull introduced. What makes him the last boss is the combination and the numbers. His picture is drawn by `tools/aseprite/make_demon_king.lua` from one half of a pixel map, mirrored, with a second frame in which the head sinks a pixel.</p>
 :::src dungeon/dungeon_builder.gd#_boss_for
 :::src dungeon/room.gd#spawn_enemy
+
+<h2>A boss that reads you</h2>
+:::src actors/enemies/demon_king.gd#note_reaction,habit,note_hit_from,hit_habit,_watch_the_answer,_choose_move
+<p>The Demon King watches for one thing: repetition. Half a second after each of his moves he looks at where the player went and files it as one of five answers: stayed, stepped to his left, to his right, backed away, closed in. He also notes which of four sides each hit on him came from. While the player varies, none of this does anything.</p>
+<ul>
+  <li><b>The same dodge three times in a row</b> is a habit. His next move is aimed where that dodge leads, at the average of the three steps, instead of where the player stands. The fan flies there, the lane of his charge points there, the rain of fire falls there.</li>
+  <li><b>Three hits in a row from the same side</b> and he vanishes from that spot and answers with a fan of fire from across the room.</li>
+  <li><b>He flashes violet when he does either</b>, and the usual warning on the floor shows the new aim, so a read move can still be seen and avoided.</li>
+  <li><b>Then he forgets.</b> After acting on a habit he starts counting from nothing, and one different dodge breaks a count. A player who mixes it up is never read.</li>
+</ul>
+:::backend
+<p>This is a three-element sliding window and an equality test, not machine learning. It feels clever because it punishes exactly the thing players do without noticing. Keeping the rule that small is also what makes it testable: the checks feed him steps and hits by hand and assert when a habit exists and when it does not.</p>
+:::
+:::gamer
+<p>A boss that adapts is only fun if the player can tell that it happened and can do something about it. Hence the flash, the visible aim, and the short memory. A boss that silently tracked everything would just feel unfair.</p>
+:::
 
 <h2>Sections: a look and a tune every five floors</h2>
 :::shot section The same room art on floor 6, repainted for The Mossy Cellars.

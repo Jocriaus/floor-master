@@ -32,6 +32,7 @@ const BAR_SHINE := preload("res://ui/bar_shine.gdshader")
 var _pulse: Tween
 
 var _toast_tween: Tween
+var _spell_shown: StringName = Spells.STARTING
 @onready var boss_bar: TextureProgressBar = %BossBar
 
 
@@ -49,6 +50,10 @@ func _ready() -> void:
 	Events.gear_gained.connect(func(id: StringName) -> void:
 		show_toast("%s\n%s" % [Gear.title(id), Gear.text(id)]))
 	Events.weapon_changed.connect(_on_weapon_changed)
+	Events.spell_changed.connect(func(id: StringName) -> void:
+		if id != Spells.STARTING or _spell_shown != Spells.STARTING:      # not at the start of a run
+			show_toast("%s\n%s\n%d mana" % [Spells.title(id), Spells.text(id), int(Spells.ALL[id]["cost"])])
+		_spell_shown = id)
 	Events.levelled_up.connect(func(level: int) -> void: show_toast("Level %d\nHealth and mana restored" % level))
 	weapon_icon.texture = Weapons.ALL[Run.weapon]["icon"]
 	vignette.material.set_shader_parameter(&"strength", 0.0)

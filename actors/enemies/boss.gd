@@ -253,6 +253,8 @@ func _perform_skill(skill: StringName) -> void:
 				# to the far side of the player, at arm's length
 				var beyond := target.global_position + global_position.direction_to(target.global_position) * 64.0
 				global_position = room.keep_inside(beyond) if room else beyond
+				if room:                            # a step in from the wall
+					global_position = global_position.move_toward(room.global_position + Room.SIZE / 2.0, 20.0)
 				_set_flash(Color.WHITE, 1.0, 0.3)
 				Sfx.play(&"dash")
 		&"reinforce":
