@@ -14,6 +14,10 @@ class_name ArtStyle
 ## by tools/style/make_props.py and listed in PROP_PICTURES. A prop asks for
 ## the new picture of whatever its sprite shows (Prop._apply_look), so the
 ## scenes themselves did not change.
+##
+## Rooms: the three room pictures and the front walls have new ones in
+## assets/rooms_new/, drawn by tools/style/make_rooms.py to the same layout, so
+## walls, doors and furniture stay where they are (Room._apply_look).
 
 enum { CLASSIC, NEW }
 
@@ -62,6 +66,16 @@ const PROP_PICTURES := {
 	"res://assets/decor/rug2p.png": &"rug_red_tall",
 	"res://assets/decor/rug3p.png": &"rug_green_tall",
 	"res://assets/decor/rug4p.png": &"rug_blue_tall",
+}
+
+const ROOM_FOLDER := "res://assets/rooms_new/%s.png"
+## The new picture of each classic room picture. A room keeps the pattern it
+## picked: whichever classic picture it got, it gets that one's new one.
+const ROOM_PICTURES := {
+	"res://assets/rooms/floor_1_closed_room.png": &"room_1",
+	"res://assets/rooms/floor_1_closed_room_2.png": &"room_2",
+	"res://assets/rooms/floor_1_closed_room_3.png": &"room_3",
+	"res://assets/rooms/floor_1_left_right_bot.png": &"front_walls",
 }
 
 static var _frames := {}               # creature name -> SpriteFrames
@@ -133,6 +147,13 @@ static func place(sprite: Sprite2D, classic: Texture2D, classic_position: Vector
 	# the top left corner on a whole pixel, so nothing is drawn half a pixel off
 	var corner := (at - new_anchor * sprite.scale).round()
 	sprite.position = corner + picture.get_size() / 2.0 * sprite.scale
+
+
+## The picture a room shows for one of its classic pictures, in the chosen style.
+static func room_picture(classic: Texture2D) -> Texture2D:
+	if not is_new() or classic == null or not ROOM_PICTURES.has(classic.resource_path):
+		return classic
+	return load(ROOM_FOLDER % ROOM_PICTURES[classic.resource_path])
 
 
 ## The soft oval the new style puts under everything that stands.

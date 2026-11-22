@@ -211,7 +211,7 @@ figure.shot.editor .row img { min-width: 0; flex: 0 1 auto; }
     <tr><td>A final boss, and endless floors below him</td><td>Inheritance from the boss base script, a seeded pick, recording a run twice without counting it twice</td><td><a href="#bosses">Bosses and floors</a></td></tr>
     <tr><td>A score and a history of every run</td><td><code>ConfigFile</code>, <code>ItemList</code>, a screen built in code</td><td><a href="#menus">Menus and saving</a></td></tr>
     <tr><td>Continue a run after closing the game</td><td><code>ConfigFile</code>, plain-data snapshots, validation on load</td><td><a href="#menus">Menus and saving</a></td></tr>
-    <tr><td>Two art styles for creatures and furniture, switched in the settings</td><td><code>SpriteFrames</code> and <code>AtlasTexture</code> built in code, a signal to redraw living enemies</td><td><a href="#art-feel">Art and game feel</a></td></tr>
+    <tr><td>Two art styles for creatures, furniture and rooms, switched in the settings</td><td><code>SpriteFrames</code> and <code>AtlasTexture</code> built in code, a signal to redraw living enemies</td><td><a href="#art-feel">Art and game feel</a></td></tr>
     <tr><td>Weapons with their own attack animations</td><td>Sprite sheets made in Aseprite, drawn with <code>_draw()</code></td><td><a href="#art-feel">Art and game feel</a></td></tr>
     <tr><td>Damage numbers, screen shake, hit-pause</td><td>Object pooling, <code>Camera2D.offset</code>, <code>Engine.time_scale</code></td><td><a href="#art-feel">Art and game feel</a></td></tr>
     <tr><td>Automatic checks of all of the above</td><td>Headless runs, simulated input, scenes as tests</td><td><a href="#testing">Checking the game</a></td></tr>
@@ -7318,9 +7318,9 @@ end</code></pre></figure>
 <aside class="lens backend"><b>Backend lens</b><p>Treat art like generated code. The <code>.aseprite</code> files are the source, the PNG sheets are build output, and <code>tools/aseprite/build_art.bat</code> is the build. Once someone edits a file by hand it stops being generated: the batch file has an <code>export-only</code> mode for exactly that, which re-exports without redrawing.</p></aside>
 
 <h2 id="art-feel--two-art-styles-one-switch">Two art styles, one switch</h2>
-<figure class="shot"><img src="shots/art_new.png" width="640" height="360" loading="lazy" alt="A fight room on floor 4 in the new art style: enemies, furniture, paintings and rugs redrawn to the rules of the hero's sprite, everything that stands on a shadow."><figcaption>A fight room on floor 4 in the new art style: enemies, furniture, paintings and rugs redrawn to the rules of the hero's sprite, everything that stands on a shadow.</figcaption></figure>
-<p>The game has two sets of pictures for its creatures and its furniture. <b>Classic</b> is the art it was built with: small drawings from the Unity prototype, enlarged two to five times in the game. <b>New</b> is a redrawn set that follows the hero's sprite: every picture drawn at the size it appears, a one-pixel black outline, three tones per material with the light from the upper left, big heads, and a soft shadow under everything that stands. New is the default; Settings has a switch back to Classic. Most other pictures in this manual were taken in the classic style.</p>
-<p>The rules were agreed on a proposal sheet before anything was drawn (<code>docs/design/style_proposal.png</code>), and each stage was shown on a sheet of its own before it went in: the creatures (<code>style_enemies.png</code>), then the props (<code>style_props.png</code>). The room floors and walls are the last stage and still classic.</p>
+<figure class="shot"><img src="shots/art_new.png" width="640" height="360" loading="lazy" alt="A fight room on floor 4 in the new art style: floor, walls, furniture and creatures redrawn to the rules of the hero's sprite, everything that stands on a shadow."><figcaption>A fight room on floor 4 in the new art style: floor, walls, furniture and creatures redrawn to the rules of the hero's sprite, everything that stands on a shadow.</figcaption></figure>
+<p>The game has two sets of pictures for its creatures, its furniture and its rooms. <b>Classic</b> is the art it was built with: small drawings from the Unity prototype, enlarged two to five times in the game. <b>New</b> is a redrawn set that follows the hero's sprite: every picture drawn at the size it appears, a one-pixel black outline, three tones per material with the light from the upper left, big heads, and a soft shadow under everything that stands. New is the default; Settings has a switch back to Classic. Most other pictures in this manual were taken in the classic style.</p>
+<p>The rules were agreed on a proposal sheet before anything was drawn (<code>docs/design/style_proposal.png</code>), and each of the three stages was shown on a sheet of its own and approved before it went in: the creatures (<code>style_enemies.png</code>), the props (<code>style_props.png</code>), and the room floors and walls (<code>style_rooms.png</code>). All of them are on the design page of the docs library.</p>
 
 <h3>Creatures</h3>
 <figure class="code"><figcaption><span>autoload/art_style.gd  ·  has(), frames()</span><button class="copy" type="button">Copy</button></figcaption><pre><code class="language-gdscript">## Whether a creature has pictures in the new style.
@@ -8027,6 +8027,26 @@ func _apply_look() -&gt; void:
   <li><b>Some classic props were two pictures</b> (the column and its top, a table and its legs). The new style draws each as one, so <code>_apply_look()</code> shows the first sprite and hides the rest, and puts them all back for the classic style.</li>
   <li><b>Colliders are never touched.</b> A check goes through every prop scene, switches the style back and forth, and asserts that the collider is the same, that the paint stands within a pixel of where it stood, and that the classic look comes back exactly.</li>
 </ul>
+<h3>Rooms</h3>
+<figure class="code"><figcaption><span>dungeon/room.gd  ·  _apply_look()</span><button class="copy" type="button">Copy</button></figcaption><pre><code class="language-gdscript">## The floor, the walls in front and the door patches, in the chosen art
+## style. Called again when the player changes the style.
+func _apply_look() -&gt; void:
+	background.texture = ArtStyle.room_picture(_classic_background)
+	for piece: Sprite2D in front_walls.get_children():
+		piece.texture = ArtStyle.room_picture(front_walls_texture)
+	for d: Door in doors.get_children():
+		d.set_texture(background.texture)</code></pre></figure>
+<figure class="code"><figcaption><span>autoload/art_style.gd  ·  room_picture()</span><button class="copy" type="button">Copy</button></figcaption><pre><code class="language-gdscript">## The picture a room shows for one of its classic pictures, in the chosen style.
+static func room_picture(classic: Texture2D) -&gt; Texture2D:
+	if not is_new() or classic == null or not ROOM_PICTURES.has(classic.resource_path):
+		return classic
+	return load(ROOM_FOLDER % ROOM_PICTURES[classic.resource_path])</code></pre></figure>
+<p>The new floors and walls keep the classic layout to the pixel: a wall top 16 pixels wide all round (20 at the bottom), the back wall's face down to y 56, floor tiles of 32. Everything else depends on that: the wall colliders, the door gaps, the strips of floor a door copies over its gap, where furniture may stand. A room still picks one of three backgrounds with its own random source; the new style shows that background's new counterpart (square tiles, worn tiles or flagstones), so a room keeps its pattern whichever style is on, and the seed decides exactly what it decided before.</p>
+<ul>
+  <li><b>Mid greys on purpose.</b> The ten sections recolour the rooms by brightness alone (the gradient map of <a href="#bosses">Sections</a>), so the new pictures carry their drawing in brightness and stay in the middle of the range. Drawn darker, every section's colours would have sunk to their dark end.</li>
+  <li><b>Quiet.</b> Low contrast and no black lines on the floor, so outlined furniture and creatures stand out; one dark line marks where a wall drops to the floor.</li>
+  <li><b>The front walls are cut from the same picture.</b> <code>tools/style/make_rooms.py</code> copies the side and bottom walls out of the first room picture into <code>front_walls.png</code>, so the wall in front of the player always matches the wall behind it.</li>
+</ul>
 <p>The hatch of the stairs is not a prop: the classic one is the big trapdoor picture at half size. <code>Stairs</code> gets its own small <code>_apply_look()</code> that shows a hatch drawn at that size.</p>
 <p>The prop pictures come from <code>tools/style/make_props.py</code>, built on the same <code>Pen</code>, <code>toon()</code> and <code>outline()</code> as the creatures. It draws the 36 replacements into <code>assets/props_new/</code> and the props that exist only in the new style into <code>assets/props/</code>. A second script, <code>make_prop_scenes.py</code>, writes the scenes of those new props from their pictures: it reads where the paint ends to place the sprite on the node's origin, and gives each a collider over its whole top (things seen from above, like the broken table) or only at its foot (things that stand upright).</p>
 <div class="table-wrap"><table>
@@ -8508,7 +8528,7 @@ void fragment() {
 <section class="chapter" id="testing" data-part="Working practices" data-title="Checking the game">
 <div class="eyebrow">Working practices</div>
 <h1>Checking the game</h1>
-<p class="lede">Every phase of this game was checked by a script before it was called done: 800 checks in 22 scenes, run from the command line with no window. They found real bugs that playing would have taken hours to hit, and they are why later phases could change early code without fear.</p>
+<p class="lede">Every phase of this game was checked by a script before it was called done: 810 checks in 22 scenes, run from the command line with no window. They found real bugs that playing would have taken hours to hit, and they are why later phases could change early code without fear.</p>
 <div class="uses"><b>Godot features used</b><span>--headless</span><span>--fixed-fps</span><span>Input.action_press()</span><span>physics_frame</span><span>get_tree().quit()</span><span>viewport screenshots</span></div>
 
 <h2 id="testing--a-check-is-a-scene">A check is a scene</h2>

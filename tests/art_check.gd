@@ -1,6 +1,6 @@
 extends Node
 ## Automated check of the two art styles: the new pictures are complete, each
-## enemy and prop shows the right set, sizes and colliders stay as they were so
+## enemy, prop and room shows the right set, sizes and colliders stay as they were so
 ## fights do not change, the style can be switched in the middle of a fight,
 ## and the choice is saved.
 ## Run: godot --headless --fixed-fps 60 --path . res://tests/art_check.tscn
@@ -45,6 +45,7 @@ func _run() -> void:
 	_pictures()
 	await _on_enemies()
 	await _on_props()
+	await _on_rooms()
 	await _the_setting()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Save.settings_path))
 	print("\n%d failure(s)" % _failures)
@@ -293,6 +294,83 @@ func _on_props() -> void:
 	_check("and the old picture back", hatch.texture.resource_path.ends_with("secret_door.png") and hatch.scale == Vector2(0.5, 0.5))
 	stairs.free()
 	await _frames(2)
+
+
+func _on_rooms() -> void:
+	var there := true
+	for name: StringName in ArtStyle.ROOM_PICTURES.values():
+		var picture: Texture2D = load(ArtStyle.ROOM_FOLDER % name)
+		if picture == null or picture.get_size() != Vector2(640, 360):
+			there = false
+	_check("the three room pictures and the front walls have new ones, the same size", there and ArtStyle.ROOM_PICTURES.size() == 4)
+
+	Save.set_art_style(ArtStyle.CLASSIC)
+	Save.run_path = "user://check_art_run.cfg"
+	Run.next_seed = 12
+	Run.continuing = false
+	var game: Node2D = load("res://game.tscn").instantiate()
+	add_child(game)
+	await _frames(5)
+	game.player.hurtbox.set_deferred("monitorable", false)
+	var rooms: Array = game.dungeon.rooms.values() + [game.dungeon.basement]
+	var classic := {}
+	var walls := {}
+	for room: Room in rooms:
+		classic[room] = room.background.texture
+		var shapes := []
+		for shape: CollisionShape2D in room.get_node("Walls").get_children():
+			shapes.append([shape.position, (shape.shape as RectangleShape2D).size])
+		walls[room] = shapes
+	_check("in the classic style the rooms show the classic pictures", rooms.all(func(room: Room) -> bool:
+		return (classic[room] as Texture2D).resource_path.begins_with("res://assets/rooms/")))
+
+	Save.set_art_style(ArtStyle.NEW)
+	await _frames(1)
+	var swapped := true
+	var kept_pattern := true
+	var front_and_doors := true
+	var same_walls := true
+	var looks_kept := true
+	for room: Room in rooms:
+		var picture := room.background.texture
+		if picture == classic[room] or not picture.resource_path.begins_with("res://assets/rooms_new/"):
+			swapped = false
+		if picture != ArtStyle.room_picture(classic[room]):
+			kept_pattern = false
+		for piece: Sprite2D in room.front_walls.get_children():
+			if piece.texture.resource_path != ArtStyle.ROOM_FOLDER % "front_walls":
+				front_and_doors = false
+		for d: Door in room.doors.get_children():
+			if d._patch.texture != picture:
+				front_and_doors = false
+		var shapes := []
+		for shape: CollisionShape2D in room.get_node("Walls").get_children():
+			shapes.append([shape.position, (shape.shape as RectangleShape2D).size])
+		if shapes != walls[room]:
+			same_walls = false
+		if room.background.material != FloorThemes.material_of(Run.floor_num):
+			looks_kept = false
+	_check("switching to the new style repaints every room of the floor at once, the basement too", swapped)
+	_check("each room keeps the floor pattern it picked", kept_pattern)
+	_check("the walls in front and the door openings are cut from the new pictures", front_and_doors)
+	_check("no wall moves", same_walls)
+	_check("the section's recolour stays on", looks_kept)
+
+	Run.floor_num = 6
+	game.start_floor()
+	await _frames(3)
+	var built_new := true
+	for room: Room in game.dungeon.rooms.values():
+		if not room.background.texture.resource_path.begins_with("res://assets/rooms_new/") 				or room.background.material != FloorThemes.material_of(6):
+			built_new = false
+	_check("a floor built in the new style has the new rooms, in its section's colours", built_new)
+	Save.set_art_style(ArtStyle.CLASSIC)
+	await _frames(1)
+	_check("and switching back brings the classic ones", game.dungeon.rooms.values().all(func(room: Room) -> bool:
+		return room.background.texture.resource_path.begins_with("res://assets/rooms/")))
+	game.queue_free()
+	await _frames(3)
+	Save.clear_run()
 
 
 func _the_setting() -> void:

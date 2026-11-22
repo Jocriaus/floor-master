@@ -2,10 +2,11 @@
 
     python tools/style/make_rooms.py
 
-Writes docs/design/rooms/room_1.png to room_3.png (the three floor patterns
-a room may get) and front_walls.png (the side and bottom walls, which are
-drawn in front of everyone). Nothing in the game uses them yet; the preview
-scene tests/room_preview_shot.tscn shows them in real rooms.
+Writes assets/rooms_new/room_1.png to room_3.png (the three floor patterns a
+room may get, in place of the three classic room pictures) and
+front_walls.png (the side and bottom walls, which are drawn in front of
+everyone). The game shows them when the art style is "New"
+(autoload/art_style.gd, ROOM_PICTURES).
 
 The layout is the classic one, to the pixel, because the colliders, the door
 gaps and the door patches depend on it:
@@ -22,7 +23,7 @@ import random
 from PIL import Image, ImageDraw
 
 ROOT = os.path.join(os.path.dirname(__file__), "..", "..")
-OUT = os.path.join(ROOT, "docs", "design", "rooms")
+OUT = os.path.join(ROOT, "assets", "rooms_new")
 W, H = 640, 360
 RIM = 16                   # the wall top on the left, the right and at the top
 BOTTOM = 340               # where the bottom wall begins
@@ -161,7 +162,7 @@ def main():
     for i, picture in enumerate(rooms):
         picture.save(os.path.join(OUT, "room_%d.png" % (i + 1)))
     front_walls(rooms[0]).save(os.path.join(OUT, "front_walls.png"))
-    print("wrote docs/design/rooms: room_1.png, room_2.png, room_3.png, front_walls.png")
+    print("wrote assets/rooms_new: room_1.png, room_2.png, room_3.png, front_walls.png")
 
 
 if __name__ == "__main__":

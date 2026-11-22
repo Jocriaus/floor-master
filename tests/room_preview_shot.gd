@@ -1,19 +1,13 @@
 extends Node
-## Shows the room floors and walls drawn for review (docs/design/rooms/) in
-## real rooms, without the game using them: after each floor is built, every
-## room's background, front walls and door patches are swapped for the new
-## pictures. SHOT_OUT is the file prefix. Writes:
-##   <prefix>_old.png and _new.png   the same room, today and with the new rooms
+## Pictures of the room floors and walls for the review sheet
+## (tools/style/make_rooms_sheet.py). SHOT_OUT is the file prefix. Writes:
+##   <prefix>_old.png and _new.png   the same room in the classic and the new style
 ##   <prefix>_door.png               the hero just inside a locked north door
 ##   <prefix>_dark.png               a fight with the torchlight on
 ##   <prefix>_s1.png to _s10.png     a fight room of each section of the dungeon
 ## Nothing here touches the player's files.
 
-const DRAFTS := "res://docs/design/rooms/%s.png"
-
 var _game: Node2D
-var _backgrounds: Array[Texture2D] = []
-var _front: Texture2D
 
 
 func _ready() -> void:
@@ -23,9 +17,6 @@ func _ready() -> void:
 	Save.records_path = "user://shot_records.cfg"
 	Save.art_style = ArtStyle.NEW
 	Save.lighting = false
-	for i in range(1, 4):
-		_backgrounds.append(_draft("room_%d" % i))
-	_front = _draft("front_walls")
 	var prefix := OS.get_environment("SHOT_OUT")
 	Run.next_seed = 31
 	_game = load("res://game.tscn").instantiate()
@@ -63,10 +54,6 @@ func _ready() -> void:
 	get_tree().quit()
 
 
-func _draft(name: String) -> Texture2D:
-	return ImageTexture.create_from_image(Image.load_from_file(ProjectSettings.globalize_path(DRAFTS % name)))
-
-
 func _first_combat() -> Vector2i:
 	for cell: Vector2i in _game.dungeon.rooms:
 		if _game.layout[cell]["type"] == "combat":
@@ -74,21 +61,12 @@ func _first_combat() -> Vector2i:
 	return Vector2i.ZERO
 
 
-## Builds a floor, swaps in the new rooms if asked, and walks into its first fight room.
-func _show(floor_num: int, new_rooms: bool) -> void:
+## Builds a floor in the classic or the new style and walks into its first fight room.
+func _show(floor_num: int, new_style: bool) -> void:
+	Save.set_art_style(ArtStyle.NEW if new_style else ArtStyle.CLASSIC)
 	Run.floor_num = floor_num
 	_game.start_floor()
 	await _wait(4)
-	if new_rooms:
-		var rooms: Array = _game.dungeon.rooms.values() + [_game.dungeon.basement]
-		for room: Room in rooms:
-			var index := room.backgrounds.find(room.background.texture)
-			var picture := _backgrounds[maxi(index, 0)]
-			room.background.texture = picture
-			for piece: Sprite2D in room.front_walls.get_children():
-				piece.texture = _front
-			for d: Door in room.doors.get_children():
-				d.set_texture(picture)
 	var room: Room = _game.dungeon.rooms[_first_combat()]
 	_game.player.global_position = room.global_position + room._free_spot(Vector2(200, 300))
 	await _wait(100)

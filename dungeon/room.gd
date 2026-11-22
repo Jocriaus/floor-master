@@ -79,6 +79,7 @@ var basement_arrival := Vector2.ZERO
 var hatch: Stairs
 
 var _player: Player
+var _classic_background: Texture2D      # the classic picture this room picked; the new style shows its new one
 var _boss: Enemy
 
 var _enemy_points: Array[SpawnPoint] = []
@@ -93,8 +94,10 @@ var _front_gap_pieces := {}            # door bit -> the front wall sprite cover
 
 
 func _ready() -> void:
+	_classic_background = background.texture
 	if not backgrounds.is_empty():
-		background.texture = backgrounds[rng.randi() % backgrounds.size()]
+		_classic_background = backgrounds[rng.randi() % backgrounds.size()]
+	background.texture = ArtStyle.room_picture(_classic_background)
 	_build_front_walls()
 	# the look of this floor: one shared material repaints all the stone
 	var look := FloorThemes.material_of(floor_num if floor_num > 0 else Run.floor_num)
@@ -105,6 +108,7 @@ func _ready() -> void:
 		door.set_texture(background.texture)
 		door.set_look(look)
 		_set_door(door, Door.Mode.OPEN if data["mask"] & door.bit else Door.Mode.WALL)
+	Events.art_style_changed.connect(_apply_look)
 	if template:
 		_fill_from_template()
 	_build_path_grid()
@@ -468,9 +472,19 @@ func _build_front_walls() -> void:
 		_front_gap_pieces[d.bit] = _add_front_piece(d.gap)
 
 
+## The floor, the walls in front and the door patches, in the chosen art
+## style. Called again when the player changes the style.
+func _apply_look() -> void:
+	background.texture = ArtStyle.room_picture(_classic_background)
+	for piece: Sprite2D in front_walls.get_children():
+		piece.texture = ArtStyle.room_picture(front_walls_texture)
+	for d: Door in doors.get_children():
+		d.set_texture(background.texture)
+
+
 func _add_front_piece(region: Rect2) -> Sprite2D:
 	var piece := Sprite2D.new()
-	piece.texture = front_walls_texture
+	piece.texture = ArtStyle.room_picture(front_walls_texture)
 	piece.centered = false
 	piece.region_enabled = true
 	piece.region_rect = region

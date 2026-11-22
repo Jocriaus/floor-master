@@ -179,9 +179,9 @@
 :::
 
 <h2>Two art styles, one switch</h2>
-:::shot art_new A fight room on floor 4 in the new art style: enemies, furniture, paintings and rugs redrawn to the rules of the hero's sprite, everything that stands on a shadow.
-<p>The game has two sets of pictures for its creatures and its furniture. <b>Classic</b> is the art it was built with: small drawings from the Unity prototype, enlarged two to five times in the game. <b>New</b> is a redrawn set that follows the hero's sprite: every picture drawn at the size it appears, a one-pixel black outline, three tones per material with the light from the upper left, big heads, and a soft shadow under everything that stands. New is the default; Settings has a switch back to Classic. Most other pictures in this manual were taken in the classic style.</p>
-<p>The rules were agreed on a proposal sheet before anything was drawn (`docs/design/style_proposal.png`), and each stage was shown on a sheet of its own before it went in: the creatures (`style_enemies.png`), then the props (`style_props.png`). The room floors and walls are the last stage and still classic.</p>
+:::shot art_new A fight room on floor 4 in the new art style: floor, walls, furniture and creatures redrawn to the rules of the hero's sprite, everything that stands on a shadow.
+<p>The game has two sets of pictures for its creatures, its furniture and its rooms. <b>Classic</b> is the art it was built with: small drawings from the Unity prototype, enlarged two to five times in the game. <b>New</b> is a redrawn set that follows the hero's sprite: every picture drawn at the size it appears, a one-pixel black outline, three tones per material with the light from the upper left, big heads, and a soft shadow under everything that stands. New is the default; Settings has a switch back to Classic. Most other pictures in this manual were taken in the classic style.</p>
+<p>The rules were agreed on a proposal sheet before anything was drawn (`docs/design/style_proposal.png`), and each of the three stages was shown on a sheet of its own and approved before it went in: the creatures (`style_enemies.png`), the props (`style_props.png`), and the room floors and walls (`style_rooms.png`). All of them are on the design page of the docs library.</p>
 
 <h3>Creatures</h3>
 :::src autoload/art_style.gd#has,frames
@@ -205,6 +205,15 @@
   <li><b>The new picture stands where the old one stood.</b> The two pictures are different sizes and have different empty margins, so `place()` reads the painted rectangle of each (`Image.get_used_rect()`, once per picture) and lines up the bottom middle of the paint: that is where the prop meets the floor, the point Y-sort compares. Flat things (rugs, the hatch) line up their middles instead. The corner is rounded to a whole pixel so nothing is drawn half a pixel off.</li>
   <li><b>Some classic props were two pictures</b> (the column and its top, a table and its legs). The new style draws each as one, so `_apply_look()` shows the first sprite and hides the rest, and puts them all back for the classic style.</li>
   <li><b>Colliders are never touched.</b> A check goes through every prop scene, switches the style back and forth, and asserts that the collider is the same, that the paint stands within a pixel of where it stood, and that the classic look comes back exactly.</li>
+</ul>
+<h3>Rooms</h3>
+:::src dungeon/room.gd#_apply_look
+:::src autoload/art_style.gd#room_picture
+<p>The new floors and walls keep the classic layout to the pixel: a wall top 16 pixels wide all round (20 at the bottom), the back wall's face down to y 56, floor tiles of 32. Everything else depends on that: the wall colliders, the door gaps, the strips of floor a door copies over its gap, where furniture may stand. A room still picks one of three backgrounds with its own random source; the new style shows that background's new counterpart (square tiles, worn tiles or flagstones), so a room keeps its pattern whichever style is on, and the seed decides exactly what it decided before.</p>
+<ul>
+  <li><b>Mid greys on purpose.</b> The ten sections recolour the rooms by brightness alone (the gradient map of <a href="#bosses">Sections</a>), so the new pictures carry their drawing in brightness and stay in the middle of the range. Drawn darker, every section's colours would have sunk to their dark end.</li>
+  <li><b>Quiet.</b> Low contrast and no black lines on the floor, so outlined furniture and creatures stand out; one dark line marks where a wall drops to the floor.</li>
+  <li><b>The front walls are cut from the same picture.</b> `tools/style/make_rooms.py` copies the side and bottom walls out of the first room picture into `front_walls.png`, so the wall in front of the player always matches the wall behind it.</li>
 </ul>
 <p>The hatch of the stairs is not a prop: the classic one is the big trapdoor picture at half size. `Stairs` gets its own small `_apply_look()` that shows a hatch drawn at that size.</p>
 <p>The prop pictures come from `tools/style/make_props.py`, built on the same `Pen`, `toon()` and `outline()` as the creatures. It draws the 36 replacements into `assets/props_new/` and the props that exist only in the new style into `assets/props/`. A second script, `make_prop_scenes.py`, writes the scenes of those new props from their pictures: it reads where the paint ends to place the sprite on the node's origin, and gives each a collider over its whole top (things seen from above, like the broken table) or only at its foot (things that stand upright).</p>

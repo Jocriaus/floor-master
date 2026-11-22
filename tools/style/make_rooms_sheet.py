@@ -48,7 +48,7 @@ def main(shots):
     style.label(draw, (30, 950), "4   THREE FLOOR PATTERNS, ONE PICKED PER ROOM: SQUARE TILES, WORN TILES, FLAGSTONES   (half size, and a corner at 2x)", 18)
     x = 30
     for i in (1, 2, 3):
-        room = Image.open(os.path.join(ROOT, "docs", "design", "rooms", "room_%d.png" % i)).convert("RGBA")
+        room = Image.open(os.path.join(ROOT, "assets", "rooms_new", "room_%d.png" % i)).convert("RGBA")
         sheet.alpha_composite(room.resize((320, 180), Image.LANCZOS), (x, 980))
         sheet.alpha_composite(room.crop((0, 0, 160, 90)).resize((320, 180), Image.NEAREST), (x + 330, 980))
         x += 650
