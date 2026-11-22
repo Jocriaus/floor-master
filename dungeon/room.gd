@@ -329,6 +329,7 @@ func spawn_enemy(scene: PackedScene, local_pos: Vector2, as_elite := false) -> E
 	enemy.elite = as_elite
 	if scene == boss_scene:
 		enemy.toughness = 1.0 + BOSS_TOUGHNESS_PER_FLOOR * maxi(Run.floor_num - BOSSES_TOUGHEN_FROM, 0)
+		enemy.rank = Run.section_of(Run.floor_num)      # the five come round once per section
 	enemy.room = self
 	enemy.target = _player
 	enemy.level = Run.floor_num

@@ -10,4 +10,5 @@
 script = ExtResource("3")
 stats = ExtResource("2")
 projectile = ExtResource("4")
+learns = Array[StringName]([&"aimed_burst", &"lunge", &"cross", &"spiral", &"reinforce", &"nova", &"blink"])
 summons = ExtResource("5")

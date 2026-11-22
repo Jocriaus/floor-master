@@ -7,7 +7,6 @@ extends Boss
 ## fireballs. At three quarters, half and a quarter of his health he calls
 ## elite guards, and below half he rages: faster, and every move comes doubled.
 
-const FIRE_PATCH := preload("res://objects/fire_patch.tscn")
 const MOVES: Array[StringName] = [&"hellfire", &"charge", &"rain", &"fan"]
 
 @export var ring_count := 14

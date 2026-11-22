@@ -5,8 +5,6 @@ extends Boss
 ## is never safe. Everything it does burns. Raging, each ring is followed by a
 ## second one through the gaps of the first, and more of the floor burns.
 
-const FIRE_PATCH := preload("res://objects/fire_patch.tscn")
-
 @export var ring_count := 10
 @export var ring_speed := 115.0
 @export var second_ring_delay := 0.45

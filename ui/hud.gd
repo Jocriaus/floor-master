@@ -103,8 +103,20 @@ func _on_floor_started(floor_num: int, _layout: Dictionary) -> void:
 
 
 ## The boss bar listens to this one boss directly, and hides when it dies.
+static func roman(number: int) -> String:
+	var text := ""
+	var parts := [[1000, "M"], [900, "CM"], [500, "D"], [400, "CD"], [100, "C"], [90, "XC"], [50, "L"], [40, "XL"],
+		[10, "X"], [9, "IX"], [5, "V"], [4, "IV"], [1, "I"]]
+	for part: Array in parts:
+		while number >= part[0]:
+			text += part[1]
+			number -= part[0]
+	return text
+
+
 func _on_boss_appeared(boss: Enemy) -> void:
-	boss_name.text = boss.stats.display_name
+	# from its second coming a boss carries a number: Bone Warden II, III, ...
+	boss_name.text = boss.stats.display_name + ("  " + roman(boss.rank + 1) if boss.rank > 0 else "")
 	boss_bar.max_value = boss.health.max_hp
 	boss_bar.value = boss.health.hp
 	boss.health.changed.connect(func(hp: float, max_hp: float) -> void: _slide(boss_bar, hp, max_hp))

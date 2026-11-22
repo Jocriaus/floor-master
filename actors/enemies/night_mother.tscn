@@ -10,6 +10,8 @@
 script = ExtResource("3")
 stats = ExtResource("2")
 projectile = ExtResource("4")
+learns = Array[StringName]([&"nova", &"aimed_burst", &"blink", &"cross", &"spiral", &"reinforce"])
+skill_look = 2
 brood = ExtResource("5")
 summons = ExtResource("5")
 summon_count = 4

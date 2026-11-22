@@ -39,6 +39,9 @@ var level := 1
 var elite := false
 ## Multiplies maximum health. The room sets it for bosses deep in the dungeon.
 var toughness := 1.0
+## How many times this boss has come round before: 0 on its first floor, 1 on
+## its second, and so on. The room sets it. Bosses learn a move per rank.
+var rank := 0
 var state := State.SPAWNING
 
 var _state_time := 0.0             # seconds left in a timed state

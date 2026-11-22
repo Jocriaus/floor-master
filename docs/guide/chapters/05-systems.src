@@ -70,7 +70,7 @@ Run    ──emit──▶ Events.xp_changed ─────────▶ HUD
 :::shot boss A second later: the ring of fireballs spreads out.
 
 <h2>The five that come round</h2>
-<p>Floor 1 has the first, floor 5 the fifth, floor 6 the first again, and so on down to floor 49. From floor 6 a boss has a tenth more health for every floor below the fifth, on top of what every enemy gains per floor, so the Bone Warden of floor 46 is not the one of floor 1.</p>
+<p>Floor 1 has the first, floor 5 the fifth, floor 6 the first again, and so on down to floor 49. From floor 6 a boss has a tenth more health for every floor below the fifth, on top of what every enemy gains per floor, so the Bone Warden of floor 46 is not the one of floor 1. He has also learned new moves on the way: see "Bosses that learn" below.</p>
 <table>
   <thead><tr><th>Floor</th><th>Boss</th><th>Moves</th><th>Raging (below half health)</th></tr></thead>
   <tbody>
@@ -81,6 +81,21 @@ Run    ──emit──▶ Events.xp_changed ─────────▶ HUD
     <tr><td class="num">5</td><td>The Floor Master</td><td>Dash-strike, fan of five blades, ring of twelve, in turn</td><td>Three dashes in a row, double rings; elite guards at two-thirds and one-third health</td></tr>
   </tbody>
 </table>
+
+<h2>Bosses that learn</h2>
+<p>Meeting the same boss ten times would be ten times the same fight. So each time a boss comes round, its <b>rank</b> goes up by one, and with every rank it knows one more move. The Bone Warden of floor 6 is "Bone Warden II" and has learned to fire a burst of aimed shots; on floor 11 he also lunges; by floor 46 he knows seven new moves.</p>
+:::src actors/enemies/boss.gd#known_skills,_use_a_skill,_perform_skill
+<ul>
+  <li><b>The skills are shared.</b> Eight learned moves live in the boss base script: aimed burst, cross, spiral, nova, lunge, blink, reinforce, scorch. They are built from the helpers the bosses already had (`_shoot`, `_shoot_ring`, `_charge`, `_summon`), and each starts with the same warning on the floor as any other move.</li>
+  <li><b>What a boss learns is data.</b> Each boss scene has a `learns` list in the Inspector. `known_skills()` is that list cut off at the boss's rank. Giving a boss a different order, or another move, is editing the list, with no code.</li>
+  <li><b>Own move, learned move, in turn.</b> A ranked boss alternates between the moves its own script chooses and the next one from its learned list, so a late Bone Warden is still recognisably the Bone Warden.</li>
+  <li><b>Numbers grow too.</b> Higher ranks add shots to every learned move and shorten the wait between special moves by 4% per rank, down to 60%.</li>
+</ul>
+:::src actors/enemies/golem.gd#_throw_rocks,_strike
+<p>The Golem was written before the boss base script existed and still has its own. It learns in its own way: its slam throws a ring of rocks, then it charges twice in a row, throws rocks at a player who keeps away, brings golemlings when it rages, and finally charges three times.</p>
+:::backend
+<p>`rank` is a version number for behaviour, and `learns.slice(0, rank)` is a feature list that grows with it: the same object, configured by one integer. The alternative, a subclass per rank, would be fifty classes.</p>
+:::
 
 <h2>The Demon King</h2>
 :::shot demon_king Floor 50, The Demon's Gate: the Demon King.

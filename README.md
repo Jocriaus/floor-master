@@ -26,4 +26,4 @@ Each check is a scene that prints PASS or FAIL lines and exits:
 godot --headless --fixed-fps 60 --path . res://tests/phase5_check.tscn
 ```
 
-There are 18 of them in `tests/` (`phase2` to `phase12`, `phase10a`, `phase10b`, `shaders`, `gear`, `continue`, `props`, `history`, `deep`). `phase9_check` must be run without `--fixed-fps`.
+There are 19 of them in `tests/` (`phase2` to `phase12`, `phase10a`, `phase10b`, `shaders`, `gear`, `continue`, `props`, `history`, `deep`, `rank`). `phase9_check` must be run without `--fixed-fps`.
