@@ -15,6 +15,8 @@ const FLOOR_SHADES: Array[Color] = [
 	Color(0.02, 0.02, 0.07), Color(0.04, 0.02, 0.08), Color(0.05, 0.035, 0.02),
 	Color(0.08, 0.015, 0.01), Color(0.05, 0.0, 0.08),
 ]
+## Where the player starts a floor: the middle of the start room.
+const START_SPOT := Vector2(320, 200)
 const SHAKE_DECAY := 28.0            # px of shake lost per second
 const FREEZE_SCALE := 0.05           # how slow time runs during a hit-pause
 
@@ -79,8 +81,11 @@ func start_floor() -> void:
 	# and a continued run must be handed the same ones
 	Save.save_run(player)                   # Continue returns to the start of this floor
 	layout = DungeonGenerator.generate(Run.run_seed, Run.floor_num)
+	# into the start room (always the cell at 0, 0) before the floor is built,
+	# so no new room is built round the spot the player stood on the old floor
+	player.global_position = START_SPOT
 	var start := dungeon.build(layout, Run.run_seed, Run.floor_num)
-	player.global_position = start.global_position + Vector2(320, 200)
+	player.global_position = start.global_position + START_SPOT
 	current_cell = Vector2i.ZERO
 	camera.global_position = _camera_target(current_cell)
 	_light.set_shader_parameter(&"shade", FLOOR_SHADES[Run.section_of(Run.floor_num) % FLOOR_SHADES.size()])

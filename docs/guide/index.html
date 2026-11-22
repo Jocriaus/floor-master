@@ -1760,6 +1760,11 @@ func _build_front_walls() -&gt; void:
 <figure class="code"><figcaption><span>dungeon/room.gd  ·  _on_trigger_body_entered(), start_fight(), lock_doors(), unlock_doors(), mark_cleared()</span><button class="copy" type="button">Copy</button></figcaption><pre><code class="language-gdscript">func _on_trigger_body_entered(body: Node2D) -&gt; void:
 	if not body is Player:
 		return
+	# Only a player who is really in the room counts. When a new floor is
+	# built, a room may be put where the player stood on the old floor, and
+	# be told the player came in at the moment they are taken to the start.
+	if not Rect2(global_position, SIZE).has_point(body.global_position):
+		return
 	Events.room_entered.emit(self)
 	if state == State.UNVISITED:
 		state = State.ACTIVE
@@ -4385,8 +4390,11 @@ func start_floor() -&gt; void:
 	# and a continued run must be handed the same ones
 	Save.save_run(player)                   # Continue returns to the start of this floor
 	layout = DungeonGenerator.generate(Run.run_seed, Run.floor_num)
+	# into the start room (always the cell at 0, 0) before the floor is built,
+	# so no new room is built round the spot the player stood on the old floor
+	player.global_position = START_SPOT
 	var start := dungeon.build(layout, Run.run_seed, Run.floor_num)
-	player.global_position = start.global_position + Vector2(320, 200)
+	player.global_position = start.global_position + START_SPOT
 	current_cell = Vector2i.ZERO
 	camera.global_position = _camera_target(current_cell)
 	_light.set_shader_parameter(&amp;"shade", FLOOR_SHADES[Run.section_of(Run.floor_num) % FLOOR_SHADES.size()])
@@ -4394,6 +4402,20 @@ func start_floor() -&gt; void:
 	player.announce()
 	print("floor %d, seed %d, %d rooms" % [Run.floor_num, Run.run_seed, layout.size()])</code></pre></figure>
 <p>The player node is never recreated. <code>start_floor</code> frees the old rooms, builds new ones, and moves the same player to the new start, so level, health, coins and relics carry over without any copying. The wipe that covers the change is a shader, covered in <a href="#shaders">its chapter</a>.</p>
+<aside class="lens note"><b>Note</b><p>A bug only the endless dungeon found, reported from play with a screenshot: some seeds put the next floor's boss room on the same map cell as the boss room the player is leaving by its stairs. That new room was told the player had walked in, at the very moment they were taken to the start, so its fight started with nobody there and its boss bar showed on arrival. Two changes fixed it: <code>start_floor</code> moves the player to the start before it builds the floor, and a room's trigger only counts a player who is inside the room's own rectangle. A check searches for such seeds and takes those stairs.</p></aside>
+<figure class="code"><figcaption><span>dungeon/room.gd  ·  _on_trigger_body_entered()</span><button class="copy" type="button">Copy</button></figcaption><pre><code class="language-gdscript">func _on_trigger_body_entered(body: Node2D) -&gt; void:
+	if not body is Player:
+		return
+	# Only a player who is really in the room counts. When a new floor is
+	# built, a room may be put where the player stood on the old floor, and
+	# be told the player came in at the moment they are taken to the start.
+	if not Rect2(global_position, SIZE).has_point(body.global_position):
+		return
+	Events.room_entered.emit(self)
+	if state == State.UNVISITED:
+		state = State.ACTIVE
+		# deferred: a physics callback may not add bodies or switch door colliders on
+		start_fight.call_deferred(body)</code></pre></figure>
 <aside class="lens note"><b>Note</b><p>The hatch appears where the boss room's centre is. If it appeared under the player's feet and reacted at once, they would be sent down before picking up the relic. So a hatch only arms itself when nobody is standing on it: step off and on again to use it.</p></aside>
 <aside class="lens note"><b>Note</b><p>Flying bosses end a charge when the room's edge is ahead. The first version compared two positions with <code>!=</code> and swoops ended the instant they began: the "same" point, computed two ways, differed by a rounding error. Positions are floats; compare them with a tolerance (<code>distance_squared_to(...) &gt; 0.01</code>) or <code>is_equal_approx</code>, never <code>==</code>.</p></aside>
 <aside class="lens try"><b>Try it</b><p>Give the Bone Warden a new move. In <code>bone_warden.gd</code>, make <code>_choose_move</code> sometimes call <code>_begin(&amp;"cross", 0.5)</code>, and in <code>_perform</code> handle <code>&amp;"cross"</code> with <code>_shoot_ring(4, 200.0)</code>. Four bones in a plus shape, in four lines of code.</p></aside>
@@ -7730,8 +7752,8 @@ material("shadow", "3c2c5c", "241838", "5c4888")
 
 
 def floor_master(direction, frame, k=1.5, look=None):
-    """A dark knight with the hero's outline: the same wild hair and goggles,
-    in violet armour with a cape, red eyes and a pale blade."""
+    """A dark knight with the hero's outline: the same wild hair, in violet
+    armour with a cape, red eyes and a pale blade. Like the hero, no goggles."""
     if direction == "right":
         return mirrored(floor_master("left", frame, k))
     p = Pen(44, 50, k, 4, 6)
@@ -7775,11 +7797,8 @@ def floor_master(direction, frame, k=1.5, look=None):
     d = shaded(p)
     eye = rgb("ff3c3c")
     if direction == "front":
-        d.ell(9, 5 + bob, 16, 10 + bob, BASE["iron"])                       # the goggles, pushed up
-        d.ell(19, 5 + bob, 26, 10 + bob, BASE["iron"])
-        d.ell(11, 6 + bob, 14, 9 + bob, rgb("ff8c5a"))
-        d.ell(21, 6 + bob, 24, 9 + bob, rgb("ff8c5a"))
-        d.rect(16, 7 + bob, 19, 8 + bob, dark("iron"))
+        d.line(10, 3 + bob, 14, 8 + bob, lit("shadow"))                     # strands of the hair
+        d.line(21, 4 + bob, 24, 9 + bob, lit("shadow"))
         d.rect(11, 15 + bob, 14, 18 + bob, eye)                             # the eyes
         d.rect(21, 15 + bob, 24, 18 + bob, eye)
         d.rect(12, 16 + bob, 12, 16 + bob, rgb("ffffff"))
@@ -7800,8 +7819,7 @@ def floor_master(direction, frame, k=1.5, look=None):
         d.line(24, 26, 26 + sway, 38, dark("purple"))
         d.rect(8, 24, 27, 25, BASE["gold"])
     else:
-        d.ell(4, 5 + bob, 11, 10 + bob, BASE["iron"])
-        d.ell(6, 6 + bob, 9, 9 + bob, rgb("ff8c5a"))
+        d.line(6, 3 + bob, 10, 8 + bob, lit("shadow"))
         d.rect(7, 15 + bob, 10, 18 + bob, eye)
         d.rect(8, 16 + bob, 8, 16 + bob, rgb("ffffff"))
         d.line(6, 22.5 + bob, 10, 22.5 + bob, INK)
@@ -8547,7 +8565,7 @@ void fragment() {
 <section class="chapter" id="testing" data-part="Working practices" data-title="Checking the game">
 <div class="eyebrow">Working practices</div>
 <h1>Checking the game</h1>
-<p class="lede">Every phase of this game was checked by a script before it was called done: 811 checks in 22 scenes, run from the command line with no window. They found real bugs that playing would have taken hours to hit, and they are why later phases could change early code without fear.</p>
+<p class="lede">Every phase of this game was checked by a script before it was called done: 812 checks in 22 scenes, run from the command line with no window. They found real bugs that playing would have taken hours to hit, and they are why later phases could change early code without fear.</p>
 <div class="uses"><b>Godot features used</b><span>--headless</span><span>--fixed-fps</span><span>Input.action_press()</span><span>physics_frame</span><span>get_tree().quit()</span><span>viewport screenshots</span></div>
 
 <h2 id="testing--a-check-is-a-scene">A check is a scene</h2>

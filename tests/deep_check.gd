@@ -57,6 +57,7 @@ func _run() -> void:
 	Save.records["fastest_win"] = 0.0
 	_sections()
 	await _the_dungeon_deep_down()
+	await _boss_rooms_that_coincide()
 	await _demon_king_and_endless()
 	for path: String in [Save.history_path, Save.records_path, Save.run_path]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
@@ -177,6 +178,63 @@ func _the_dungeon_deep_down() -> void:
 	_check("deep floors have many elites but not only elites", elites > 0 and plain_ones > 0, "%d elite, %d plain" % [elites, plain_ones])
 	game.queue_free()
 	await _frames(3)
+
+
+## Some seeds put the next floor's boss room on the same cell as the boss room
+## the player leaves by its stairs. That room must not think the player walked
+## in: its fight would start, its doors lock and its boss bar show on arrival.
+func _boss_rooms_that_coincide() -> void:
+	var seeds: Array[int] = []
+	for candidate in 2000:
+		var cells := []
+		for floor_num: int in [5, 6]:
+			var layout := DungeonGenerator.generate(candidate, floor_num)
+			for cell: Vector2i in layout:
+				if layout[cell]["type"] == "boss":
+					cells.append(cell)
+		if cells[0] == cells[1]:
+			seeds.append(candidate)
+		if seeds.size() == 2:
+			break
+	var wrong := []
+	for run_seed in seeds:
+		Run.next_seed = run_seed
+		Run.continuing = false
+		var game: Node2D = load("res://game.tscn").instantiate()
+		add_child(game)
+		await _frames(5)
+		game.player.hurtbox.invulnerable = true
+		Run.floor_num = 5
+		game.start_floor()
+		await _frames(3)
+		var room := _boss_room(game)
+		game.player.global_position = room.global_position + room._free_spot(Vector2(320, 310))
+		await _frames(8)
+		for enemy: Enemy in room.enemies.duplicate():
+			enemy.hurtbox.take_hit(99999999.0, game.player.global_position)
+		await _frames(90)
+		for child in room.floor_layer.get_children():
+			if child is Stairs:
+				game.player.global_position = child.global_position + Vector2(40, 0)
+				await _frames(4)
+				game.player.global_position = child.global_position
+		await _until(func() -> bool: return Run.floor_num == 6, 300)
+		await _frames(60)
+		for cell: Vector2i in game.dungeon.rooms:
+			var other: Room = game.dungeon.rooms[cell]
+			if cell != Vector2i.ZERO and other.state != Room.State.UNVISITED:
+				wrong.append("seed %d: the %s room at %s started" % [run_seed, game.layout[cell]["type"], cell])
+		if (game.get_node("HUD/Hud") as Control).boss_bar.visible:
+			wrong.append("seed %d: the boss bar shows" % run_seed)
+		var boss_room := _boss_room(game)
+		game.player.global_position = boss_room.global_position + boss_room._free_spot(Vector2(320, 300))
+		await _frames(10)
+		if boss_room.state != Room.State.ACTIVE or not (game.get_node("HUD/Hud") as Control).boss_bar.visible:
+			wrong.append("seed %d: walking into the boss room later did not start the fight" % run_seed)
+		game.queue_free()
+		await _frames(3)
+	_check("taking the stairs to a floor whose boss room is where the last one was starts nothing until the player walks in",
+		seeds.size() == 2 and wrong.is_empty(), str(wrong) if wrong else "seeds %s" % [seeds])
 
 
 func _demon_king_and_endless() -> void:

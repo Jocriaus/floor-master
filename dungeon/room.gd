@@ -780,6 +780,11 @@ func _build_path_grid() -> void:
 func _on_trigger_body_entered(body: Node2D) -> void:
 	if not body is Player:
 		return
+	# Only a player who is really in the room counts. When a new floor is
+	# built, a room may be put where the player stood on the old floor, and
+	# be told the player came in at the moment they are taken to the start.
+	if not Rect2(global_position, SIZE).has_point(body.global_position):
+		return
 	Events.room_entered.emit(self)
 	if state == State.UNVISITED:
 		state = State.ACTIVE

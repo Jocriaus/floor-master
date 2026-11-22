@@ -328,8 +328,8 @@ material("shadow", "3c2c5c", "241838", "5c4888")
 
 
 def floor_master(direction, frame, k=1.5, look=None):
-    """A dark knight with the hero's outline: the same wild hair and goggles,
-    in violet armour with a cape, red eyes and a pale blade."""
+    """A dark knight with the hero's outline: the same wild hair, in violet
+    armour with a cape, red eyes and a pale blade. Like the hero, no goggles."""
     if direction == "right":
         return mirrored(floor_master("left", frame, k))
     p = Pen(44, 50, k, 4, 6)
@@ -373,11 +373,8 @@ def floor_master(direction, frame, k=1.5, look=None):
     d = shaded(p)
     eye = rgb("ff3c3c")
     if direction == "front":
-        d.ell(9, 5 + bob, 16, 10 + bob, BASE["iron"])                       # the goggles, pushed up
-        d.ell(19, 5 + bob, 26, 10 + bob, BASE["iron"])
-        d.ell(11, 6 + bob, 14, 9 + bob, rgb("ff8c5a"))
-        d.ell(21, 6 + bob, 24, 9 + bob, rgb("ff8c5a"))
-        d.rect(16, 7 + bob, 19, 8 + bob, dark("iron"))
+        d.line(10, 3 + bob, 14, 8 + bob, lit("shadow"))                     # strands of the hair
+        d.line(21, 4 + bob, 24, 9 + bob, lit("shadow"))
         d.rect(11, 15 + bob, 14, 18 + bob, eye)                             # the eyes
         d.rect(21, 15 + bob, 24, 18 + bob, eye)
         d.rect(12, 16 + bob, 12, 16 + bob, rgb("ffffff"))
@@ -398,8 +395,7 @@ def floor_master(direction, frame, k=1.5, look=None):
         d.line(24, 26, 26 + sway, 38, dark("purple"))
         d.rect(8, 24, 27, 25, BASE["gold"])
     else:
-        d.ell(4, 5 + bob, 11, 10 + bob, BASE["iron"])
-        d.ell(6, 6 + bob, 9, 9 + bob, rgb("ff8c5a"))
+        d.line(6, 3 + bob, 10, 8 + bob, lit("shadow"))
         d.rect(7, 15 + bob, 10, 18 + bob, eye)
         d.rect(8, 16 + bob, 8, 16 + bob, rgb("ffffff"))
         d.line(6, 22.5 + bob, 10, 22.5 + bob, INK)

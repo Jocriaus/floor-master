@@ -214,6 +214,10 @@ CharacterBody2D          Godot: moves and collides
 :::src game.gd#_on_stairs_taken,start_floor
 <p>The player node is never recreated. `start_floor` frees the old rooms, builds new ones, and moves the same player to the new start, so level, health, coins and relics carry over without any copying. The wipe that covers the change is a shader, covered in <a href="#shaders">its chapter</a>.</p>
 :::note
+<p>A bug only the endless dungeon found, reported from play with a screenshot: some seeds put the next floor's boss room on the same map cell as the boss room the player is leaving by its stairs. That new room was told the player had walked in, at the very moment they were taken to the start, so its fight started with nobody there and its boss bar showed on arrival. Two changes fixed it: `start_floor` moves the player to the start before it builds the floor, and a room's trigger only counts a player who is inside the room's own rectangle. A check searches for such seeds and takes those stairs.</p>
+:::
+:::src dungeon/room.gd#_on_trigger_body_entered
+:::note
 <p>The hatch appears where the boss room's centre is. If it appeared under the player's feet and reacted at once, they would be sent down before picking up the relic. So a hatch only arms itself when nobody is standing on it: step off and on again to use it.</p>
 :::
 :::note
