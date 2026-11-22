@@ -62,6 +62,9 @@
 :::
 
 <h2>The hero in three layers</h2>
+:::note
+<p>The hero is the one picture the new art style did not replace: the style was taken from him. A full redraw was made and turned down. What did change is that he no longer wears goggles on his head. `tools/style/remove_goggles.py` took them off every frame of every sheet and filled where they were with his own hair, each pixel taking the hair colour above it so the strands carry on down; the sheets as they were are kept in `art/player/original/`. The three layers below were then cut again from the new sheets.</p>
+:::
 <p>For gear to show on the hero, the hero's picture had to stop being one picture. Each of the 13 sprite sheets is cut into three: head, body and feet, in `assets/player/parts/`. Laid over each other they give the original back exactly; separately, each can be recoloured or redrawn without touching the others.</p>
 :::src tools/split_player_parts.py
 <p>The cut is made by colour, not by a straight line, because the head bobs and the hair hangs down beside the body in the side views. Hair colours are always head, shirt colours always body, shoe colours below the shirt are feet, and skin goes by height: face above the first shirt row, hands below it. Outline pixels join whichever part they touch. A check lays the three parts back together and compares every pixel with the original, and fails if any pixel is in two parts.</p>
@@ -191,7 +194,7 @@
   <li><b>It can change in the middle of a fight.</b> The setting emits `Events.art_style_changed`; every living enemy listens and puts on the other set at once, keeping the animation it was playing. A raging boss keeps its red: `Boss` overrides `_apply_look()`, calls `super()` and tints again.</li>
   <li><b>New frames are built in code, once.</b> A creature's four sheets (front, back, left, right, three frames each) are cut into a `SpriteFrames` with `AtlasTexture` regions the first time it is asked for and kept in a dictionary.</li>
   <li><b>Sizes were kept close on purpose.</b> Each new drawing is within a few pixels of what the classic one showed on screen (the check prints both), so nothing about a fight changes with the look.</li>
-  <li><b>The Floor Master has a drawing of his own.</b> In the classic style he is the hero's own sprite, enlarged, with a violet glow and a negative `hover` to make up for the empty rows at the bottom of the hero's frames. In the new style he is a dark knight with the hero's hair and goggles, so the glow is switched off and a negative hover is ignored: new art stands on its feet.</li>
+  <li><b>The Floor Master has a drawing of his own.</b> In the classic style he is the hero's own sprite, enlarged, with a violet glow and a negative `hover` to make up for the empty rows at the bottom of the hero's frames. In the new style he is a dark knight with the hero's wild hair, so the glow is switched off and a negative hover is ignored: new art stands on its feet.</li>
   <li><b>The mimic and the haunted armour are the chest and the armour statue.</b> They are drawn by the same functions as those props, and a check compares their pictures pixel for pixel: a disguise that differs by one pixel is no disguise.</li>
 </ul>
 :::src tools/style/make_enemies.py
@@ -213,7 +216,7 @@
 <ul>
   <li><b>Mid greys on purpose.</b> The ten sections recolour the rooms by brightness alone (the gradient map of <a href="#bosses">Sections</a>), so the new pictures carry their drawing in brightness and stay in the middle of the range. Drawn darker, every section's colours would have sunk to their dark end.</li>
   <li><b>Quiet.</b> Low contrast and no black lines on the floor, so outlined furniture and creatures stand out; one dark line marks where a wall drops to the floor.</li>
-  <li><b>The front walls are cut from the same picture.</b> `tools/style/make_rooms.py` copies the side and bottom walls out of the first room picture into `front_walls.png`, so the wall in front of the player always matches the wall behind it.</li>
+  <li><b>The front walls are cut from the same picture.</b> `tools/style/make_rooms.py` copies the side and bottom walls out of the first room picture into `front_walls.png` (the game only draws the bottom one in front, see <a href="#rooms">Doors made from the room image</a>), so the wall in front of the player always matches the wall behind it.</li>
 </ul>
 <p>The hatch of the stairs is not a prop: the classic one is the big trapdoor picture at half size. `Stairs` gets its own small `_apply_look()` that shows a hatch drawn at that size.</p>
 <p>The prop pictures come from `tools/style/make_props.py`, built on the same `Pen`, `toon()` and `outline()` as the creatures. It draws the 36 replacements into `assets/props_new/` and the props that exist only in the new style into `assets/props/`. A second script, `make_prop_scenes.py`, writes the scenes of those new props from their pictures: it reads where the paint ends to place the sprite on the node's origin, and gives each a collider over its whole top (things seen from above, like the broken table) or only at its foot (things that stand upright).</p>

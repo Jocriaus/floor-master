@@ -1549,7 +1549,7 @@ func _physics_process(delta: float) -&gt; void:
 ├─ Walls      [StaticBody2D] eight rectangles, leaving a gap on each side
 ├─ Doors      [Node2D]      North, East, South, West: four Door nodes
 ├─ Sorted     [Node2D]      furniture, enemies, pickups; y-sort on
-├─ FrontWalls [Node2D]      the parts of the wall drawn over actors, z 10
+├─ FrontWalls [Node2D]      the bottom wall, drawn again over actors, z 10
 └─ Trigger    [Area2D]      the inside of the room; looks at "player"</code></pre></figure>
 
 <h2 id="rooms--templates-where-things-may-appear">Templates: where things may appear</h2>
@@ -1627,7 +1627,7 @@ func _fill_from_template() -&gt; void:
 <ul>
   <li>Every prop and actor has its origin at its base (the feet, the bottom of a barrel). The prop builder shifts each sprite up by half its height so this holds.</li>
   <li>Y-sort only compares siblings, unless the parents have it on too. The player is a child of <code>Game</code> while furniture is a child of <code>Game/Dungeon/Room/Sorted</code>. Because <i>every</i> node on that chain has <code>y_sort_enabled</code>, they are sorted together as if they were siblings.</li>
-  <li>Things that must never be sorted use <code>z_index</code> instead: the background at -10, rugs at -5, the front wall strips at 10.</li>
+  <li>Things that must never be sorted use <code>z_index</code> instead: the background at -10, rugs at -5, the bottom wall's strips at 10.</li>
 </ul>
 <aside class="lens note"><b>Note</b><p>Tables caused a visible bug late in the project. A prop's collider normally covers only the bottom 60% of its art, so the player can stand "behind" a barrel and be partly hidden. The three tables are 195 pixels tall and seen from above; with a 60% collider the player could walk into the top part and end up drawn <i>under the tabletop</i>. Tables now have a collider over their whole surface. The rule: an upright object is solid at its base, a flat object is solid all over.</p></aside>
 <h2 id="rooms--where-a-prop-stands">Where a prop stands</h2>
@@ -1704,10 +1704,10 @@ func _draw() -&gt; void:
 		for y in range(int(gap.position.y) + 3, int(gap.end.y) - 1, 6):
 			draw_rect(Rect2(gap.position.x, y, gap.size.x, 2), bar_color)</code></pre></figure>
 <figure class="code"><figcaption><span>dungeon/door.gd  ·  _ready()</span><button class="copy" type="button">Copy</button></figcaption><pre><code class="language-gdscript">func _ready() -&gt; void:
-	# The bars of the east, west and south doors are in the wall that is drawn
-	# in front of everyone, so they go above it. The north door is in the back
-	# wall: whoever stands in front of it must be drawn over its bars.
-	z_index = BEHIND_ACTORS if bit == DungeonGenerator.NORTH else IN_FRONT
+	# The bars of the south door are in the wall that is drawn in front of
+	# everyone, so they go above it. The others are in the back wall and the
+	# side walls: whoever stands in front of or beside them is drawn over them.
+	z_index = IN_FRONT if bit == DungeonGenerator.SOUTH else BEHIND_ACTORS
 
 	_patch = Sprite2D.new()            # the strip of floor, just above the background
 	_patch.centered = false
@@ -1727,7 +1727,25 @@ func _draw() -&gt; void:
 	body.add_child(_blocker)
 	add_child(body)
 	set_mode(mode)</code></pre></figure>
-<aside class="lens note"><b>Note</b><p>Which layer the bars are drawn on depends on the wall they are in. The east, west and south doors are in the walls that are drawn in front of everyone (<code>FrontWalls</code>, z 10), so their bars go above that (<code>IN_FRONT</code>, 11). The north door is in the back wall: a player standing just inside it must be drawn over its bars, so they go just above the rugs and below everyone (<code>BEHIND_ACTORS</code>, -4). For a long time all four used 11, and a player who walked in through the north door had the bars drawn across their head when the doors locked.</p></aside>
+<aside class="lens note"><b>Note</b><p>Which layer the bars are drawn on depends on the wall they are in, and so does which walls are drawn over the player at all. Seen from above and a little to the south, only the bottom wall stands between the camera and the room: whoever walks down to it goes behind it. So the bottom wall is drawn a second time, in <code>FrontWalls</code> (z 10), and the south door's bars above that (<code>IN_FRONT</code>, 11). The back wall and the side walls are further back than, or beside, a player standing by them, so they stay in the background and their doors' bars go just above the rugs and below everyone (<code>BEHIND_ACTORS</code>, -4).</p>
+<p>Both halves of that were bugs first, reported from play with a screenshot. All four doors' bars used to be at 11, so a player who came in through the north door had bars across their head when the doors locked. And the side walls used to be in <code>FrontWalls</code> too, so a player in an east or west doorway was covered by the wall above the gap. A check now asserts that only the bottom wall is in front and which doors' bars go where.</p>
+<figure class="code"><figcaption><span>dungeon/room.gd  ·  _build_front_walls()</span><button class="copy" type="button">Copy</button></figcaption><pre><code class="language-gdscript">## The bottom wall is the one wall between the camera and the room: whoever
+## walks down to it goes behind it. So it is drawn again in front of everyone,
+## in strips, so the strip over the south doorway can be hidden when that door
+## exists (otherwise the player would vanish into it).
+## The side walls are not: they stand beside the room, not in front of it. A
+## player in an east or west doorway is drawn over the wall above the gap,
+## which is further back than they are. The background shows the side walls.
+func _build_front_walls() -&gt; void:
+	if front_walls_texture == null:
+		return
+	for d: Door in doors.get_children():
+		if d.bit != DungeonGenerator.SOUTH:
+			continue
+		# the bottom wall left of the doorway, right of it, and over it
+		_add_front_piece(Rect2(0, d.gap.position.y, d.gap.position.x, d.gap.size.y))
+		_add_front_piece(Rect2(d.gap.end.x, d.gap.position.y, SIZE.x - d.gap.end.x, d.gap.size.y))
+		_front_gap_pieces[d.bit] = _add_front_piece(d.gap)</code></pre></figure></aside>
 <p><code>var mode := Mode.WALL: set = set_mode</code> is a property with a setter: assigning <code>door.mode = Door.Mode.LOCKED</code> runs <code>set_mode</code>, which updates the visuals. <code>_draw()</code> is called by Godot when the node needs painting; <code>queue_redraw()</code> asks for that.</p>
 
 <h2 id="rooms--locking-the-player-in">Locking the player in</h2>
@@ -6388,6 +6406,7 @@ print("drew " .. count .. " pieces of gear")</code></pre></figure>
 <aside class="lens try"><b>Try it</b><p>Add a piece: copy a row of <code>items/gear.gd</code>, give it a new name such as <code>&amp;"jester_cap"</code>, a shape, two colours, an effect and an unlock like <code>["runs", 4]</code>. Run <code>tools\aseprite\build_art.bat</code> with the path to Aseprite to draw its picture, then play: after four runs it can turn up in chests and shops, shows on the hero, and is listed on the hero page, with no other change.</p></aside>
 
 <h2 id="mechanics--the-hero-in-three-layers">The hero in three layers</h2>
+<aside class="lens note"><b>Note</b><p>The hero is the one picture the new art style did not replace: the style was taken from him. A full redraw was made and turned down. What did change is that he no longer wears goggles on his head. <code>tools/style/remove_goggles.py</code> took them off every frame of every sheet and filled where they were with his own hair, each pixel taking the hair colour above it so the strands carry on down; the sheets as they were are kept in <code>art/player/original/</code>. The three layers below were then cut again from the new sheets.</p></aside>
 <p>For gear to show on the hero, the hero's picture had to stop being one picture. Each of the 13 sprite sheets is cut into three: head, body and feet, in <code>assets/player/parts/</code>. Laid over each other they give the original back exactly; separately, each can be recoloured or redrawn without touching the others.</p>
 <figure class="code"><figcaption><span>tools/split_player_parts.py</span><button class="copy" type="button">Copy</button></figcaption><pre><code class="language-python">"""Cuts the hero's sprite sheets into three layers: head, body and feet.
 
@@ -7371,7 +7390,7 @@ func _apply_look() -&gt; void:
   <li><b>It can change in the middle of a fight.</b> The setting emits <code>Events.art_style_changed</code>; every living enemy listens and puts on the other set at once, keeping the animation it was playing. A raging boss keeps its red: <code>Boss</code> overrides <code>_apply_look()</code>, calls <code>super()</code> and tints again.</li>
   <li><b>New frames are built in code, once.</b> A creature's four sheets (front, back, left, right, three frames each) are cut into a <code>SpriteFrames</code> with <code>AtlasTexture</code> regions the first time it is asked for and kept in a dictionary.</li>
   <li><b>Sizes were kept close on purpose.</b> Each new drawing is within a few pixels of what the classic one showed on screen (the check prints both), so nothing about a fight changes with the look.</li>
-  <li><b>The Floor Master has a drawing of his own.</b> In the classic style he is the hero's own sprite, enlarged, with a violet glow and a negative <code>hover</code> to make up for the empty rows at the bottom of the hero's frames. In the new style he is a dark knight with the hero's hair and goggles, so the glow is switched off and a negative hover is ignored: new art stands on its feet.</li>
+  <li><b>The Floor Master has a drawing of his own.</b> In the classic style he is the hero's own sprite, enlarged, with a violet glow and a negative <code>hover</code> to make up for the empty rows at the bottom of the hero's frames. In the new style he is a dark knight with the hero's wild hair, so the glow is switched off and a negative hover is ignored: new art stands on its feet.</li>
   <li><b>The mimic and the haunted armour are the chest and the armour statue.</b> They are drawn by the same functions as those props, and a check compares their pictures pixel for pixel: a disguise that differs by one pixel is no disguise.</li>
 </ul>
 <figure class="code"><figcaption><span>tools/style/make_enemies.py</span><button class="copy" type="button">Copy</button></figcaption><pre><code class="language-python">"""Draws every enemy and boss in the new art style.
@@ -8038,7 +8057,7 @@ static func room_picture(classic: Texture2D) -&gt; Texture2D:
 <ul>
   <li><b>Mid greys on purpose.</b> The ten sections recolour the rooms by brightness alone (the gradient map of <a href="#bosses">Sections</a>), so the new pictures carry their drawing in brightness and stay in the middle of the range. Drawn darker, every section's colours would have sunk to their dark end.</li>
   <li><b>Quiet.</b> Low contrast and no black lines on the floor, so outlined furniture and creatures stand out; one dark line marks where a wall drops to the floor.</li>
-  <li><b>The front walls are cut from the same picture.</b> <code>tools/style/make_rooms.py</code> copies the side and bottom walls out of the first room picture into <code>front_walls.png</code>, so the wall in front of the player always matches the wall behind it.</li>
+  <li><b>The front walls are cut from the same picture.</b> <code>tools/style/make_rooms.py</code> copies the side and bottom walls out of the first room picture into <code>front_walls.png</code> (the game only draws the bottom one in front, see <a href="#rooms">Doors made from the room image</a>), so the wall in front of the player always matches the wall behind it.</li>
 </ul>
 <p>The hatch of the stairs is not a prop: the classic one is the big trapdoor picture at half size. <code>Stairs</code> gets its own small <code>_apply_look()</code> that shows a hatch drawn at that size.</p>
 <p>The prop pictures come from <code>tools/style/make_props.py</code>, built on the same <code>Pen</code>, <code>toon()</code> and <code>outline()</code> as the creatures. It draws the 36 replacements into <code>assets/props_new/</code> and the props that exist only in the new style into <code>assets/props/</code>. A second script, <code>make_prop_scenes.py</code>, writes the scenes of those new props from their pictures: it reads where the paint ends to place the sprite on the node's origin, and gives each a collider over its whole top (things seen from above, like the broken table) or only at its foot (things that stand upright).</p>
@@ -8521,7 +8540,7 @@ void fragment() {
 <section class="chapter" id="testing" data-part="Working practices" data-title="Checking the game">
 <div class="eyebrow">Working practices</div>
 <h1>Checking the game</h1>
-<p class="lede">Every phase of this game was checked by a script before it was called done: 810 checks in 22 scenes, run from the command line with no window. They found real bugs that playing would have taken hours to hit, and they are why later phases could change early code without fear.</p>
+<p class="lede">Every phase of this game was checked by a script before it was called done: 811 checks in 22 scenes, run from the command line with no window. They found real bugs that playing would have taken hours to hit, and they are why later phases could change early code without fear.</p>
 <div class="uses"><b>Godot features used</b><span>--headless</span><span>--fixed-fps</span><span>Input.action_press()</span><span>physics_frame</span><span>get_tree().quit()</span><span>viewport screenshots</span></div>
 
 <h2 id="testing--a-check-is-a-scene">A check is a scene</h2>

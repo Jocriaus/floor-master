@@ -452,23 +452,22 @@ func _set_door(d: Door, mode: Door.Mode) -> void:
 		(_front_gap_pieces[d.bit] as Sprite2D).visible = mode == Door.Mode.WALL
 
 
-## The front wall image is drawn in strips, so the strip over a doorway can be
-## hidden when that door exists. Otherwise the player would vanish behind it.
+## The bottom wall is the one wall between the camera and the room: whoever
+## walks down to it goes behind it. So it is drawn again in front of everyone,
+## in strips, so the strip over the south doorway can be hidden when that door
+## exists (otherwise the player would vanish into it).
+## The side walls are not: they stand beside the room, not in front of it. A
+## player in an east or west doorway is drawn over the wall above the gap,
+## which is further back than they are. The background shows the side walls.
 func _build_front_walls() -> void:
 	if front_walls_texture == null:
 		return
 	for d: Door in doors.get_children():
-		if d.bit == DungeonGenerator.NORTH:
-			continue                   # the front layer has no top wall
-		var strip := Rect2(0, 0, d.gap.size.x, SIZE.y) if d.gap.size.x < d.gap.size.y \
-			else Rect2(0, d.gap.position.y, SIZE.x, d.gap.size.y)
-		if d.gap.size.x < d.gap.size.y:
-			strip.position.x = d.gap.position.x
-			_add_front_piece(Rect2(strip.position.x, 0, strip.size.x, d.gap.position.y))
-			_add_front_piece(Rect2(strip.position.x, d.gap.end.y, strip.size.x, SIZE.y - d.gap.end.y))
-		else:
-			_add_front_piece(Rect2(0, strip.position.y, d.gap.position.x, strip.size.y))
-			_add_front_piece(Rect2(d.gap.end.x, strip.position.y, SIZE.x - d.gap.end.x, strip.size.y))
+		if d.bit != DungeonGenerator.SOUTH:
+			continue
+		# the bottom wall left of the doorway, right of it, and over it
+		_add_front_piece(Rect2(0, d.gap.position.y, d.gap.position.x, d.gap.size.y))
+		_add_front_piece(Rect2(d.gap.end.x, d.gap.position.y, SIZE.x - d.gap.end.x, d.gap.size.y))
 		_front_gap_pieces[d.bit] = _add_front_piece(d.gap)
 
 

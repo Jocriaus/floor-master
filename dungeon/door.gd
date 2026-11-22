@@ -23,10 +23,10 @@ var _blocker: CollisionShape2D
 
 
 func _ready() -> void:
-	# The bars of the east, west and south doors are in the wall that is drawn
-	# in front of everyone, so they go above it. The north door is in the back
-	# wall: whoever stands in front of it must be drawn over its bars.
-	z_index = BEHIND_ACTORS if bit == DungeonGenerator.NORTH else IN_FRONT
+	# The bars of the south door are in the wall that is drawn in front of
+	# everyone, so they go above it. The others are in the back wall and the
+	# side walls: whoever stands in front of or beside them is drawn over them.
+	z_index = IN_FRONT if bit == DungeonGenerator.SOUTH else BEHIND_ACTORS
 
 	_patch = Sprite2D.new()            # the strip of floor, just above the background
 	_patch.centered = false

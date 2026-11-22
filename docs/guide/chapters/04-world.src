@@ -12,7 +12,7 @@ Room        [Node2D]        room.gd; y-sort on
 ├─ Walls      [StaticBody2D] eight rectangles, leaving a gap on each side
 ├─ Doors      [Node2D]      North, East, South, West: four Door nodes
 ├─ Sorted     [Node2D]      furniture, enemies, pickups; y-sort on
-├─ FrontWalls [Node2D]      the parts of the wall drawn over actors, z 10
+├─ FrontWalls [Node2D]      the bottom wall, drawn again over actors, z 10
 └─ Trigger    [Area2D]      the inside of the room; looks at "player"
 ```
 
@@ -35,7 +35,7 @@ Room        [Node2D]        room.gd; y-sort on
 <ul>
   <li>Every prop and actor has its origin at its base (the feet, the bottom of a barrel). The prop builder shifts each sprite up by half its height so this holds.</li>
   <li>Y-sort only compares siblings, unless the parents have it on too. The player is a child of `Game` while furniture is a child of `Game/Dungeon/Room/Sorted`. Because <i>every</i> node on that chain has `y_sort_enabled`, they are sorted together as if they were siblings.</li>
-  <li>Things that must never be sorted use `z_index` instead: the background at -10, rugs at -5, the front wall strips at 10.</li>
+  <li>Things that must never be sorted use `z_index` instead: the background at -10, rugs at -5, the bottom wall's strips at 10.</li>
 </ul>
 :::note
 <p>Tables caused a visible bug late in the project. A prop's collider normally covers only the bottom 60% of its art, so the player can stand "behind" a barrel and be partly hidden. The three tables are 195 pixels tall and seen from above; with a 60% collider the player could walk into the top part and end up drawn <i>under the tabletop</i>. Tables now have a collider over their whole surface. The rule: an upright object is solid at its base, a flat object is solid all over.</p>
@@ -62,7 +62,9 @@ Room        [Node2D]        room.gd; y-sort on
 :::src dungeon/door.gd#set_mode,_draw
 :::src dungeon/door.gd#_ready
 :::note
-<p>Which layer the bars are drawn on depends on the wall they are in. The east, west and south doors are in the walls that are drawn in front of everyone (`FrontWalls`, z 10), so their bars go above that (`IN_FRONT`, 11). The north door is in the back wall: a player standing just inside it must be drawn over its bars, so they go just above the rugs and below everyone (`BEHIND_ACTORS`, -4). For a long time all four used 11, and a player who walked in through the north door had the bars drawn across their head when the doors locked.</p>
+<p>Which layer the bars are drawn on depends on the wall they are in, and so does which walls are drawn over the player at all. Seen from above and a little to the south, only the bottom wall stands between the camera and the room: whoever walks down to it goes behind it. So the bottom wall is drawn a second time, in `FrontWalls` (z 10), and the south door's bars above that (`IN_FRONT`, 11). The back wall and the side walls are further back than, or beside, a player standing by them, so they stay in the background and their doors' bars go just above the rugs and below everyone (`BEHIND_ACTORS`, -4).</p>
+<p>Both halves of that were bugs first, reported from play with a screenshot. All four doors' bars used to be at 11, so a player who came in through the north door had bars across their head when the doors locked. And the side walls used to be in `FrontWalls` too, so a player in an east or west doorway was covered by the wall above the gap. A check now asserts that only the bottom wall is in front and which doors' bars go where.</p>
+:::src dungeon/room.gd#_build_front_walls
 :::
 <p>`var mode := Mode.WALL: set = set_mode` is a property with a setter: assigning `door.mode = Door.Mode.LOCKED` runs `set_mode`, which updates the visuals. `_draw()` is called by Godot when the node needs painting; `queue_redraw()` asks for that.</p>
 

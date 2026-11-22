@@ -35,6 +35,7 @@ Most art is drawn by scripts, so it can be redrawn and stays consistent:
 | `python tools/style/make_rooms.py` | Room floors and walls in the new style (`assets/rooms_new/`) |
 | `python tools/style/make_style_proposal.py` | The art style proposal sheet |
 | `tools\aseprite\build_art.bat "<path to Aseprite.exe>"` | With Aseprite: weapon attacks, standing animations, gear, extra props, spells, the Demon King, the icon |
+| `python tools/style/remove_goggles.py` | Took the goggles off the hero's head (originals in `art/player/original/`) |
 | `python tools/split_player_parts.py` | Cuts the hero into head, body and feet layers |
 | `python tools/make_placeholder_audio.py` | Sound effects and music |
 
@@ -46,4 +47,4 @@ Each check is a scene that prints PASS or FAIL lines and exits:
 godot --headless --fixed-fps 60 --path . res://tests/phase5_check.tscn
 ```
 
-There are 22 of them in `tests/` (`phase2` to `phase12`, `phase10a`, `phase10b`, `shaders`, `gear`, `continue`, `props`, `history`, `deep`, `rank`, `predict`, `spell`, `art`). `phase9_check` must be run without `--fixed-fps`. Together they hold 810 checks.
+There are 22 of them in `tests/` (`phase2` to `phase12`, `phase10a`, `phase10b`, `shaders`, `gear`, `continue`, `props`, `history`, `deep`, `rank`, `predict`, `spell`, `art`). `phase9_check` must be run without `--fixed-fps`. Together they hold 811 checks.

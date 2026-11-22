@@ -117,11 +117,23 @@ func _rooms() -> void:
 	var doors_ok := true
 	for cell: Vector2i in game.dungeon.rooms:
 		for d: Door in (game.dungeon.rooms[cell] as Room).doors.get_children():
-			var wanted := Door.BEHIND_ACTORS if d.bit == DungeonGenerator.NORTH else Door.IN_FRONT
+			var wanted := Door.IN_FRONT if d.bit == DungeonGenerator.SOUTH else Door.BEHIND_ACTORS
 			if d.z_index != wanted:
 				doors_ok = false
-	_check("the bars of a north door are drawn behind whoever stands in front of them; the others in front, with their wall",
+	_check("the bars of the north, east and west doors are drawn behind whoever stands by them; the south door's in front, with its wall",
 		doors_ok and Door.BEHIND_ACTORS > -5 and Door.BEHIND_ACTORS < 0 and Door.IN_FRONT > 10)
+	var walls_ok := true
+	var with_front := 0
+	for cell: Vector2i in game.dungeon.rooms:
+		var room: Room = game.dungeon.rooms[cell]
+		if room.front_walls.get_child_count() > 0:
+			with_front += 1
+		for piece: Sprite2D in room.front_walls.get_children():
+			# only the bottom wall is drawn in front of everyone, never a side wall
+			if piece.region_rect.position.y < Room.SIZE.y - 30.0 or piece.region_rect.size.y > 30.0:
+				walls_ok = false
+	_check("only the bottom wall is drawn in front of everyone: a player in a side doorway is not covered by the side wall",
+		walls_ok and with_front > 0)
 	game.queue_free()
 	await _frames(3)
 
