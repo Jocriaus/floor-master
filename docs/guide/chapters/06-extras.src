@@ -96,6 +96,15 @@
   <li><b>Traps keep away from doors.</b> No trap is placed within 50 pixels of a doorway, so nobody walks into a room and onto spikes.</li>
 </ul>
 :::src objects/spike_trap.gd
+<h3>A broken table, and the furniture of each section</h3>
+:::shot section_props A room of The Sunken Vaults: a barnacled urn and a puddle are this section's own, beside a broken table.
+<p>A broken table joined the obstacles every fight room may get. And each of the nine lower sections has two props of its own, named in its row of `FloorThemes`: mushrooms and mossy logs in the cellars, ice crystals and coffins in the crypt, an urn and puddles in the sunken vaults, anvils and cracks of lava in the depths, skull piles and sarcophagi in the catacombs, toxic barrels and sludge in the sewers, cages and candle stands in the keep, obsidian spires and a gold gargoyle at the throne, demon statues and brimstone at the gate. A fight room adds one or two of each.</p>
+:::src dungeon/room.gd#_add_section_prop,_open_around_rect
+<ul>
+  <li><b>Bigger things need a bigger ring of free floor.</b> The first obstacles each fit in one cell of the path grid, so "the eight cells round it are free" was enough. A sarcophagus covers six cells. `_open_around_rect()` takes the prop's collider instead: every cell it touches, and one more all round, must be free, and all of them are then marked taken. A check walks from the middle of every room to every door on every section's floors.</li>
+  <li><b>Flat things lie on the floor layer</b> (puddles, sludge, lava cracks) and are walked over; the two that break (the urn and the toxic barrel) are `Breakable` like barrels.</li>
+  <li><b>Drawn after everything else.</b> The section props take their numbers from the room's extras source after all the older extras have been placed, so the first five floors are furnished exactly as before.</li>
+</ul>
 <p>The trap is an `Area2D` on the floor layer with a three-frame picture: down, tips showing, up. It runs on a clock of its own, with a different starting point per trap so a room's traps do not move together. It hurts the player once per rise, however long they stand there, and never hurts enemies, who do not know to avoid it. The brazier's flame is a `CPUParticles2D` in the scene: fourteen small squares rising and fading, no picture needed.</p>
 :::gamer
 <p>The warning frame is the point of the trap. A hazard that can be read and timed is a decision (wait, or dash across?); one that cannot is just damage. The same rule made the bosses' attacks draw their shape on the floor first.</p>
@@ -170,21 +179,35 @@
 :::
 
 <h2>Two art styles, one switch</h2>
-:::shot art_new A fight in the new art style: enemies redrawn to the rules of the hero's sprite, each on a shadow.
-<p>The game has two sets of pictures for its enemies and bosses. <b>Classic</b> is the art it was built with: small drawings from the Unity prototype, enlarged two to five times in the game. <b>New</b> is a redrawn set that follows the hero's sprite: every picture drawn at the size it appears, a one-pixel black outline, three tones per material with the light from the upper left, big heads, and a soft shadow underneath. New is the default; Settings has a switch back to Classic. Most pictures in this manual were taken in the classic style.</p>
-:::src autoload/art_style.gd
+:::shot art_new A fight room on floor 4 in the new art style: enemies, furniture, paintings and rugs redrawn to the rules of the hero's sprite, everything that stands on a shadow.
+<p>The game has two sets of pictures for its creatures and its furniture. <b>Classic</b> is the art it was built with: small drawings from the Unity prototype, enlarged two to five times in the game. <b>New</b> is a redrawn set that follows the hero's sprite: every picture drawn at the size it appears, a one-pixel black outline, three tones per material with the light from the upper left, big heads, and a soft shadow under everything that stands. New is the default; Settings has a switch back to Classic. Most other pictures in this manual were taken in the classic style.</p>
+<p>The rules were agreed on a proposal sheet before anything was drawn (`docs/design/style_proposal.png`), and each stage was shown on a sheet of its own before it went in: the creatures (`style_enemies.png`), then the props (`style_props.png`). The room floors and walls are the last stage and still classic.</p>
+
+<h3>Creatures</h3>
+:::src autoload/art_style.gd#has,frames
 :::src actors/enemies/enemy.gd#_apply_look
 <ul>
-  <li><b>Only pictures depend on the style.</b> An enemy's numbers and hit areas come from its stats file and are the same in both. `_apply_look()` was split off from `_apply_stats()` for this: it chooses the frames, the scale, the tint and the shadow, and nothing else. A check builds the Golem in both styles and compares health, damage and all three hit areas.</li>
-  <li><b>It can change in the middle of a fight.</b> The setting emits `Events.art_style_changed`; every living enemy listens and puts on the other set at once, keeping the animation it was playing.</li>
-  <li><b>New frames are built in code, once.</b> A creature's four sheets (front, back, left, right, three frames each) are cut into a `SpriteFrames` with `AtlasTexture` regions the first time it is asked for and kept in a dictionary. The classic frames are `.tres` files made in the editor; both end up as the same kind of object, which is why the enemy script does not care.</li>
+  <li><b>Only pictures depend on the style.</b> An enemy's numbers and hit areas come from its stats file and are the same in both. `_apply_look()` was split off from `_apply_stats()` for this: it chooses the frames, the scale, the tint, the glow and the shadow, and nothing else. A check builds the Golem in both styles and compares health, damage and all three hit areas.</li>
+  <li><b>It can change in the middle of a fight.</b> The setting emits `Events.art_style_changed`; every living enemy listens and puts on the other set at once, keeping the animation it was playing. A raging boss keeps its red: `Boss` overrides `_apply_look()`, calls `super()` and tints again.</li>
+  <li><b>New frames are built in code, once.</b> A creature's four sheets (front, back, left, right, three frames each) are cut into a `SpriteFrames` with `AtlasTexture` regions the first time it is asked for and kept in a dictionary.</li>
   <li><b>Sizes were kept close on purpose.</b> Each new drawing is within a few pixels of what the classic one showed on screen (the check prints both), so nothing about a fight changes with the look.</li>
+  <li><b>The Floor Master has a drawing of his own.</b> In the classic style he is the hero's own sprite, enlarged, with a violet glow and a negative `hover` to make up for the empty rows at the bottom of the hero's frames. In the new style he is a dark knight with the hero's hair and goggles, so the glow is switched off and a negative hover is ignored: new art stands on its feet.</li>
+  <li><b>The mimic and the haunted armour are the chest and the armour statue.</b> They are drawn by the same functions as those props, and a check compares their pictures pixel for pixel: a disguise that differs by one pixel is no disguise.</li>
 </ul>
 :::src tools/style/make_enemies.py
 <p>The new pictures are drawn by a script, not by hand. Each creature is a function of direction, frame and size. Its shapes are laid out on a small grid and multiplied by the size before drawing, so the Bone Warden is a real large drawing with the same one-pixel outline as the small skeleton, not the skeleton enlarged. Two functions then apply the rules to whatever was drawn: `toon()` gives pixels near the lower right edge the dark tone and pixels at the upper left edge the light tone, and `outline()` adds the black line. That is why every creature follows the rules exactly: the rules are code.</p>
-:::note
-<p>The mimic and the haunted armour keep their classic pictures in both styles for now. They pose as a chest and as a suit of armour, so they must look exactly like those props, and the props have not been redrawn yet. The Floor Master is the hero's own sprite, and the Demon King was drawn in the new style from the start.</p>
-:::
+
+<h3>Props</h3>
+:::src autoload/art_style.gd#new_picture_for,painted,place
+:::src objects/prop.gd#_ready,_apply_look
+<ul>
+  <li><b>No prop scene changed.</b> `ArtStyle.PROP_PICTURES` lists, for each classic picture file, its new picture. A prop looks up whatever its sprite shows, so the barrel scene, the treasure chest (which is the chest scene with a script on top) and every room template work in both styles untouched.</li>
+  <li><b>The new picture stands where the old one stood.</b> The two pictures are different sizes and have different empty margins, so `place()` reads the painted rectangle of each (`Image.get_used_rect()`, once per picture) and lines up the bottom middle of the paint: that is where the prop meets the floor, the point Y-sort compares. Flat things (rugs, the hatch) line up their middles instead. The corner is rounded to a whole pixel so nothing is drawn half a pixel off.</li>
+  <li><b>Some classic props were two pictures</b> (the column and its top, a table and its legs). The new style draws each as one, so `_apply_look()` shows the first sprite and hides the rest, and puts them all back for the classic style.</li>
+  <li><b>Colliders are never touched.</b> A check goes through every prop scene, switches the style back and forth, and asserts that the collider is the same, that the paint stands within a pixel of where it stood, and that the classic look comes back exactly.</li>
+</ul>
+<p>The hatch of the stairs is not a prop: the classic one is the big trapdoor picture at half size. `Stairs` gets its own small `_apply_look()` that shows a hatch drawn at that size.</p>
+<p>The prop pictures come from `tools/style/make_props.py`, built on the same `Pen`, `toon()` and `outline()` as the creatures. It draws the 36 replacements into `assets/props_new/` and the props that exist only in the new style into `assets/props/`. A second script, `make_prop_scenes.py`, writes the scenes of those new props from their pictures: it reads where the paint ends to place the sprite on the node's origin, and gives each a collider over its whole top (things seen from above, like the broken table) or only at its foot (things that stand upright).</p>
 <table>
   <thead><tr><th>How to offer two looks</th><th>Fits</th><th>Notes</th></tr></thead>
   <tbody>

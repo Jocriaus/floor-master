@@ -1,0 +1,22 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://objects/prop.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/props/sarcophagus.png" id="2"]
+
+[sub_resource type="RectangleShape2D" id="shape"]
+size = Vector2(28, 47)
+
+[node name="Sarcophagus" type="Node2D"]
+script = ExtResource("1")
+base_offset = 27.5
+solid = true
+
+[node name="Sprite2D" type="Sprite2D" parent="."]
+position = Vector2(1, -27)
+texture = ExtResource("2")
+
+[node name="Body" type="StaticBody2D" parent="."]
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Body"]
+position = Vector2(0, -23.5)
+shape = SubResource("shape")

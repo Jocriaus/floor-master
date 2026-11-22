@@ -1,7 +1,11 @@
 extends Node
-## Saves pictures of fights in the new art style: two fight rooms and the
-## first four bosses. SHOT_OUT is the file prefix; writes <prefix>_1.png to _6.png.
+## Saves pictures of the game in the new art style: fight rooms of several
+## sections, a treasure room and the Floor Master. SHOT_OUT is the file
+## prefix; writes <prefix>_1.png onwards. SHOT_STYLE=classic for the old art.
 ## Nothing here touches the player's files.
+
+const VIEWS := [[4, "combat"], [6, "combat"], [16, "combat"], [26, "combat"], [41, "combat"], [46, "combat"], [2, "treasure"], [5, "boss"]]
+
 
 func _ready() -> void:
 	Save.settings_path = "user://shot_settings.cfg"
@@ -17,26 +21,18 @@ func _ready() -> void:
 	await _wait(5)
 	game.player.hurtbox.invulnerable = true
 	var shot := 0
-	Run.floor_num = 4
-	game.start_floor()
-	await _wait(5)
-	for cell: Vector2i in game.dungeon.rooms:
-		var room: Room = game.dungeon.rooms[cell]
-		if room.data["type"] == "combat" and shot < 2:
-			shot += 1
-			game.player.global_position = room.global_position + room._free_spot(Vector2(320, 300))
-			await _wait(90)
-			_save("%s_%d.png" % [prefix, shot])
-	for floor_num in range(1, 5):
-		Run.floor_num = floor_num
+	for view: Array in VIEWS:
+		Run.floor_num = view[0]
 		game.start_floor()
 		await _wait(5)
 		for cell: Vector2i in game.dungeon.rooms:
-			if game.layout[cell]["type"] == "boss":
-				game.player.global_position = (game.dungeon.rooms[cell] as Room).global_position + Vector2(200, 290)
+			var room: Room = game.dungeon.rooms[cell]
+			if game.layout[cell]["type"] == view[1] and cell != Vector2i.ZERO:
+				game.player.global_position = room.global_position + room._free_spot(Vector2(200, 300))
 				await _wait(110)
 				shot += 1
 				_save("%s_%d.png" % [prefix, shot])
+				break
 	get_tree().quit()
 
 

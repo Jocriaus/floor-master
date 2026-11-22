@@ -185,6 +185,13 @@ func _on_health_changed(hp: float, max_hp: float) -> void:
 			room.spawn_enemy.call_deferred(load(GOLEMLING), room.keep_inside(global_position + Vector2(40.0 * side, 30.0)) - room.global_position)
 
 
+## A change of art style keeps the red of a raging boss.
+func _apply_look() -> void:
+	super()
+	if raging:
+		sprite.modulate = RAGE_TINT
+
+
 func _on_died() -> void:
 	super()
 	queue_redraw()

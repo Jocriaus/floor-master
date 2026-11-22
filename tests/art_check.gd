@@ -1,12 +1,13 @@
 extends Node
 ## Automated check of the two art styles: the new pictures are complete, each
-## enemy shows the right set, sizes stay close so fights do not change, the
-## style can be switched in the middle of a fight, and the choice is saved.
+## enemy and prop shows the right set, sizes and colliders stay as they were so
+## fights do not change, the style can be switched in the middle of a fight,
+## and the choice is saved.
 ## Run: godot --headless --fixed-fps 60 --path . res://tests/art_check.tscn
 
 const REDRAWN := ["skeleton", "bone_thrower", "bat", "bat_swarmling", "ember_bat", "skull_fire", "wisp", "golemling",
-	"bone_warden", "night_mother", "golem", "ember_skull"]
-const NOT_YET := ["haunted_armour", "mimic", "floor_master", "demon_king"]
+	"haunted_armour", "mimic", "bone_warden", "night_mother", "golem", "ember_skull", "floor_master"]
+const NOT_YET := ["demon_king"]
 
 var _failures := 0
 
@@ -43,6 +44,7 @@ func _run() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Save.settings_path))
 	_pictures()
 	await _on_enemies()
+	await _on_props()
 	await _the_setting()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Save.settings_path))
 	print("\n%d failure(s)" % _failures)
@@ -73,7 +75,7 @@ func _pictures() -> void:
 		if not black_on_edge:
 			outlined = false
 			print("      %s has no black outline" % name)
-	_check("all twelve redrawn creatures have four directions of three frames", complete)
+	_check("all fifteen redrawn creatures have four directions of three frames", complete)
 	_check("every one of them has the black outline", outlined)
 	_check("the frames of a creature are built once and shared", ArtStyle.frames(&"bat") == ArtStyle.frames(&"bat"))
 	_check("a name with no pictures is not a creature", not ArtStyle.has(&"") and not ArtStyle.has(&"unicorn"))
@@ -107,7 +109,7 @@ func _on_enemies() -> void:
 			print("      %s is not in its new look" % name)
 		# the picture stands on the enemy's feet: its lower edge is at the node (or above it by the hover)
 		var bottom := enemy.sprite.position.y + _shown_height(enemy) / 2.0
-		if not is_equal_approx(bottom, -enemy.stats.hover):
+		if not is_equal_approx(bottom, -maxf(enemy.stats.hover, 0.0)):
 			new_ok = false
 			print("      %s does not stand on its feet: %.1f" % [name, bottom])
 		var ratio: float = _shown_height(enemy) / classic_heights[name]
@@ -115,7 +117,7 @@ func _on_enemies() -> void:
 			sizes_ok = false
 		print("      %-14s classic %3.0f px tall, new %3.0f" % [name, classic_heights[name], _shown_height(enemy)])
 		enemy.free()
-	_check("in the new style each of the twelve shows its own pictures as drawn: no scale, no tint, on a shadow", new_ok)
+	_check("in the new style each of the fifteen shows its own pictures as drawn: no scale, no tint, on a shadow", new_ok)
 	_check("no creature is less than half or more than 1.7 times as tall as before, so hit areas still fit", sizes_ok)
 	var kept := true
 	for name: String in NOT_YET:
@@ -124,7 +126,38 @@ func _on_enemies() -> void:
 		if enemy.sprite.sprite_frames != enemy.stats.frames or not is_equal_approx(_shown_height(enemy), classic_heights[name]):
 			kept = false
 		enemy.free()
-	_check("the four without new pictures keep their look in either style", kept)
+	_check("the Demon King, drawn in this style from the start, looks the same in either", kept)
+
+	var master := _enemy("floor_master")
+	await _frames(1)
+	var glow: Color = (master.sprite.material as ShaderMaterial).get_shader_parameter(&"glow_color")
+	_check("the new Floor Master is his own drawing, without the violet glow the copied hero needed", glow.a == 0.0
+		and master.sprite.sprite_frames != load("res://actors/player/player_frames.tres"))
+	Save.set_art_style(ArtStyle.CLASSIC)
+	await _frames(1)
+	glow = (master.sprite.material as ShaderMaterial).get_shader_parameter(&"glow_color")
+	_check("in the classic style he is the hero's copy with the glow, as before", glow == master.stats.glow
+		and master.sprite.sprite_frames == load("res://actors/player/player_frames.tres"))
+	master.free()
+	Save.set_art_style(ArtStyle.NEW)
+
+	# the mimic must look exactly like the chest it poses as
+	var chest_picture := ArtStyle.prop_texture(&"chest").get_image()
+	var mimic_picture := (ArtStyle.frames(&"mimic").get_frame_texture(&"walk_down", 0) as AtlasTexture)
+	var mimic_image := mimic_picture.atlas.get_image().get_region(Rect2i(mimic_picture.region))
+	var chest_paint := chest_picture.get_region(chest_picture.get_used_rect())
+	var mimic_paint := mimic_image.get_region(mimic_image.get_used_rect())
+	chest_paint.convert(Image.FORMAT_RGBA8)
+	mimic_paint.convert(Image.FORMAT_RGBA8)
+	_check("the mimic is the chest, pixel for pixel", chest_paint.get_data() == mimic_paint.get_data())
+	var statue := ArtStyle.prop_texture(&"knight").get_image()
+	var armour_frame := ArtStyle.frames(&"haunted_armour").get_frame_texture(&"walk_down", 0) as AtlasTexture
+	var armour := armour_frame.atlas.get_image().get_region(Rect2i(armour_frame.region))
+	statue = statue.get_region(statue.get_used_rect())
+	armour = armour.get_region(armour.get_used_rect())
+	statue.convert(Image.FORMAT_RGBA8)
+	armour.convert(Image.FORMAT_RGBA8)
+	_check("and the haunted armour is the armour statue, sword and all", statue.get_data() == armour.get_data())
 
 	var elite := _enemy("skeleton", true)
 	await _frames(1)
@@ -169,6 +202,97 @@ func _on_enemies() -> void:
 	_check("and one at their feet in the new style", hero.sprite.get_node_or_null("Shadow") != null
 		and (hero.sprite.get_node("Shadow") as Node2D).get_index() == 0)
 	hero.free()
+
+
+## The rectangle a sprite's paint covers, in the space of its prop.
+func _paint_of(sprite: Sprite2D) -> Rect2:
+	var used := ArtStyle.painted(sprite.texture)
+	var corner := sprite.position - sprite.texture.get_size() / 2.0 * sprite.scale
+	return Rect2(corner + used.position * sprite.scale, used.size * sprite.scale).abs()
+
+
+func _on_props() -> void:
+	var pictures_there := ResourceLoader.exists(ArtStyle.PROP_FOLDER % "hatch_small")
+	for name: StringName in ArtStyle.PROP_PICTURES.values():
+		if not ResourceLoader.exists(ArtStyle.PROP_FOLDER % name):
+			pictures_there = false
+			print("      no new picture %s" % name)
+	_check("every classic prop picture has its new one", pictures_there and ArtStyle.PROP_PICTURES.size() == 36)
+
+	var scenes: Array[String] = []
+	for folder: String in ["res://objects/props/", "res://objects/decor/"]:
+		for file in DirAccess.get_files_at(folder):
+			if file.ends_with(".tscn"):
+				scenes.append(folder + file)
+	var swapped := 0
+	var placed := true
+	var same_collider := true
+	var restored := true
+	var untouched := true
+	for path in scenes:
+		Save.set_art_style(ArtStyle.CLASSIC)
+		var prop: Prop = load(path).instantiate()
+		add_child(prop)
+		var sprites: Array = prop.get_children().filter(func(node: Node) -> bool: return node is Sprite2D)
+		if sprites.is_empty():
+			prop.free()
+			continue
+		var first: Sprite2D = sprites[0]
+		var classic := [first.texture, first.position, first.scale]
+		var classic_paint := _paint_of(first)
+		var body := prop.get_node_or_null("Body/CollisionShape2D") as CollisionShape2D
+		var collider_before: Variant = [body.position, (body.shape as RectangleShape2D).size] if body else null
+		Save.set_art_style(ArtStyle.NEW)
+		if ArtStyle.new_picture_for(classic[0]) == null:
+			if first.texture != classic[0] or first.position != classic[1]:
+				untouched = false
+				print("      %s changed though it has no new picture" % path)
+			prop.free()
+			continue
+		swapped += 1
+		var paint := _paint_of(first)
+		var others_hidden := sprites.slice(1).all(func(other: Sprite2D) -> bool: return not other.visible)
+		var anchor_before := classic_paint.get_center() if prop.on_floor else Vector2(classic_paint.get_center().x, classic_paint.end.y)
+		var anchor_now := paint.get_center() if prop.on_floor else Vector2(paint.get_center().x, paint.end.y)
+		if first.texture == classic[0] or absf(first.scale.x) != 1.0 or absf(first.scale.y) != 1.0 or not others_hidden \
+				or anchor_before.distance_to(anchor_now) > 1.01:
+			placed = false
+			print("      %s: stands at %s, the classic art at %s" % [path.get_file(), anchor_now, anchor_before])
+		if body and [body.position, (body.shape as RectangleShape2D).size] != collider_before:
+			same_collider = false
+		Save.set_art_style(ArtStyle.CLASSIC)
+		if first.texture != classic[0] or first.position != classic[1] or first.scale != classic[2] \
+				or not sprites.all(func(other: Sprite2D) -> bool: return other.visible):
+			restored = false
+		prop.free()
+	_check("in the new style every prop with a new picture shows it as drawn, standing where the old one stood",
+		placed and swapped >= 30, "%d props" % swapped)
+	_check("no prop's collider changes with the style", same_collider)
+	_check("back in the classic style each looks exactly as before", restored)
+	_check("props already in the style (vase, rubble, the section props) are the same in both", untouched)
+
+	# the treasure chest is the chest scene with a script on top
+	Save.set_art_style(ArtStyle.CLASSIC)
+	var chest: Node = load("res://objects/treasure_chest.tscn").instantiate()
+	add_child(chest)
+	Save.set_art_style(ArtStyle.NEW)
+	var chest_sprite := chest.get_children().filter(func(node: Node) -> bool: return node is Sprite2D)[0] as Sprite2D
+	_check("the treasure chest changes with the style too", chest_sprite.texture == ArtStyle.prop_texture(&"chest"))
+	chest.free()
+
+	# the hatch of the stairs
+	Save.set_art_style(ArtStyle.CLASSIC)
+	var stairs: Stairs = load("res://objects/stairs.tscn").instantiate()
+	add_child(stairs)
+	var hatch: Sprite2D = stairs.get_node("Sprite2D")
+	var classic_size := hatch.texture.get_size() * hatch.scale
+	Save.set_art_style(ArtStyle.NEW)
+	_check("the hatch of the stairs gets a small hatch drawn at its size", hatch.texture == ArtStyle.prop_texture(&"hatch_small")
+		and hatch.scale == Vector2.ONE and hatch.texture.get_size() == classic_size)
+	Save.set_art_style(ArtStyle.CLASSIC)
+	_check("and the old picture back", hatch.texture.resource_path.ends_with("secret_door.png") and hatch.scale == Vector2(0.5, 0.5))
+	stairs.free()
+	await _frames(2)
 
 
 func _the_setting() -> void:

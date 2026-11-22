@@ -1,18 +1,18 @@
-[gd_resource type="Resource" script_class="EnemyStats" load_steps=3 format=3]
+[gd_resource type="Resource" script_class="EnemyStats" format=3 uid="uid://bl5xvrpbor8n8"]
 
-[ext_resource type="Script" path="res://actors/enemies/enemy_stats.gd" id="1"]
+[ext_resource type="Script" uid="uid://c755sl6p1je3h" path="res://actors/enemies/enemy_stats.gd" id="1"]
 [ext_resource type="SpriteFrames" path="res://actors/enemies/mimic_frames.tres" id="2"]
 
 [resource]
 script = ExtResource("1")
 display_name = "Mimic"
 frames = ExtResource("2")
+new_art = &"mimic"
 sprite_scale = 1.0
 spawn_time = 0.0
 wake_radius = 38.0
 base_hp = 50.0
 base_damage = 25.0
-attack_reach = 14.0
 attack_cooldown = 1.4
 attack_windup = 0.25
 xp = 35
@@ -20,7 +20,6 @@ speed = 105.0
 knockback_taken = 0.6
 hurt_radius = 13.0
 feet_radius = 7.0
-body_height = 12.0
 threat = 3.0
 coin_chance = 1.0
 coins_min = 6

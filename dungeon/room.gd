@@ -36,7 +36,10 @@ const CRATE := preload("res://objects/props/crate.tscn")
 ## What a fight room may get on top of its template: things in the way, a
 ## shelf against the back wall, bones on the floor, and spike traps.
 const OBSTACLES: Array[PackedScene] = [preload("res://objects/props/vase.tscn"), preload("res://objects/props/vase.tscn"),
-	preload("res://objects/props/rubble.tscn"), preload("res://objects/props/brazier.tscn")]
+	preload("res://objects/props/rubble.tscn"), preload("res://objects/props/brazier.tscn"),
+	preload("res://objects/props/broken_table.tscn")]
+## The props a section of the dungeon adds (FloorThemes "props").
+const SECTION_PROP := "res://objects/props/%s.tscn"
 const BOOKSHELF := preload("res://objects/props/bookshelf.tscn")
 const BONES := preload("res://objects/decor/bones.tscn")
 const SPIKES := preload("res://objects/spike_trap.tscn")
@@ -106,6 +109,7 @@ func _ready() -> void:
 		_fill_from_template()
 	_build_path_grid()
 	_add_extras()
+	_build_path_grid()                     # with every extra in it, at its full size
 	_add_special_contents()
 	trigger.body_entered.connect(_on_trigger_body_entered)
 
@@ -495,10 +499,42 @@ func _add_extras() -> void:
 	if Run.floor_num >= SPIKES_FROM_FLOOR:
 		for i in extra.randi_range(0, 2) + (1 if Run.floor_num >= 4 else 0):
 			_add_spikes(extra)
+	# the furniture of this section of the dungeon: one or two of each of its props
+	for prop_name: String in FloorThemes.of(floor_num if floor_num > 0 else Run.floor_num).get("props", []):
+		var scene: PackedScene = load(SECTION_PROP % prop_name)
+		for i in extra.randi_range(1, 2):
+			_add_section_prop(scene, extra)
 
 
-## A solid thing on a free cell whose eight neighbours are free too: with open
-## floor all round it, it can never close a passage or seal a door.
+## A solid section prop goes where an obstacle may go. Anything else (a
+## puddle, mushrooms) on a free spot of the floor away from the doors.
+func _add_section_prop(scene: PackedScene, extra: RandomNumberGenerator) -> void:
+	var probe: Prop = scene.instantiate()
+	var flat := probe.on_floor
+	var solid_one := probe.solid
+	probe.free()
+	if solid_one:
+		_add_obstacle(scene, extra)
+		return
+	for attempt in 12:
+		var cell_pos := Vector2i(extra.randi_range(3, GRID.x - 4), extra.randi_range(5, GRID.y - 4))
+		if astar.is_point_solid(cell_pos):
+			continue
+		var at := (Vector2(cell_pos) + Vector2(0.5, 0.8)) * CELL
+		var by_a_door := false
+		for d: Door in doors.get_children():
+			if d.clearance().grow(30.0).has_point(at):
+				by_a_door = true
+		if by_a_door:
+			continue
+		var prop: Prop = scene.instantiate()
+		prop.position = at
+		(floor_layer if flat else sorted).add_child(prop)
+		return
+
+
+## A solid thing where every cell it covers, and a ring of cells round it, is
+## free: with open floor all round it, it can never close a passage or seal a door.
 func _add_obstacle(scene: PackedScene, extra: RandomNumberGenerator) -> void:
 	for attempt in 12:
 		var cell_pos := Vector2i(extra.randi_range(2, GRID.x - 3), extra.randi_range(4, GRID.y - 3))
@@ -506,14 +542,31 @@ func _add_obstacle(scene: PackedScene, extra: RandomNumberGenerator) -> void:
 			continue
 		var prop: Prop = scene.instantiate()
 		prop.position = (Vector2(cell_pos) + Vector2(0.5, 0.8)) * CELL
-		if _blocks_a_doorway(prop):
+		var rect := _solid_rect(prop)
+		if _blocks_a_doorway(prop) or not _open_around_rect(rect):
 			prop.free()
 			continue
 		if prop is Breakable:
 			(prop as Breakable).broken.connect(_on_prop_broken)
 		sorted.add_child(prop)
-		astar.set_point_solid(cell_pos)            # the next extra must keep clear of this one
+		# the next extra must keep clear of this one
+		astar.set_point_solid(cell_pos)
+		for x in range(int(rect.position.x / CELL), int(rect.end.x / CELL) + 1):
+			for y in range(int(rect.position.y / CELL), int(rect.end.y / CELL) + 1):
+				if astar.is_in_boundsv(Vector2i(x, y)):
+					astar.set_point_solid(Vector2i(x, y))
 		return
+
+
+## Every cell a rectangle (in room pixels) touches, and one more all round, is free floor.
+func _open_around_rect(rect: Rect2) -> bool:
+	var from := Vector2i((rect.position / CELL).floor()) - Vector2i.ONE
+	var to := Vector2i((rect.end / CELL).floor()) + Vector2i.ONE
+	for x in range(from.x, to.x + 1):
+		for y in range(from.y, to.y + 1):
+			if not astar.is_in_boundsv(Vector2i(x, y)) or astar.is_point_solid(Vector2i(x, y)):
+				return false
+	return true
 
 
 func _open_around(cell_pos: Vector2i) -> bool:

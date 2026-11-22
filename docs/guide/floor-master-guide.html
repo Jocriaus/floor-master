@@ -197,14 +197,14 @@ figure.shot.editor .row img { min-width: 0; flex: 0 1 auto; }
     <tr><td>Sound effects and music</td><td><code>AudioStreamPlayer</code>, audio buses, autoloads</td><td><a href="#audio">Sound and music</a></td></tr>
     <tr><td>Dash, relics, breakable props, a secret basement</td><td>Data tables, composition, deterministic seeds</td><td><a href="#mechanics">Extra mechanics</a></td></tr>
     <tr><td>Gear found during a run, unlocked by what you have achieved, shown on the hero</td><td>A data table, records in a <code>ConfigFile</code>, three layered <code>AnimatedSprite2D</code>, a shader uniform per layer</td><td><a href="#mechanics">Extra mechanics</a></td></tr>
-    <tr><td>Extra obstacles and spike traps placed by the room itself</td><td>A second <code>RandomNumberGenerator</code>, <code>AStarGrid2D</code> as a map of free floor, <code>Area2D</code></td><td><a href="#mechanics">Extra mechanics</a></td></tr>
+    <tr><td>Extra obstacles, spike traps and each section's own furniture, placed by the room itself</td><td>A second <code>RandomNumberGenerator</code>, <code>AStarGrid2D</code> as a map of free floor, <code>Area2D</code></td><td><a href="#mechanics">Extra mechanics</a></td></tr>
     <tr><td>Fifty floors in ten sections, each with its own look and music</td><td>A canvas item shader (gradient map), one shared <code>ShaderMaterial</code> per section, a data table</td><td><a href="#bosses">Bosses and floors</a></td></tr>
     <tr><td>Bosses that learn a move each time they return, and a last boss that reads repeated habits</td><td>Exported lists as data, a sliding window of the player's last answers</td><td><a href="#bosses">Bosses and floors</a></td></tr>
     <tr><td>Eleven mana attacks, one known at a time</td><td>A data table with a <code>kind</code> per row, one projectile scene for both sides, node groups</td><td><a href="#hud">HUD, items and shops</a></td></tr>
     <tr><td>A final boss, and endless floors below him</td><td>Inheritance from the boss base script, a seeded pick, recording a run twice without counting it twice</td><td><a href="#bosses">Bosses and floors</a></td></tr>
     <tr><td>A score and a history of every run</td><td><code>ConfigFile</code>, <code>ItemList</code>, a screen built in code</td><td><a href="#menus">Menus and saving</a></td></tr>
     <tr><td>Continue a run after closing the game</td><td><code>ConfigFile</code>, plain-data snapshots, validation on load</td><td><a href="#menus">Menus and saving</a></td></tr>
-    <tr><td>Two art styles for enemies and bosses, switched in the settings</td><td><code>SpriteFrames</code> and <code>AtlasTexture</code> built in code, a signal to redraw living enemies</td><td><a href="#art-feel">Art and game feel</a></td></tr>
+    <tr><td>Two art styles for creatures and furniture, switched in the settings</td><td><code>SpriteFrames</code> and <code>AtlasTexture</code> built in code, a signal to redraw living enemies</td><td><a href="#art-feel">Art and game feel</a></td></tr>
     <tr><td>Weapons with their own attack animations</td><td>Sprite sheets made in Aseprite, drawn with <code>_draw()</code></td><td><a href="#art-feel">Art and game feel</a></td></tr>
     <tr><td>Damage numbers, screen shake, hit-pause</td><td>Object pooling, <code>Camera2D.offset</code>, <code>Engine.time_scale</code></td><td><a href="#art-feel">Art and game feel</a></td></tr>
     <tr><td>Automatic checks of all of the above</td><td>Headless runs, simulated input, scenes as tests</td><td><a href="#testing">Checking the game</a></td></tr>
@@ -2186,13 +2186,12 @@ body_height = 17.0
 threat = 2.0</code></pre></figure>
 <p>At start-up each enemy reads its stats and builds its shapes from them:</p>
 <figure class="code"><figcaption><span>actors/enemies/enemy.gd  ·  _apply_stats()</span><button class="copy" type="button">Copy</button></figcaption><pre><code class="language-gdscript">func _apply_stats() -&gt; void:
-	_apply_look()
 	_flash = ShaderMaterial.new()           # one material each, or every enemy would flash together
 	_flash.shader = FLASH_SHADER
-	_flash.set_shader_parameter(&amp;"glow_color", stats.glow)
 	_flash.set_shader_parameter(&amp;"shimmer", ELITE_SHIMMER if elite else 0.0)
 	_flash.set_shader_parameter(&amp;"dissolve", 0.0)
 	sprite.material = _flash
+	_apply_look()
 
 	health.max_hp = stats.max_hp(level) * (ELITE_HP if elite else 1.0) * toughness
 	health.hp = health.max_hp
@@ -3721,6 +3720,9 @@ func _choose_move(_distance: float) -&gt; bool:
 ## The dungeon is cut into sections of five floors; each row here is the look
 ## of one section. The first has no colours and shows the art as drawn.
 ##
+## "props" names two props of objects/props/ that fight rooms of the section
+## add to their furniture (Room._add_extras).
+##
 ## To add or change a look, edit a row. Below the last section the rows
 ## start again from the top.
 
@@ -3728,23 +3730,23 @@ const SHADER := preload("res://dungeon/room_theme.gdshader")
 
 const ALL: Array[Dictionary] = [
 	{"name": "The Stone Halls"},
-	{"name": "The Mossy Cellars", "dark": Color(0.07, 0.12, 0.09), "light": Color(0.62, 0.72, 0.58),
+	{"name": "The Mossy Cellars", "props": ["mushrooms", "mossy_log"], "dark": Color(0.07, 0.12, 0.09), "light": Color(0.62, 0.72, 0.58),
 		"fleck": Color(0.25, 0.55, 0.22), "flecks": 0.07, "glow": 0.0},
-	{"name": "The Frozen Crypt", "dark": Color(0.06, 0.09, 0.18), "light": Color(0.62, 0.74, 0.9),
+	{"name": "The Frozen Crypt", "props": ["ice_crystal", "coffin"], "dark": Color(0.06, 0.09, 0.18), "light": Color(0.62, 0.74, 0.9),
 		"fleck": Color(0.85, 0.95, 1.0), "flecks": 0.03, "glow": 0.0},
-	{"name": "The Sunken Vaults", "dark": Color(0.03, 0.1, 0.13), "light": Color(0.45, 0.7, 0.7),
+	{"name": "The Sunken Vaults", "props": ["puddle", "barnacle_urn"], "dark": Color(0.03, 0.1, 0.13), "light": Color(0.45, 0.7, 0.7),
 		"fleck": Color(0.2, 0.45, 0.6), "flecks": 0.06, "glow": 0.25},
-	{"name": "The Ember Depths", "dark": Color(0.1, 0.03, 0.03), "light": Color(0.6, 0.4, 0.34),
+	{"name": "The Ember Depths", "props": ["lava_crack", "anvil"], "dark": Color(0.1, 0.03, 0.03), "light": Color(0.6, 0.4, 0.34),
 		"fleck": Color(1.0, 0.45, 0.1), "flecks": 0.035, "glow": 1.0},
-	{"name": "The Bone Catacombs", "dark": Color(0.12, 0.09, 0.06), "light": Color(0.86, 0.8, 0.66),
+	{"name": "The Bone Catacombs", "props": ["skull_pile", "sarcophagus"], "dark": Color(0.12, 0.09, 0.06), "light": Color(0.86, 0.8, 0.66),
 		"fleck": Color(0.45, 0.36, 0.26), "flecks": 0.05, "glow": 0.0},
-	{"name": "The Poison Sewers", "dark": Color(0.07, 0.08, 0.03), "light": Color(0.58, 0.62, 0.36),
+	{"name": "The Poison Sewers", "props": ["sludge", "toxic_barrel"], "dark": Color(0.07, 0.08, 0.03), "light": Color(0.58, 0.62, 0.36),
 		"fleck": Color(0.7, 0.9, 0.15), "flecks": 0.04, "glow": 0.6},
-	{"name": "The Blood Keep", "dark": Color(0.1, 0.02, 0.04), "light": Color(0.66, 0.56, 0.58),
+	{"name": "The Blood Keep", "props": ["cage", "candle_stand"], "dark": Color(0.1, 0.02, 0.04), "light": Color(0.66, 0.56, 0.58),
 		"fleck": Color(0.6, 0.05, 0.1), "flecks": 0.06, "glow": 0.0},
-	{"name": "The Obsidian Throne", "dark": Color(0.05, 0.03, 0.1), "light": Color(0.5, 0.42, 0.66),
+	{"name": "The Obsidian Throne", "props": ["obsidian_spire", "gold_statue"], "dark": Color(0.05, 0.03, 0.1), "light": Color(0.5, 0.42, 0.66),
 		"fleck": Color(0.95, 0.78, 0.3), "flecks": 0.02, "glow": 0.4},
-	{"name": "The Demon's Gate", "dark": Color(0.04, 0.0, 0.01), "light": Color(0.42, 0.2, 0.2),
+	{"name": "The Demon's Gate", "props": ["demon_statue", "brimstone"], "dark": Color(0.04, 0.0, 0.01), "light": Color(0.42, 0.2, 0.2),
 		"fleck": Color(1.0, 0.25, 0.05), "flecks": 0.05, "glow": 1.0},
 ]
 
@@ -4254,16 +4256,31 @@ var travel_to := NEXT_FLOOR
 var sealed := false
 
 var _ready_to_use := false
+var _classic_texture: Texture2D
+var _classic_scale := Vector2.ONE
 var _armed := false
 
 
 func _ready() -&gt; void:
+	var sprite: Sprite2D = $Sprite2D
+	_classic_texture = sprite.texture
+	_classic_scale = sprite.scale
+	_apply_look()
+	Events.art_style_changed.connect(_apply_look)
 	body_entered.connect(_on_body_entered)
 	body_exited.connect(_on_body_exited)
 	if sealed:
 		hide()
 	else:
 		reveal()
+
+
+## The classic hatch is the big trapdoor picture at half size. The new style
+## has one drawn at the size it is shown.
+func _apply_look() -&gt; void:
+	var sprite: Sprite2D = $Sprite2D
+	sprite.texture = ArtStyle.prop_texture(&amp;"hatch_small") if ArtStyle.is_new() else _classic_texture
+	sprite.scale = Vector2.ONE if ArtStyle.is_new() else _classic_scale
 
 
 func reveal() -&gt; void:
@@ -6757,10 +6774,15 @@ func _add_extras() -&gt; void:
 	if Run.floor_num &gt;= SPIKES_FROM_FLOOR:
 		for i in extra.randi_range(0, 2) + (1 if Run.floor_num &gt;= 4 else 0):
 			_add_spikes(extra)
+	# the furniture of this section of the dungeon: one or two of each of its props
+	for prop_name: String in FloorThemes.of(floor_num if floor_num &gt; 0 else Run.floor_num).get("props", []):
+		var scene: PackedScene = load(SECTION_PROP % prop_name)
+		for i in extra.randi_range(1, 2):
+			_add_section_prop(scene, extra)
 
 
-## A solid thing on a free cell whose eight neighbours are free too: with open
-## floor all round it, it can never close a passage or seal a door.
+## A solid thing where every cell it covers, and a ring of cells round it, is
+## free: with open floor all round it, it can never close a passage or seal a door.
 func _add_obstacle(scene: PackedScene, extra: RandomNumberGenerator) -&gt; void:
 	for attempt in 12:
 		var cell_pos := Vector2i(extra.randi_range(2, GRID.x - 3), extra.randi_range(4, GRID.y - 3))
@@ -6768,13 +6790,19 @@ func _add_obstacle(scene: PackedScene, extra: RandomNumberGenerator) -&gt; void:
 			continue
 		var prop: Prop = scene.instantiate()
 		prop.position = (Vector2(cell_pos) + Vector2(0.5, 0.8)) * CELL
-		if _blocks_a_doorway(prop):
+		var rect := _solid_rect(prop)
+		if _blocks_a_doorway(prop) or not _open_around_rect(rect):
 			prop.free()
 			continue
 		if prop is Breakable:
 			(prop as Breakable).broken.connect(_on_prop_broken)
 		sorted.add_child(prop)
-		astar.set_point_solid(cell_pos)            # the next extra must keep clear of this one
+		# the next extra must keep clear of this one
+		astar.set_point_solid(cell_pos)
+		for x in range(int(rect.position.x / CELL), int(rect.end.x / CELL) + 1):
+			for y in range(int(rect.position.y / CELL), int(rect.end.y / CELL) + 1):
+				if astar.is_in_boundsv(Vector2i(x, y)):
+					astar.set_point_solid(Vector2i(x, y))
 		return
 
 
@@ -6887,6 +6915,50 @@ func _physics_process(delta: float) -&gt; void:
 	if _inside and not _has_hit:
 		_has_hit = true                     # once per rise, however long the player stands there
 		_inside.take_hit(damage, global_position, KNOCKBACK)</code></pre></figure>
+<h3>A broken table, and the furniture of each section</h3>
+<figure class="shot"><img src="shots/section_props.png" width="640" height="360" loading="lazy" alt="A room of The Sunken Vaults: a barnacled urn and a puddle are this section's own, beside a broken table."><figcaption>A room of The Sunken Vaults: a barnacled urn and a puddle are this section's own, beside a broken table.</figcaption></figure>
+<p>A broken table joined the obstacles every fight room may get. And each of the nine lower sections has two props of its own, named in its row of <code>FloorThemes</code>: mushrooms and mossy logs in the cellars, ice crystals and coffins in the crypt, an urn and puddles in the sunken vaults, anvils and cracks of lava in the depths, skull piles and sarcophagi in the catacombs, toxic barrels and sludge in the sewers, cages and candle stands in the keep, obsidian spires and a gold gargoyle at the throne, demon statues and brimstone at the gate. A fight room adds one or two of each.</p>
+<figure class="code"><figcaption><span>dungeon/room.gd  ·  _add_section_prop(), _open_around_rect()</span><button class="copy" type="button">Copy</button></figcaption><pre><code class="language-gdscript">## A solid section prop goes where an obstacle may go. Anything else (a
+## puddle, mushrooms) on a free spot of the floor away from the doors.
+func _add_section_prop(scene: PackedScene, extra: RandomNumberGenerator) -&gt; void:
+	var probe: Prop = scene.instantiate()
+	var flat := probe.on_floor
+	var solid_one := probe.solid
+	probe.free()
+	if solid_one:
+		_add_obstacle(scene, extra)
+		return
+	for attempt in 12:
+		var cell_pos := Vector2i(extra.randi_range(3, GRID.x - 4), extra.randi_range(5, GRID.y - 4))
+		if astar.is_point_solid(cell_pos):
+			continue
+		var at := (Vector2(cell_pos) + Vector2(0.5, 0.8)) * CELL
+		var by_a_door := false
+		for d: Door in doors.get_children():
+			if d.clearance().grow(30.0).has_point(at):
+				by_a_door = true
+		if by_a_door:
+			continue
+		var prop: Prop = scene.instantiate()
+		prop.position = at
+		(floor_layer if flat else sorted).add_child(prop)
+		return
+
+
+## Every cell a rectangle (in room pixels) touches, and one more all round, is free floor.
+func _open_around_rect(rect: Rect2) -&gt; bool:
+	var from := Vector2i((rect.position / CELL).floor()) - Vector2i.ONE
+	var to := Vector2i((rect.end / CELL).floor()) + Vector2i.ONE
+	for x in range(from.x, to.x + 1):
+		for y in range(from.y, to.y + 1):
+			if not astar.is_in_boundsv(Vector2i(x, y)) or astar.is_point_solid(Vector2i(x, y)):
+				return false
+	return true</code></pre></figure>
+<ul>
+  <li><b>Bigger things need a bigger ring of free floor.</b> The first obstacles each fit in one cell of the path grid, so "the eight cells round it are free" was enough. A sarcophagus covers six cells. <code>_open_around_rect()</code> takes the prop's collider instead: every cell it touches, and one more all round, must be free, and all of them are then marked taken. A check walks from the middle of every room to every door on every section's floors.</li>
+  <li><b>Flat things lie on the floor layer</b> (puddles, sludge, lava cracks) and are walked over; the two that break (the urn and the toxic barrel) are <code>Breakable</code> like barrels.</li>
+  <li><b>Drawn after everything else.</b> The section props take their numbers from the room's extras source after all the older extras have been placed, so the first five floors are furnished exactly as before.</li>
+</ul>
 <p>The trap is an <code>Area2D</code> on the floor layer with a three-frame picture: down, tips showing, up. It runs on a clock of its own, with a different starting point per trap so a room's traps do not move together. It hurts the player once per rise, however long they stand there, and never hurts enemies, who do not know to avoid it. The brazier's flame is a <code>CPUParticles2D</code> in the scene: fourteen small squares rising and fading, no picture needed.</p>
 <aside class="lens gamer"><b>Gamer lens</b><p>The warning frame is the point of the trap. A hazard that can be read and timed is a decision (wait, or dash across?); one that cannot is just damage. The same rule made the bosses' attacks draw their shape on the floor first.</p></aside>
 <aside class="lens note"><b>Note</b><p>The tables are now three quarters of their old size. They were the largest things in a room by far and left little floor to fight on. A sprite's <code>scale</code> shrinks the picture; the collider and the node's base had to be shrunk by hand to match, and the check that compares each prop's collider with its painted pixels is what confirmed they did.</p></aside>
@@ -7211,36 +7283,12 @@ end</code></pre></figure>
 <aside class="lens backend"><b>Backend lens</b><p>Treat art like generated code. The <code>.aseprite</code> files are the source, the PNG sheets are build output, and <code>tools/aseprite/build_art.bat</code> is the build. Once someone edits a file by hand it stops being generated: the batch file has an <code>export-only</code> mode for exactly that, which re-exports without redrawing.</p></aside>
 
 <h2 id="art-feel--two-art-styles-one-switch">Two art styles, one switch</h2>
-<figure class="shot"><img src="shots/art_new.png" width="640" height="360" loading="lazy" alt="A fight in the new art style: enemies redrawn to the rules of the hero's sprite, each on a shadow."><figcaption>A fight in the new art style: enemies redrawn to the rules of the hero's sprite, each on a shadow.</figcaption></figure>
-<p>The game has two sets of pictures for its enemies and bosses. <b>Classic</b> is the art it was built with: small drawings from the Unity prototype, enlarged two to five times in the game. <b>New</b> is a redrawn set that follows the hero's sprite: every picture drawn at the size it appears, a one-pixel black outline, three tones per material with the light from the upper left, big heads, and a soft shadow underneath. New is the default; Settings has a switch back to Classic. Most pictures in this manual were taken in the classic style.</p>
-<figure class="code"><figcaption><span>autoload/art_style.gd</span><button class="copy" type="button">Copy</button></figcaption><pre><code class="language-gdscript">class_name ArtStyle
-## The two looks of the game. Classic is the art the game was built with. New
-## is the redrawn set, in the style of the hero: one pixel size, a black
-## outline, three tones, a shadow under everything. Which one is shown is the
-## player's choice in the settings (Save.art_style); nothing but pictures
-## depends on it.
-##
-## The new pictures are sprite sheets of three frames in a row, four per
-## creature (front, back, left, right), in assets/enemies_new/. They are drawn
-## by tools/style/make_enemies.py. This script turns a creature's four sheets
-## into the SpriteFrames an AnimatedSprite2D plays, once, and keeps them.
+<figure class="shot"><img src="shots/art_new.png" width="640" height="360" loading="lazy" alt="A fight room on floor 4 in the new art style: enemies, furniture, paintings and rugs redrawn to the rules of the hero's sprite, everything that stands on a shadow."><figcaption>A fight room on floor 4 in the new art style: enemies, furniture, paintings and rugs redrawn to the rules of the hero's sprite, everything that stands on a shadow.</figcaption></figure>
+<p>The game has two sets of pictures for its creatures and its furniture. <b>Classic</b> is the art it was built with: small drawings from the Unity prototype, enlarged two to five times in the game. <b>New</b> is a redrawn set that follows the hero's sprite: every picture drawn at the size it appears, a one-pixel black outline, three tones per material with the light from the upper left, big heads, and a soft shadow under everything that stands. New is the default; Settings has a switch back to Classic. Most other pictures in this manual were taken in the classic style.</p>
+<p>The rules were agreed on a proposal sheet before anything was drawn (<code>docs/design/style_proposal.png</code>), and each stage was shown on a sheet of its own before it went in: the creatures (<code>style_enemies.png</code>), then the props (<code>style_props.png</code>). The room floors and walls are the last stage and still classic.</p>
 
-enum { CLASSIC, NEW }
-
-const FOLDER := "res://assets/enemies_new/%s_%s.png"
-const SHEETS := {&amp;"walk_down": "front", &amp;"walk_up": "back", &amp;"walk_left": "left", &amp;"walk_right": "right"}
-const FRAMES_PER_SHEET := 3
-const FPS := 6.0
-const SHADOW_COLOR := Color(0, 0, 0, 0.3)
-
-static var _frames := {}               # creature name -&gt; SpriteFrames
-
-
-static func is_new() -&gt; bool:
-	return Save.art_style == NEW
-
-
-## Whether a creature has pictures in the new style.
+<h3>Creatures</h3>
+<figure class="code"><figcaption><span>autoload/art_style.gd  ·  has(), frames()</span><button class="copy" type="button">Copy</button></figcaption><pre><code class="language-gdscript">## Whether a creature has pictures in the new style.
 static func has(creature: StringName) -&gt; bool:
 	return creature != &amp;"" and ResourceLoader.exists(FOLDER % [creature, "front"])
 
@@ -7263,19 +7311,7 @@ static func frames(creature: StringName) -&gt; SpriteFrames:
 			frame.region = Rect2(i * width, 0, width, sheet.get_height())
 			built.add_frame(animation, frame)
 	_frames[creature] = built
-	return built
-
-
-## The soft oval the new style puts under everything that stands.
-static func shadow(width: float) -&gt; Polygon2D:
-	var oval := Polygon2D.new()
-	var points := PackedVector2Array()
-	for i in 16:
-		points.append(Vector2(cos(TAU * i / 16.0) * width / 2.0, sin(TAU * i / 16.0) * width / 6.0))
-	oval.polygon = points
-	oval.color = SHADOW_COLOR
-	oval.name = "Shadow"
-	return oval</code></pre></figure>
+	return built</code></pre></figure>
 <figure class="code"><figcaption><span>actors/enemies/enemy.gd  ·  _apply_look()</span><button class="copy" type="button">Copy</button></figcaption><pre><code class="language-gdscript">## Puts on the pictures of the art style chosen in the settings. Classic art
 ## is small and enlarged by the stats; new art is shown as drawn, on a shadow.
 ## Called again when the player changes the style in the middle of a fight.
@@ -7289,7 +7325,11 @@ func _apply_look() -&gt; void:
 	_plain_tint = Color.WHITE if redrawn else stats.tint
 	sprite.modulate = ELITE_TINT if elite else _plain_tint
 	var frame_height := sprite.sprite_frames.get_frame_texture(&amp;"walk_down", 0).get_height() * size
-	sprite.position.y = -frame_height / 2.0 - stats.hover
+	# a negative hover only ever made up for empty rows in classic art; new art stands on its feet
+	sprite.position.y = -frame_height / 2.0 - (maxf(stats.hover, 0.0) if redrawn else stats.hover)
+	if _flash:
+		# a glow coloured classic art that had the wrong colours; new art is drawn in the right ones
+		_flash.set_shader_parameter(&amp;"glow_color", Color(0, 0, 0, 0) if redrawn else stats.glow)
 	if _shadow:
 		_shadow.queue_free()
 		_shadow = null
@@ -7299,10 +7339,12 @@ func _apply_look() -&gt; void:
 		add_child(_shadow)
 		move_child(_shadow, 0)</code></pre></figure>
 <ul>
-  <li><b>Only pictures depend on the style.</b> An enemy's numbers and hit areas come from its stats file and are the same in both. <code>_apply_look()</code> was split off from <code>_apply_stats()</code> for this: it chooses the frames, the scale, the tint and the shadow, and nothing else. A check builds the Golem in both styles and compares health, damage and all three hit areas.</li>
-  <li><b>It can change in the middle of a fight.</b> The setting emits <code>Events.art_style_changed</code>; every living enemy listens and puts on the other set at once, keeping the animation it was playing.</li>
-  <li><b>New frames are built in code, once.</b> A creature's four sheets (front, back, left, right, three frames each) are cut into a <code>SpriteFrames</code> with <code>AtlasTexture</code> regions the first time it is asked for and kept in a dictionary. The classic frames are <code>.tres</code> files made in the editor; both end up as the same kind of object, which is why the enemy script does not care.</li>
+  <li><b>Only pictures depend on the style.</b> An enemy's numbers and hit areas come from its stats file and are the same in both. <code>_apply_look()</code> was split off from <code>_apply_stats()</code> for this: it chooses the frames, the scale, the tint, the glow and the shadow, and nothing else. A check builds the Golem in both styles and compares health, damage and all three hit areas.</li>
+  <li><b>It can change in the middle of a fight.</b> The setting emits <code>Events.art_style_changed</code>; every living enemy listens and puts on the other set at once, keeping the animation it was playing. A raging boss keeps its red: <code>Boss</code> overrides <code>_apply_look()</code>, calls <code>super()</code> and tints again.</li>
+  <li><b>New frames are built in code, once.</b> A creature's four sheets (front, back, left, right, three frames each) are cut into a <code>SpriteFrames</code> with <code>AtlasTexture</code> regions the first time it is asked for and kept in a dictionary.</li>
   <li><b>Sizes were kept close on purpose.</b> Each new drawing is within a few pixels of what the classic one showed on screen (the check prints both), so nothing about a fight changes with the look.</li>
+  <li><b>The Floor Master has a drawing of his own.</b> In the classic style he is the hero's own sprite, enlarged, with a violet glow and a negative <code>hover</code> to make up for the empty rows at the bottom of the hero's frames. In the new style he is a dark knight with the hero's hair and goggles, so the glow is switched off and a negative hover is ignored: new art stands on its feet.</li>
+  <li><b>The mimic and the haunted armour are the chest and the armour statue.</b> They are drawn by the same functions as those props, and a check compares their pictures pixel for pixel: a disguise that differs by one pixel is no disguise.</li>
 </ul>
 <figure class="code"><figcaption><span>tools/style/make_enemies.py</span><button class="copy" type="button">Copy</button></figcaption><pre><code class="language-python">"""Draws every enemy and boss in the new art style.
 
@@ -7628,10 +7670,104 @@ def skull_fire(direction, frame, k=1.0, look="fire"):
     return p.finish()
 
 
+# ---------------------------------------------------------------- the Floor Master
+material("pale", "d8d0e8", "a89cc0", "f4f0ff")
+material("shadow", "3c2c5c", "241838", "5c4888")
+
+
+def floor_master(direction, frame, k=1.5, look=None):
+    """A dark knight with the hero's outline: the same wild hair and goggles,
+    in violet armour with a cape, red eyes and a pale blade."""
+    if direction == "right":
+        return mirrored(floor_master("left", frame, k))
+    p = Pen(44, 50, k, 4, 6)
+    bob = (0, 1, 0)[frame]
+    lift_left, lift_right = (0, 2, 0)[frame], (0, 0, 2)[frame]
+    side = direction == "left"
+    hair, armour, cape = BASE["shadow"], BASE["night"], BASE["purple"]
+    sway = (0, 1, -1)[frame]
+    if side:
+        p.poly([(18, 25), (30, 25), (36 + sway, 42), (20, 42)], cape)        # the cape trails behind
+    else:
+        p.poly([(6, 25), (29, 25), (33 + sway, 42), (2 - sway, 42)], cape)
+    p.ell(3, bob, 32, 19 + bob, hair)                                       # the hair, wider than the head
+    for spike in ([(6, 5), (1, -3), (11, 2)], [(13, 2), (15, -5), (20, 1)], [(23, 2), (31, -4), (28, 7)],
+                  [(1, 9), (-3, 14), (3, 16)], [(34, 9), (38, 14), (32, 16)]):
+        p.poly([(x, y + bob) for x, y in spike], hair)
+    if direction != "back":
+        if side:
+            p.ell(3, 10 + bob, 15, 24 + bob, BASE["pale"])                  # the face, turned
+            p.ell(10, 1 + bob, 32, 21 + bob, hair)                          # the hair covers the back of the head
+        else:
+            p.ell(8, 9 + bob, 27, 25 + bob, BASE["pale"])                   # the face
+    if side:
+        p.rect(13, 25, 23, 35, armour)
+        p.ell(12, 23, 22, 30, BASE["iron"])
+        stride = (0, 2, -2)[frame]
+        p.rect(13 - stride, 36, 17 - stride, 41, hair)
+        p.rect(19 + stride, 36, 23 + stride, 41, hair)
+    else:
+        p.rect(10, 25, 25, 35, armour)
+        p.ell(5, 23, 13, 30, BASE["iron"])                                  # shoulder plates
+        p.ell(22, 23, 30, 30, BASE["iron"])
+        p.rect(6, 29 + (frame == 1), 9, 36 + (frame == 1), armour)          # arms
+        p.rect(26, 29 + (frame == 2), 29, 36 + (frame == 2), armour)
+        p.rect(12, 36, 16, 41 - lift_left, hair)                            # legs
+        p.rect(19, 36, 23, 41 - lift_right, hair)
+    if direction == "front":
+        p.poly([(29, 33), (31, 33), (35, 13), (33, 11)], BASE["ice"])       # the blade, held up
+    elif direction == "left":
+        p.poly([(11, 33), (13, 33), (6, 14), (4, 15)], BASE["ice"])
+    d = shaded(p)
+    eye = rgb("ff3c3c")
+    if direction == "front":
+        d.ell(9, 5 + bob, 16, 10 + bob, BASE["iron"])                       # the goggles, pushed up
+        d.ell(19, 5 + bob, 26, 10 + bob, BASE["iron"])
+        d.ell(11, 6 + bob, 14, 9 + bob, rgb("ff8c5a"))
+        d.ell(21, 6 + bob, 24, 9 + bob, rgb("ff8c5a"))
+        d.rect(16, 7 + bob, 19, 8 + bob, dark("iron"))
+        d.rect(11, 15 + bob, 14, 18 + bob, eye)                             # the eyes
+        d.rect(21, 15 + bob, 24, 18 + bob, eye)
+        d.rect(12, 16 + bob, 12, 16 + bob, rgb("ffffff"))
+        d.rect(22, 16 + bob, 22, 16 + bob, rgb("ffffff"))
+        d.line(15, 22.5 + bob, 21, 22.5 + bob, INK)
+        d.rect(10, 31, 25, 32, BASE["gold"])                                # belt
+        d.rect(16, 30, 19, 33, lit("gold"))
+        d.line(17.5, 25, 17.5, 30, dark("night"))
+        d.rect(28, 33, 32, 34, BASE["gold"])                                # the guard of the blade
+        d.rect(6, 36 + (frame == 1), 9, 37 + (frame == 1), BASE["pale"])    # hands
+        d.rect(26, 34 + (frame == 2), 29, 36 + (frame == 2), BASE["pale"])
+    elif direction == "back":
+        d.line(17.5, 4 + bob, 15, 12 + bob, dark("shadow"))
+        d.line(24, 6 + bob, 22, 14 + bob, dark("shadow"))
+        d.poly([(8, 25), (27, 25), (30 + sway, 38), (5 - sway, 38)], cape)   # the cape covers the back; the boots show below
+        d.line(17.5, 26, 17.5 + sway, 38, dark("purple"))
+        d.line(11, 26, 9 - sway, 38, dark("purple"))
+        d.line(24, 26, 26 + sway, 38, dark("purple"))
+        d.rect(8, 24, 27, 25, BASE["gold"])
+    else:
+        d.ell(4, 5 + bob, 11, 10 + bob, BASE["iron"])
+        d.ell(6, 6 + bob, 9, 9 + bob, rgb("ff8c5a"))
+        d.rect(7, 15 + bob, 10, 18 + bob, eye)
+        d.rect(8, 16 + bob, 8, 16 + bob, rgb("ffffff"))
+        d.line(6, 22.5 + bob, 10, 22.5 + bob, INK)
+        d.rect(13, 31, 23, 32, BASE["gold"])
+        d.rect(10, 33, 14, 34, BASE["gold"])
+        swing = (0, 1, -1)[frame]
+        d.rect(15 + swing, 28, 18 + swing, 35, armour)
+        d.rect(15 + swing, 35, 18 + swing, 36, BASE["pale"])
+        d.line(14.5 + swing, 28, 14.5 + swing, 36, INK)
+    return p.finish()
+
+
 # ---------------------------------------------------------------- the two that pose as furniture
+material("steel", "c8d0dc", "8890a0", "f4f8ff")
+
+
 def haunted_armour(direction="front", frame=0, k=1.3):
-    """A suit of armour on a plinth. It stands still as a statue, so one picture serves every direction."""
-    p = Pen(32, 52, k, 1, 1)
+    """A suit of armour on a plinth, a sword held point down at its side. It
+    stands still as a statue, so one picture serves every direction."""
+    p = Pen(34, 52, k, 1, 1)
     iron = BASE["iron"]
     p.ell(11, 0, 18, 7, BASE["red"])                     # plume
     p.ell(7, 4, 22, 19, iron)                            # helmet
@@ -7639,12 +7775,16 @@ def haunted_armour(direction="front", frame=0, k=1.3):
     p.ell(18, 17, 27, 25, iron)
     p.rect(8, 18, 21, 33, iron)                          # chest
     p.rect(3, 23, 7, 35, iron)                           # arms
-    p.rect(22, 23, 26, 35, iron)
+    p.rect(22, 23, 26, 31, iron)                         # the right arm is bent to hold the sword
     p.rect(9, 34, 13, 45, iron)                          # legs
     p.rect(16, 34, 20, 45, iron)
     p.rect(7, 44, 13, 47, iron)                          # boots
     p.rect(16, 44, 22, 47, iron)
-    p.rect(3, 47, 26, 50, BASE["stone"])                 # the plinth
+    p.rect(3, 47, 30, 50, BASE["stone"])                 # the plinth
+    p.rect(27, 29, 28, 33, BASE["leather"])              # the sword: grip, guard, blade
+    p.rect(25, 33, 30, 34, BASE["gold"])
+    p.poly([(26.5, 35), (29.5, 35), (29.5, 45), (28, 47.5), (26.5, 45)], BASE["steel"])
+    p.ell(26.5, 27, 28.5, 29, BASE["gold"])              # pommel
     d = shaded(p)
     d.rect(10, 10, 19, 11, BLACK)                        # the visor
     d.rect(14, 9, 15, 16, BLACK)
@@ -7653,7 +7793,9 @@ def haunted_armour(direction="front", frame=0, k=1.3):
     d.line(14.5, 19, 14.5, 29, dark("iron"))
     d.line(8, 23.5, 21, 23.5, dark("iron"))
     d.rect(2, 34, 7, 36, dark("iron"))                   # gauntlets
-    d.rect(22, 34, 27, 36, dark("iron"))
+    d.rect(22, 30, 27, 33, dark("iron"))                 # the right gauntlet, closed round the grip
+    d.rect(27, 30, 28, 32, BASE["leather"])
+    d.line(28, 36, 28, 45, lit("steel"))                 # the fuller of the blade
     return p.finish()
 
 
@@ -7690,6 +7832,7 @@ ENEMIES = [
     ("night_mother", "Night Mother", bat, 2.0, "mother", "boss"),
     ("golem", "Golem", golem, 2.0, "boss", "boss"),
     ("ember_skull", "Ember Skull", skull_fire, 2.5, "fire", "boss"),
+    ("floor_master", "The Floor Master", floor_master, 1.5, None, "boss"),
 ]
 
 
@@ -7738,7 +7881,7 @@ def review_sheet():
         sheet.alpha_composite(floor, (30, top + 30))
 
     row("1   THE TEN ENEMIES", [e for e in ENEMIES if e[5] == "enemy"], 96)
-    row("2   THE BOSSES   (the Demon King and the Floor Master keep their pictures)", [e for e in ENEMIES if e[5] == "boss"], 400)
+    row("2   THE BOSSES   (the Demon King was drawn in this style from the start)", [e for e in ENEMIES if e[5] == "boss"], 400)
 
     # today, at the sizes the game shows them
     style.label(draw, (30, 704), "3   TODAY, AT THE SAME ENLARGEMENT: SMALL DRAWINGS BLOWN UP 2 TO 5 TIMES", 18)
@@ -7778,7 +7921,79 @@ def main():
 if __name__ == "__main__":
     main()</code></pre></figure>
 <p>The new pictures are drawn by a script, not by hand. Each creature is a function of direction, frame and size. Its shapes are laid out on a small grid and multiplied by the size before drawing, so the Bone Warden is a real large drawing with the same one-pixel outline as the small skeleton, not the skeleton enlarged. Two functions then apply the rules to whatever was drawn: <code>toon()</code> gives pixels near the lower right edge the dark tone and pixels at the upper left edge the light tone, and <code>outline()</code> adds the black line. That is why every creature follows the rules exactly: the rules are code.</p>
-<aside class="lens note"><b>Note</b><p>The mimic and the haunted armour keep their classic pictures in both styles for now. They pose as a chest and as a suit of armour, so they must look exactly like those props, and the props have not been redrawn yet. The Floor Master is the hero's own sprite, and the Demon King was drawn in the new style from the start.</p></aside>
+
+<h3>Props</h3>
+<figure class="code"><figcaption><span>autoload/art_style.gd  ·  new_picture_for(), painted(), place()</span><button class="copy" type="button">Copy</button></figcaption><pre><code class="language-gdscript">## The new picture for a classic one, or null if it has none (it is already
+## in the style, or is not a prop).
+static func new_picture_for(classic: Texture2D) -&gt; Texture2D:
+	if classic == null or not PROP_PICTURES.has(classic.resource_path):
+		return null
+	return prop_texture(PROP_PICTURES[classic.resource_path])
+
+
+## The part of a picture that is painted, in its own pixels. Read once per picture.
+static func painted(texture: Texture2D) -&gt; Rect2:
+	var key := texture.resource_path
+	if not _painted.has(key):
+		_painted[key] = Rect2(texture.get_image().get_used_rect())
+	return _painted[key]
+
+
+## Shows `picture` on a (centred) sprite at the size it was drawn, where the
+## classic art stood: the bottom middle of the paint stays where it was, or,
+## for something lying flat (`flat`), the middle of it.
+static func place(sprite: Sprite2D, classic: Texture2D, classic_position: Vector2, classic_scale: Vector2,
+		picture: Texture2D, flat: bool) -&gt; void:
+	var old_rect := painted(classic)
+	var old_anchor := Vector2(old_rect.get_center().x, old_rect.get_center().y if flat else old_rect.end.y)
+	var at := classic_position + (old_anchor - classic.get_size() / 2.0) * classic_scale
+	var new_rect := painted(picture)
+	var new_anchor := Vector2(new_rect.get_center().x, new_rect.get_center().y if flat else new_rect.end.y)
+	sprite.texture = picture
+	sprite.scale = Vector2(signf(classic_scale.x), signf(classic_scale.y))
+	# the top left corner on a whole pixel, so nothing is drawn half a pixel off
+	var corner := (at - new_anchor * sprite.scale).round()
+	sprite.position = corner + picture.get_size() / 2.0 * sprite.scale</code></pre></figure>
+<figure class="code"><figcaption><span>objects/prop.gd  ·  _ready(), _apply_look()</span><button class="copy" type="button">Copy</button></figcaption><pre><code class="language-gdscript">func _ready() -&gt; void:
+	if solid:
+		add_to_group("blocks_path")
+	for child in get_children():
+		var sprite := child as Sprite2D
+		if sprite:
+			_classic.append({"sprite": sprite, "texture": sprite.texture, "position": sprite.position,
+				"scale": sprite.scale, "visible": sprite.visible})
+	if not _classic.is_empty() and ArtStyle.new_picture_for(_classic[0]["texture"]) != null:
+		_apply_look()
+		Events.art_style_changed.connect(_apply_look)
+
+
+## The new art style shows one new picture in place of the classic sprites
+## (some classic props are two pictures, a column and its top for instance).
+## The collider is not touched: a prop is as solid in either style.
+func _apply_look() -&gt; void:
+	var picture := ArtStyle.new_picture_for(_classic[0]["texture"]) if ArtStyle.is_new() else null
+	for i in _classic.size():
+		var was: Dictionary = _classic[i]
+		var sprite: Sprite2D = was["sprite"]
+		if not is_instance_valid(sprite):
+			continue
+		sprite.texture = was["texture"]
+		sprite.position = was["position"]
+		sprite.scale = was["scale"]
+		sprite.visible = was["visible"]
+		if picture:
+			if i == 0:
+				ArtStyle.place(sprite, was["texture"], was["position"], was["scale"], picture, on_floor)
+			else:
+				sprite.visible = false</code></pre></figure>
+<ul>
+  <li><b>No prop scene changed.</b> <code>ArtStyle.PROP_PICTURES</code> lists, for each classic picture file, its new picture. A prop looks up whatever its sprite shows, so the barrel scene, the treasure chest (which is the chest scene with a script on top) and every room template work in both styles untouched.</li>
+  <li><b>The new picture stands where the old one stood.</b> The two pictures are different sizes and have different empty margins, so <code>place()</code> reads the painted rectangle of each (<code>Image.get_used_rect()</code>, once per picture) and lines up the bottom middle of the paint: that is where the prop meets the floor, the point Y-sort compares. Flat things (rugs, the hatch) line up their middles instead. The corner is rounded to a whole pixel so nothing is drawn half a pixel off.</li>
+  <li><b>Some classic props were two pictures</b> (the column and its top, a table and its legs). The new style draws each as one, so <code>_apply_look()</code> shows the first sprite and hides the rest, and puts them all back for the classic style.</li>
+  <li><b>Colliders are never touched.</b> A check goes through every prop scene, switches the style back and forth, and asserts that the collider is the same, that the paint stands within a pixel of where it stood, and that the classic look comes back exactly.</li>
+</ul>
+<p>The hatch of the stairs is not a prop: the classic one is the big trapdoor picture at half size. <code>Stairs</code> gets its own small <code>_apply_look()</code> that shows a hatch drawn at that size.</p>
+<p>The prop pictures come from <code>tools/style/make_props.py</code>, built on the same <code>Pen</code>, <code>toon()</code> and <code>outline()</code> as the creatures. It draws the 36 replacements into <code>assets/props_new/</code> and the props that exist only in the new style into <code>assets/props/</code>. A second script, <code>make_prop_scenes.py</code>, writes the scenes of those new props from their pictures: it reads where the paint ends to place the sprite on the node's origin, and gives each a collider over its whole top (things seen from above, like the broken table) or only at its foot (things that stand upright).</p>
 <div class="table-wrap"><table>
   <thead><tr><th>How to offer two looks</th><th>Fits</th><th>Notes</th></tr></thead>
   <tbody>
@@ -8258,7 +8473,7 @@ void fragment() {
 <section class="chapter" id="testing" data-part="Working practices" data-title="Checking the game">
 <div class="eyebrow">Working practices</div>
 <h1>Checking the game</h1>
-<p class="lede">Every phase of this game was checked by a script before it was called done: 780 checks in 22 scenes, run from the command line with no window. They found real bugs that playing would have taken hours to hit, and they are why later phases could change early code without fear.</p>
+<p class="lede">Every phase of this game was checked by a script before it was called done: 800 checks in 22 scenes, run from the command line with no window. They found real bugs that playing would have taken hours to hit, and they are why later phases could change early code without fear.</p>
 <div class="uses"><b>Godot features used</b><span>--headless</span><span>--fixed-fps</span><span>Input.action_press()</span><span>physics_frame</span><span>get_tree().quit()</span><span>viewport screenshots</span></div>
 
 <h2 id="testing--a-check-is-a-scene">A check is a scene</h2>

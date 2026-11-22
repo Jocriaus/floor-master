@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Floor Master Art Style</title>
+<style>
+  :root {
+    --bg: #f4f2ee; --panel: #ffffff; --text: #1d1f27; --muted: #5b5f6d; --line: #dcd8d0; --accent: #a8751c;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #1a1c26; --panel: #232634; --text: #e8e8f0; --muted: #a3a7b8; --line: #343849; --accent: #e8b848;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #1a1c26; --panel: #232634; --text: #e8e8f0; --muted: #a3a7b8; --line: #343849; --accent: #e8b848;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 1100px; margin: 0 auto; padding: 32px 16px 64px; }
+  a { color: var(--accent); }
+  h1 { font-size: 1.9rem; margin: 0 0 4px; }
+  h2 { font-size: 1.25rem; margin: 40px 0 8px; }
+  .lede { color: var(--muted); margin: 0 0 24px; }
+  ol { padding-left: 1.4em; }
+  li { margin: 4px 0; }
+  figure { margin: 12px 0 0; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px; }
+  figure img { display: block; width: 100%; height: auto; image-rendering: pixelated; border-radius: 4px; }
+  figcaption { color: var(--muted); font-size: 0.9rem; margin-top: 8px; }
+  table { border-collapse: collapse; width: 100%; background: var(--panel); border: 1px solid var(--line); }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  code { font-size: 0.92em; }
+  .back { font-size: 0.9rem; }
+</style>
+</head>
+<body>
+<main>
+  <p class="back"><a href="../index.html">← Docs library</a></p>
+  <h1>Floor Master Art Style</h1>
+  <p class="lede">The rules every new picture follows, and the sheets each stage of the redraw was shown and approved on. The game keeps the original art as the Classic style; Settings switches between the two.</p>
+
+  <h2>The rules</h2>
+  <p>Based on the hero's sprite.</p>
+  <ol>
+    <li><b>One pixel size.</b> Every picture is drawn at the size it appears. Nothing is enlarged or shrunk in the game.</li>
+    <li><b>Black outline.</b> One pixel, pure black, round everything that stands. Inner lines use the dark tone.</li>
+    <li><b>Three tones.</b> Each material has a base, a dark and a light tone. No gradients, no dithering.</li>
+    <li><b>Light from the upper left.</b> Dark tone on the lower right edge, light tone on the upper left edge.</li>
+    <li><b>Big heads.</b> Characters are about two heads tall, like the hero. Monsters get big eyes and simple shapes.</li>
+    <li><b>A shadow under everything</b> that stands, to tie it to the floor.</li>
+    <li><b>Quiet rooms.</b> Floors and walls are dark and low in contrast, with no black lines, so outlined things stand out.</li>
+    <li><b>Flat things have no black line.</b> Rugs and marks on the floor are edged in a dark tone of their own colour.</li>
+  </ol>
+
+  <h2>Stages</h2>
+  <table>
+    <thead><tr><th>Stage</th><th>What</th><th>State</th></tr></thead>
+    <tbody>
+      <tr><td>Proposal</td><td>The rules, the palette, a sample room</td><td>Approved</td></tr>
+      <tr><td>1</td><td>Enemies and bosses</td><td>In the game</td></tr>
+      <tr><td>2</td><td>Props, the Floor Master, a broken table, two props for each lower section</td><td>In the game</td></tr>
+      <tr><td>3</td><td>Room floors and walls</td><td>Not started</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Proposal</h2>
+  <figure>
+    <a href="style_proposal.png"><img src="style_proposal.png" alt="The art style proposal: a sample room, today's art beside the proposed, the eight rules and the palette."></a>
+    <figcaption>The proposal: a sample room, today's art beside the proposed, the rules, the palette, and how a picture is built. Drawn by <code>tools/style/make_style_proposal.py</code>.</figcaption>
+  </figure>
+
+  <h2>Stage 1: enemies and bosses</h2>
+  <figure>
+    <a href="style_enemies.png"><img src="style_enemies.png" alt="Every enemy and boss in the new style beside the hero, with their walking frames."></a>
+    <figcaption>Every creature beside the hero, the classic art at the same enlargement, and the walking frames. Drawn by <code>tools/style/make_enemies.py</code>.</figcaption>
+  </figure>
+
+  <h2>Stage 2: props</h2>
+  <figure>
+    <a href="style_props.png"><img src="style_props.png" alt="Each prop today beside its new picture, the broken table, the section props and the Floor Master."></a>
+    <figcaption>Each prop today on the left, new on the right; the broken table and the armour with its sword; the props of each lower section on its floor colour; the Floor Master. Drawn by <code>tools/style/make_props.py</code>.</figcaption>
+  </figure>
+
+  <h2>Where it lives</h2>
+  <table>
+    <tbody>
+      <tr><td><code>autoload/art_style.gd</code></td><td>Which picture is shown in which style; builds the creatures' animations; places a new prop picture where the old one stood</td></tr>
+      <tr><td><code>assets/enemies_new/</code></td><td>Creatures: four directions, three walking frames each</td></tr>
+      <tr><td><code>assets/props_new/</code></td><td>The new picture of each classic prop</td></tr>
+      <tr><td><code>assets/props/</code></td><td>The props that exist only in the new style (and the classic ones)</td></tr>
+      <tr><td><code>art/enemies_new/</code></td><td>The creature sheets as Aseprite files, to edit by hand</td></tr>
+      <tr><td><code>tests/art_check.gd</code></td><td>The checks: every picture there, nothing about a fight changes with the style, the switch works mid-fight</td></tr>
+    </tbody>
+  </table>
+</main>
+</body>
+</html>

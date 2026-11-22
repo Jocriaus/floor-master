@@ -67,7 +67,7 @@ text = "Shadows"
 [node name="ArtCheck" type="CheckButton" parent="Center/Panel/Rows/Options"]
 unique_name_in_owner = true
 layout_mode = 2
-tooltip_text = "On: enemies and bosses redrawn in the style of the hero. Off: the classic pictures"
+tooltip_text = "On: enemies, bosses and props redrawn in the style of the hero. Off: the classic pictures"
 text = "New art"
 
 [node name="VolumeLabel" type="Label" parent="Center/Panel/Rows/Options"]

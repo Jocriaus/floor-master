@@ -1,7 +1,7 @@
-[gd_resource type="Resource" script_class="EnemyStats" load_steps=3 format=3]
+[gd_resource type="Resource" script_class="EnemyStats" format=3 uid="uid://xhej23p58qkw"]
 
-[ext_resource type="Script" path="res://actors/enemies/enemy_stats.gd" id="1"]
-[ext_resource type="SpriteFrames" path="res://actors/enemies/skull_fire_frames.tres" id="2"]
+[ext_resource type="Script" uid="uid://c755sl6p1je3h" path="res://actors/enemies/enemy_stats.gd" id="1"]
+[ext_resource type="SpriteFrames" uid="uid://bij0voqt38517" path="res://actors/enemies/skull_fire_frames.tres" id="2"]
 
 [resource]
 script = ExtResource("1")
@@ -9,8 +9,8 @@ display_name = "Wisp"
 frames = ExtResource("2")
 new_art = &"wisp"
 sprite_scale = 1.0
-hover = 4.0
 tint = Color(0.5, 0.9, 1, 1)
+hover = 4.0
 base_hp = 0.0
 base_damage = 5.0
 attack_reach = 13.0

@@ -364,6 +364,13 @@ func _on_boss_health_changed(hp: float, max_hp: float) -> void:
 	_on_rage()
 
 
+## A change of art style keeps the red of a raging boss.
+func _apply_look() -> void:
+	super()
+	if raging:
+		sprite.modulate = RAGE_TINT
+
+
 func _on_died() -> void:
 	super()
 	queue_redraw()

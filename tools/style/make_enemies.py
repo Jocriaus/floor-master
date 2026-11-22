@@ -348,7 +348,8 @@ def floor_master(direction, frame, k=1.5, look=None):
         p.poly([(x, y + bob) for x, y in spike], hair)
     if direction != "back":
         if side:
-            p.ell(4, 9 + bob, 18, 24 + bob, BASE["pale"])                   # the face, turned
+            p.ell(3, 10 + bob, 15, 24 + bob, BASE["pale"])                  # the face, turned
+            p.ell(10, 1 + bob, 32, 21 + bob, hair)                          # the hair covers the back of the head
         else:
             p.ell(8, 9 + bob, 27, 25 + bob, BASE["pale"])                   # the face
     if side:
@@ -532,7 +533,7 @@ def review_sheet():
         sheet.alpha_composite(floor, (30, top + 30))
 
     row("1   THE TEN ENEMIES", [e for e in ENEMIES if e[5] == "enemy"], 96)
-    row("2   THE BOSSES   (the Demon King and the Floor Master keep their pictures)", [e for e in ENEMIES if e[5] == "boss"], 400)
+    row("2   THE BOSSES   (the Demon King was drawn in this style from the start)", [e for e in ENEMIES if e[5] == "boss"], 400)
 
     # today, at the sizes the game shows them
     style.label(draw, (30, 704), "3   TODAY, AT THE SAME ENLARGEMENT: SMALL DRAWINGS BLOWN UP 2 TO 5 TIMES", 18)

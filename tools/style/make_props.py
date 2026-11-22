@@ -2,10 +2,12 @@
 
     python tools/style/make_props.py
 
-Writes docs/design/props/<name>.png and the review sheet
-docs/design/style_props.png, which shows each new picture beside the one the
-game uses today at the same enlargement. Nothing in the game uses these files
-yet.
+Writes assets/props_new/<name>.png, the new picture of each prop the game
+had before (shown when the art style in the settings is "New"; see
+autoload/art_style.gd), and assets/props/<name>.png for the props that exist
+only in the new style: the broken table and the props of the lower sections.
+Their scenes are written by make_prop_scenes.py. Also writes the review sheet
+docs/design/style_props.png.
 
 Every prop is drawn at the size it has on the screen today, so rooms keep
 their layout. The rules (tones by edge, black outline) come from
@@ -23,7 +25,8 @@ from make_style_proposal import BASE, BLACK, INK, rgb
 from make_enemies import Pen, shaded, dark, lit, material
 
 ROOT = style.ROOT
-OUT = os.path.join(ROOT, "docs", "design", "props")
+OUT = os.path.join(ROOT, "assets", "props_new")          # the new pictures of props the game had already
+NEW_OUT = os.path.join(ROOT, "assets", "props")           # props that exist only in the new style
 
 material("brass", "d8a838", "a07420", "ffe080")
 material("glass", "a8d8e8", "6898b0", "e0f8ff")
@@ -261,9 +264,10 @@ def rug(width, height, colour):
     return image
 
 
-def hatch():
-    """The trapdoor to the basement. It lies in the floor: no black line."""
-    p = Pen(64, 64, 1.0)
+def hatch(k=1.0):
+    """The trapdoor to the basement. It lies in the floor: no black line.
+    At k=0.5 it is the small hatch of the stairs."""
+    p = Pen(64, 64, k)
     p.rect(2, 2, 61, 61, dark("stone"))                  # the stone rim
     p.rect(6, 6, 57, 57, BASE["wood"])
     d = p
@@ -806,10 +810,11 @@ def main():
         picture.save(os.path.join(OUT, name + ".png"))
         old = today(path, enlarged)
         print("%-22s today %3d x %3d   new %3d x %3d" % (name, old.size[0], old.size[1], picture.size[0], picture.size[1]))
-    broken_table().save(os.path.join(OUT, "broken_table.png"))
+    hatch(0.5).save(os.path.join(OUT, "hatch_small.png"))
+    broken_table().save(os.path.join(NEW_OUT, "broken_table.png"))
     for name, draw, section, kind in SECTION_PROPS:
         picture = draw()
-        picture.save(os.path.join(OUT, name + ".png"))
+        picture.save(os.path.join(NEW_OUT, name + ".png"))
         print("%-22s section %2d  %-12s %3d x %3d" % (name, section, kind, picture.size[0], picture.size[1]))
     review_sheet()
     print("wrote docs/design/style_props.png")

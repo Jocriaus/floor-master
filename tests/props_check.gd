@@ -1,7 +1,7 @@
 extends Node
 ## Automated check of the extra props: what fight rooms get on top of their
-## template, that none of it closes a passage, the spike trap, the vase, the
-## smaller tables, the icon.
+## template (and the props of each lower section), that none of it closes a
+## passage, the spike trap, the vase, the smaller tables, the icon.
 ## Run: godot --headless --fixed-fps 60 --path . res://tests/props_check.tscn
 
 const PLAYER := preload("res://actors/player/player.tscn")
@@ -28,6 +28,7 @@ func _frames(n: int) -> void:
 func _run() -> void:
 	Save.run_path = "user://check_props_run.cfg"
 	await _rooms()
+	await _section_props()
 	await _spike_trap()
 	await _vase()
 	_tables_and_icon()
@@ -68,7 +69,7 @@ func _rooms() -> void:
 				var extras := 0
 				for child in room.sorted.get_children() + room.floor_layer.get_children():
 					var kind := _scene_of(child)
-					if not ["vase", "rubble", "brazier", "bookshelf", "bones", "spike_trap"].has(kind):
+					if not ["vase", "rubble", "brazier", "bookshelf", "bones", "spike_trap", "broken_table"].has(kind):
 						continue
 					extras += 1
 					counts[kind] = int(counts.get(kind, 0)) + 1
@@ -103,11 +104,11 @@ func _rooms() -> void:
 	for cell: Vector2i in game.dungeon.rooms:
 		var room: Room = game.dungeon.rooms[cell]
 		for child in room.sorted.get_children() + room.floor_layer.get_children():
-			if ["vase", "rubble", "brazier", "bookshelf", "bones", "spike_trap"].has(_scene_of(child)):
+			if ["vase", "rubble", "brazier", "bookshelf", "bones", "spike_trap", "broken_table"].has(_scene_of(child)):
 				described_again += "%s %s %s|" % [cell, _scene_of(child), (child as Node2D).position]
 	same_again = described_again == first_layout and first_layout != ""
 	_check("fight rooms get extra props", rooms_with_extras >= fight_rooms * 0.9, "%d of %d rooms" % [rooms_with_extras, fight_rooms])
-	_check("every kind of extra turns up", counts.size() == 6, str(counts))
+	_check("every kind of extra turns up, the broken table among them", counts.size() == 7, str(counts))
 	_check("start, treasure, shop and boss rooms get none", extras_elsewhere == 0, "%d rooms" % extras_elsewhere)
 	_check("the first floor has no spike traps, later floors do", spikes_on_floor_one == 0 and int(counts.get("spike_trap", 0)) > 0)
 	_check("no trap lies just inside a door", spikes_near_doors == 0, "%d" % spikes_near_doors)
@@ -115,6 +116,78 @@ func _rooms() -> void:
 	_check("the same seed places the same extras", same_again)
 	game.queue_free()
 	await _frames(3)
+
+
+func _section_props() -> void:
+	var own := {}                           # section number -> its props
+	var every: Array[String] = []
+	for section in 10:
+		own[section] = FloorThemes.ALL[section].get("props", [])
+		every.append_array(own[section])
+	_check("nine sections have two props of their own, all different, each with a scene", every.size() == 18
+		and every.all(func(name: String) -> bool: return every.count(name) == 1 and ResourceLoader.exists(Room.SECTION_PROP % name)))
+	Run.next_seed = 12
+	var game: Node2D = load("res://game.tscn").instantiate()
+	add_child(game)
+	await _frames(5)
+	game.player.hurtbox.set_deferred("monitorable", false)
+	var stray := 0
+	var missing: Array[String] = []
+	var cut_off := 0
+	var overlapping := 0
+	var by_doors := 0
+	for floor_num in [6, 11, 16, 21, 26, 31, 36, 41, 46, 51]:
+		var section := Run.section_of(floor_num) % 10
+		var found := {}
+		for run_seed: int in [12, 31]:
+			Run.run_seed = run_seed
+			Run.floor_num = floor_num
+			game.start_floor()
+			await _frames(3)
+			for cell: Vector2i in game.dungeon.rooms:
+				var room: Room = game.dungeon.rooms[cell]
+				var solids: Array[Rect2] = []
+				for child in room.sorted.get_children() + room.floor_layer.get_children():
+					var kind := _scene_of(child)
+					if every.has(kind):
+						found[kind] = true
+						if not own[section].has(kind):
+							stray += 1
+						for d: Door in room.doors.get_children():
+							if d.is_passable() and d.clearance().intersects(Rect2((child as Node2D).position - Vector2(8, 8), Vector2(16, 16))):
+								by_doors += 1
+					if child is Prop and (child as Prop).solid and child.get_parent() == room.sorted:
+						var rect := room._solid_rect(child)
+						if every.has(kind) or kind == "broken_table":
+							for other in solids:
+								if other.intersects(rect.grow(-1.0)):
+									overlapping += 1
+						solids.append(rect)
+				for d: Door in room.doors.get_children():
+					if d.is_passable() and room.find_path(room.global_position + room._free_spot(Room.SIZE / 2.0),
+							room.global_position + d.clearance().get_center()).is_empty():
+						cut_off += 1
+		for name: String in own[section]:
+			if not found.has(name):
+				missing.append("%s on floor %d" % [name, floor_num])
+	_check("each section's props turn up on its floors", missing.is_empty(), str(missing))
+	_check("and nowhere else; the endless floors start again with none", stray == 0, "%d out of place" % stray)
+	_check("no section prop stands in a doorway", by_doors == 0, "%d" % by_doors)
+	_check("no section prop or broken table is placed on top of other furniture", overlapping == 0, "%d" % overlapping)
+	_check("every door can still be reached on every deep floor", cut_off == 0, "%d cut off" % cut_off)
+	game.queue_free()
+	await _frames(3)
+
+	# the two that break
+	for name: String in ["barnacle_urn", "toxic_barrel"]:
+		var prop: Breakable = load(Room.SECTION_PROP % name).instantiate()
+		add_child(prop)
+		await _frames(2)
+		var solid_first := prop.solid
+		prop.hurtbox_for_checks().take_hit(1.0, Vector2.ZERO, 0.0)
+		await _frames(2)
+		_check("the %s is in the way, and one hit breaks it" % name.replace("_", " "), solid_first and prop.is_broken)
+		await _frames(60)
 
 
 func _spike_trap() -> void:

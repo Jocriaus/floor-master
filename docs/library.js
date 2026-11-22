@@ -19,10 +19,17 @@ window.DOCS = [
     toc: "GUIDE_TOC"
   },
   {
+    title: "Floor Master Art Style",
+    kind: "Design",
+    href: "design/index.html",
+    summary: "The rules every new picture follows (one pixel size, a black outline, three tones, light from the upper left, a shadow under everything), and the review sheets each stage of the redraw was approved on: the proposal, the enemies and bosses, the props.",
+    tags: ["art", "style", "pixel art", "sprites", "props", "enemies", "palette", "redraw", "classic", "new"]
+  },
+  {
     title: "Floor Master Godot Plan",
     kind: "Plan",
     href: "plan/index.html",
-    summary: "The plan the game was built from: what came over from the Unity prototype, the structure, the 13 phases with their checklists, and the decisions taken. Written before the build, so read it as intent; the guide describes what was actually made.",
+    summary: "The plan the game was first built from: what came over from the Unity prototype, the structure, the 13 phases with their checklists, and the decisions taken. Written before the build, so read it as intent; the guide describes what was actually made.",
     tags: ["roadmap", "phases", "design", "unity", "decisions"]
   },
   {

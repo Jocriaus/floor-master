@@ -5,6 +5,9 @@ class_name FloorThemes
 ## The dungeon is cut into sections of five floors; each row here is the look
 ## of one section. The first has no colours and shows the art as drawn.
 ##
+## "props" names two props of objects/props/ that fight rooms of the section
+## add to their furniture (Room._add_extras).
+##
 ## To add or change a look, edit a row. Below the last section the rows
 ## start again from the top.
 
@@ -12,23 +15,23 @@ const SHADER := preload("res://dungeon/room_theme.gdshader")
 
 const ALL: Array[Dictionary] = [
 	{"name": "The Stone Halls"},
-	{"name": "The Mossy Cellars", "dark": Color(0.07, 0.12, 0.09), "light": Color(0.62, 0.72, 0.58),
+	{"name": "The Mossy Cellars", "props": ["mushrooms", "mossy_log"], "dark": Color(0.07, 0.12, 0.09), "light": Color(0.62, 0.72, 0.58),
 		"fleck": Color(0.25, 0.55, 0.22), "flecks": 0.07, "glow": 0.0},
-	{"name": "The Frozen Crypt", "dark": Color(0.06, 0.09, 0.18), "light": Color(0.62, 0.74, 0.9),
+	{"name": "The Frozen Crypt", "props": ["ice_crystal", "coffin"], "dark": Color(0.06, 0.09, 0.18), "light": Color(0.62, 0.74, 0.9),
 		"fleck": Color(0.85, 0.95, 1.0), "flecks": 0.03, "glow": 0.0},
-	{"name": "The Sunken Vaults", "dark": Color(0.03, 0.1, 0.13), "light": Color(0.45, 0.7, 0.7),
+	{"name": "The Sunken Vaults", "props": ["puddle", "barnacle_urn"], "dark": Color(0.03, 0.1, 0.13), "light": Color(0.45, 0.7, 0.7),
 		"fleck": Color(0.2, 0.45, 0.6), "flecks": 0.06, "glow": 0.25},
-	{"name": "The Ember Depths", "dark": Color(0.1, 0.03, 0.03), "light": Color(0.6, 0.4, 0.34),
+	{"name": "The Ember Depths", "props": ["lava_crack", "anvil"], "dark": Color(0.1, 0.03, 0.03), "light": Color(0.6, 0.4, 0.34),
 		"fleck": Color(1.0, 0.45, 0.1), "flecks": 0.035, "glow": 1.0},
-	{"name": "The Bone Catacombs", "dark": Color(0.12, 0.09, 0.06), "light": Color(0.86, 0.8, 0.66),
+	{"name": "The Bone Catacombs", "props": ["skull_pile", "sarcophagus"], "dark": Color(0.12, 0.09, 0.06), "light": Color(0.86, 0.8, 0.66),
 		"fleck": Color(0.45, 0.36, 0.26), "flecks": 0.05, "glow": 0.0},
-	{"name": "The Poison Sewers", "dark": Color(0.07, 0.08, 0.03), "light": Color(0.58, 0.62, 0.36),
+	{"name": "The Poison Sewers", "props": ["sludge", "toxic_barrel"], "dark": Color(0.07, 0.08, 0.03), "light": Color(0.58, 0.62, 0.36),
 		"fleck": Color(0.7, 0.9, 0.15), "flecks": 0.04, "glow": 0.6},
-	{"name": "The Blood Keep", "dark": Color(0.1, 0.02, 0.04), "light": Color(0.66, 0.56, 0.58),
+	{"name": "The Blood Keep", "props": ["cage", "candle_stand"], "dark": Color(0.1, 0.02, 0.04), "light": Color(0.66, 0.56, 0.58),
 		"fleck": Color(0.6, 0.05, 0.1), "flecks": 0.06, "glow": 0.0},
-	{"name": "The Obsidian Throne", "dark": Color(0.05, 0.03, 0.1), "light": Color(0.5, 0.42, 0.66),
+	{"name": "The Obsidian Throne", "props": ["obsidian_spire", "gold_statue"], "dark": Color(0.05, 0.03, 0.1), "light": Color(0.5, 0.42, 0.66),
 		"fleck": Color(0.95, 0.78, 0.3), "flecks": 0.02, "glow": 0.4},
-	{"name": "The Demon's Gate", "dark": Color(0.04, 0.0, 0.01), "light": Color(0.42, 0.2, 0.2),
+	{"name": "The Demon's Gate", "props": ["demon_statue", "brimstone"], "dark": Color(0.04, 0.0, 0.01), "light": Color(0.42, 0.2, 0.2),
 		"fleck": Color(1.0, 0.25, 0.05), "flecks": 0.05, "glow": 1.0},
 ]
 

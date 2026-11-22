@@ -105,7 +105,11 @@ func _apply_look() -> void:
 	_plain_tint = Color.WHITE if redrawn else stats.tint
 	sprite.modulate = ELITE_TINT if elite else _plain_tint
 	var frame_height := sprite.sprite_frames.get_frame_texture(&"walk_down", 0).get_height() * size
-	sprite.position.y = -frame_height / 2.0 - stats.hover
+	# a negative hover only ever made up for empty rows in classic art; new art stands on its feet
+	sprite.position.y = -frame_height / 2.0 - (maxf(stats.hover, 0.0) if redrawn else stats.hover)
+	if _flash:
+		# a glow coloured classic art that had the wrong colours; new art is drawn in the right ones
+		_flash.set_shader_parameter(&"glow_color", Color(0, 0, 0, 0) if redrawn else stats.glow)
 	if _shadow:
 		_shadow.queue_free()
 		_shadow = null
@@ -117,13 +121,12 @@ func _apply_look() -> void:
 
 
 func _apply_stats() -> void:
-	_apply_look()
 	_flash = ShaderMaterial.new()           # one material each, or every enemy would flash together
 	_flash.shader = FLASH_SHADER
-	_flash.set_shader_parameter(&"glow_color", stats.glow)
 	_flash.set_shader_parameter(&"shimmer", ELITE_SHIMMER if elite else 0.0)
 	_flash.set_shader_parameter(&"dissolve", 0.0)
 	sprite.material = _flash
+	_apply_look()
 
 	health.max_hp = stats.max_hp(level) * (ELITE_HP if elite else 1.0) * toughness
 	health.hp = health.max_hp
