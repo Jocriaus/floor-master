@@ -169,6 +169,31 @@
 <p>Treat art like generated code. The `.aseprite` files are the source, the PNG sheets are build output, and `tools/aseprite/build_art.bat` is the build. Once someone edits a file by hand it stops being generated: the batch file has an `export-only` mode for exactly that, which re-exports without redrawing.</p>
 :::
 
+<h2>Two art styles, one switch</h2>
+:::shot art_new A fight in the new art style: enemies redrawn to the rules of the hero's sprite, each on a shadow.
+<p>The game has two sets of pictures for its enemies and bosses. <b>Classic</b> is the art it was built with: small drawings from the Unity prototype, enlarged two to five times in the game. <b>New</b> is a redrawn set that follows the hero's sprite: every picture drawn at the size it appears, a one-pixel black outline, three tones per material with the light from the upper left, big heads, and a soft shadow underneath. New is the default; Settings has a switch back to Classic. Most pictures in this manual were taken in the classic style.</p>
+:::src autoload/art_style.gd
+:::src actors/enemies/enemy.gd#_apply_look
+<ul>
+  <li><b>Only pictures depend on the style.</b> An enemy's numbers and hit areas come from its stats file and are the same in both. `_apply_look()` was split off from `_apply_stats()` for this: it chooses the frames, the scale, the tint and the shadow, and nothing else. A check builds the Golem in both styles and compares health, damage and all three hit areas.</li>
+  <li><b>It can change in the middle of a fight.</b> The setting emits `Events.art_style_changed`; every living enemy listens and puts on the other set at once, keeping the animation it was playing.</li>
+  <li><b>New frames are built in code, once.</b> A creature's four sheets (front, back, left, right, three frames each) are cut into a `SpriteFrames` with `AtlasTexture` regions the first time it is asked for and kept in a dictionary. The classic frames are `.tres` files made in the editor; both end up as the same kind of object, which is why the enemy script does not care.</li>
+  <li><b>Sizes were kept close on purpose.</b> Each new drawing is within a few pixels of what the classic one showed on screen (the check prints both), so nothing about a fight changes with the look.</li>
+</ul>
+:::src tools/style/make_enemies.py
+<p>The new pictures are drawn by a script, not by hand. Each creature is a function of direction, frame and size. Its shapes are laid out on a small grid and multiplied by the size before drawing, so the Bone Warden is a real large drawing with the same one-pixel outline as the small skeleton, not the skeleton enlarged. Two functions then apply the rules to whatever was drawn: `toon()` gives pixels near the lower right edge the dark tone and pixels at the upper left edge the light tone, and `outline()` adds the black line. That is why every creature follows the rules exactly: the rules are code.</p>
+:::note
+<p>The mimic and the haunted armour keep their classic pictures in both styles for now. They pose as a chest and as a suit of armour, so they must look exactly like those props, and the props have not been redrawn yet. The Floor Master is the hero's own sprite, and the Demon King was drawn in the new style from the start.</p>
+:::
+<table>
+  <thead><tr><th>How to offer two looks</th><th>Fits</th><th>Notes</th></tr></thead>
+  <tbody>
+    <tr class="chosen"><td>A second set of pictures chosen at one place in the code (chosen)</td><td>A redraw you want to be able to compare and go back from</td><td>Both sets ship with the game; every picture has one lookup</td></tr>
+    <tr><td>Replace the files</td><td>A redraw that is simply better</td><td>Nothing to maintain; the old look is gone except in version control</td></tr>
+    <tr><td>A shader over the old art</td><td>Recolours, outlines, palettes</td><td>Cheap, but cannot change shapes or pixel size</td></tr>
+  </tbody>
+</table>
+
 <h2>Damage numbers: a pool</h2>
 :::src ui/damage_numbers.gd
 <p>Twenty-four labels are created at start and reused in turn. Showing a number sets a label's text and colour, moves it, and starts a tween that floats it up and fades it. Creating and freeing a node per hit would work too, but in a room where a power slash hits six enemies that is a burst of allocations for something purely cosmetic.</p>

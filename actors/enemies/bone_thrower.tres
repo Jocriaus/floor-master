@@ -7,6 +7,7 @@
 script = ExtResource("1")
 display_name = "Bone Thrower"
 frames = ExtResource("2")
+new_art = &"bone_thrower"
 sprite_scale = 2.0
 tint = Color(0.72, 0.85, 1, 1)
 base_hp = 10.0

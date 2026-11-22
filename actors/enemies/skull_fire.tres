@@ -7,6 +7,7 @@
 script = ExtResource("1")
 display_name = "Skull Fire"
 frames = ExtResource("2")
+new_art = &"skull_fire"
 sprite_scale = 1.0
 base_damage = 20.0
 xp = 15

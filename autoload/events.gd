@@ -25,6 +25,7 @@ signal damage_dealt(at: Vector2, amount: float, to_player: bool)
 signal shake(strength: float)
 signal weapon_changed(id: StringName)
 signal spell_changed(id: StringName)
+signal art_style_changed
 signal gear_gained(id: StringName)
 signal gear_changed
 signal inventory_changed(coins: int, health_potions: int, mana_potions: int)

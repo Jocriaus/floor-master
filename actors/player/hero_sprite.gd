@@ -24,6 +24,7 @@ var hat := Sprite2D.new()
 var show_outfit := false
 
 var _flash_tween: Tween
+var _shadow: Polygon2D
 
 
 func _ready() -> void:
@@ -44,9 +45,24 @@ func _ready() -> void:
 	animation_changed.connect(_keep_in_step)
 	frame_changed.connect(_keep_in_step)
 	Events.gear_changed.connect(dress)
+	Events.art_style_changed.connect(_show_shadow)
+	_show_shadow()
 	set_shader_value(&"amount", 0.0)
 	dress()
 	_keep_in_step()
+
+
+## The new art style puts a soft oval under everything that stands.
+func _show_shadow() -> void:
+	if _shadow:
+		_shadow.queue_free()
+		_shadow = null
+	if ArtStyle.is_new():
+		_shadow = ArtStyle.shadow(22.0)
+		_shadow.show_behind_parent = true
+		_shadow.position.y = 26.0           # at the feet: the sprite's middle is that far above them
+		add_child(_shadow)
+		move_child(_shadow, 0)
 
 
 ## The body and head show whatever frame the feet are on.

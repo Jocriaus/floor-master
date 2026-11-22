@@ -2,10 +2,14 @@
 
     python tools/style/make_enemies.py
 
-Writes docs/design/enemies/<name>_<direction>.png: three walking frames side by
-side, for front, back, left and right. It also writes the review sheet
-docs/design/style_enemies.png. Nothing in the game uses these files until the
-new style is put in.
+Writes assets/enemies_new/<name>_<direction>.png: three walking frames side by
+side, for front, back, left and right. The game shows these when the art style
+in the settings is "New" (autoload/art_style.gd). It also writes the review
+sheet docs/design/style_enemies.png.
+
+To change a creature by hand, open its files under art/enemies_new/ in
+Aseprite (tools/aseprite/build_art.bat makes them from the sheets) and export
+over the .png; running this script again redraws every sheet from scratch.
 
 Every creature is a function of (direction, frame, k). k is its size: the
 shapes are laid out on a small base grid and multiplied by k before they are
@@ -23,7 +27,7 @@ import make_style_proposal as style
 from make_style_proposal import BASE, BLACK, INK, rgb
 
 ROOT = style.ROOT
-OUT = os.path.join(ROOT, "docs", "design", "enemies")
+OUT = os.path.join(ROOT, "assets", "enemies_new")       # what the game loads in the new art style
 DIRECTIONS = ("front", "back", "left", "right")
 FRAMES = 3
 
@@ -225,8 +229,8 @@ def golem(direction, frame, k=1.0, look="ling"):
     lift_left, lift_right = (0, 3, 0)[frame], (0, 0, 3)[frame]
     side = direction == "left"
     if side:
-        p.rect(13, 0, 31, 15, stone)                     # head
-        p.rect(12, 14, 35, 34, stone)                    # body, narrower from the side
+        p.rect(11, 0, 33, 15, stone)                     # head
+        p.rect(8, 14, 39, 34, stone)                     # body, a little narrower from the side
         stride = (0, 3, -3)[frame]
         p.rect(13 - stride, 35, 22 - stride, 45, stone)
         p.rect(25 + stride, 35, 34 + stride, 45, stone)
@@ -262,8 +266,8 @@ def golem(direction, frame, k=1.0, look="ling"):
         d.rect(20, 18, 28, 22, BASE["green"])
         d.rect(22, 23, 25, 25, BASE["green"])
     else:
-        d.rect(15, 6, 18, 9, BASE["gold"])
-        d.line(13, 12.5, 20, 12.5, INK)
+        d.rect(13, 6, 16, 9, BASE["gold"])
+        d.line(11, 12.5, 19, 12.5, INK)
         d.line(26, 18, 30, 27, crack)
         swing = (0, 2, -2)[frame]
         d.rect(19 + swing, 16, 27 + swing, 36, lit("stone"))            # the near arm
@@ -309,8 +313,8 @@ def skull_fire(direction, frame, k=1.0, look="fire"):
         d.line(13, 16, 11, 21, dark("bone"))
         d.line(11, 21, 13, 25, dark("bone"))
     else:
-        d.ell(6, 18, 10, 23, BLACK)
-        d.rect(7, 20, 7, 20, glow)
+        d.ell(6, 19, 9, 23, BLACK)
+        d.rect(7, 21, 7, 21, glow)
         d.rect(4, 24, 5, 25, INK)
         d.line(7, 29.5, 15, 29.5, INK)
         for x in (9, 11.5):
@@ -394,6 +398,7 @@ def sheet_of(entry, direction):
     frames = [picture(entry, direction, f) for f in range(FRAMES)]
     width = max(f.size[0] for f in frames)
     height = max(f.size[1] for f in frames)
+    width += width % 2                                    # even, so the picture sits on whole pixels when centred
     sheet = Image.new("RGBA", (width * FRAMES, height), (0, 0, 0, 0))
     for i, frame in enumerate(frames):
         sheet.alpha_composite(frame, (i * width + (width - frame.size[0]) // 2, height - frame.size[1]))

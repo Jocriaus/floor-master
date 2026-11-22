@@ -64,6 +64,12 @@ layout_mode = 2
 tooltip_text = "Torchlight: the dungeon is darker away from you"
 text = "Shadows"
 
+[node name="ArtCheck" type="CheckButton" parent="Center/Panel/Rows/Options"]
+unique_name_in_owner = true
+layout_mode = 2
+tooltip_text = "On: enemies and bosses redrawn in the style of the hero. Off: the classic pictures"
+text = "New art"
+
 [node name="VolumeLabel" type="Label" parent="Center/Panel/Rows/Options"]
 layout_mode = 2
 text = "Volume"

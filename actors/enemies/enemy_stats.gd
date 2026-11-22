@@ -5,6 +5,10 @@ extends Resource
 
 @export var display_name := "Enemy"
 @export var frames: SpriteFrames
+## The creature's name in the new art style (assets/enemies_new/<name>_front.png
+## and so on). Empty for an enemy that has no new pictures. In the new style
+## the art is shown as drawn: no scale, no widening, no tint.
+@export var new_art: StringName = &""
 ## Size multiplier for the art (the Unity prefabs were scaled the same way).
 @export var sprite_scale := 2.0
 ## Extra width on top of the scale, for art that was stretched as furniture.

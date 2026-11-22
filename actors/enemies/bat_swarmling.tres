@@ -7,6 +7,7 @@
 script = ExtResource("1")
 display_name = "Bat Swarm"
 frames = ExtResource("2")
+new_art = &"bat_swarmling"
 sprite_scale = 1.3
 hover = 2.0
 base_hp = -10.0

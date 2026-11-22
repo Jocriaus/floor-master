@@ -58,6 +58,8 @@ var _weave_time := 0.0
 var _in_reach: Hurtbox             # the target hurtbox while it is inside the attack area
 var _flash: ShaderMaterial
 var _flash_tween: Tween
+var _shadow: Polygon2D                 # under the enemy, in the new art style
+var _plain_tint := Color.WHITE         # what the art is multiplied with when not elite
 
 @onready var sprite: AnimatedSprite2D = $AnimatedSprite2D
 @onready var feet: CollisionShape2D = $CollisionShape2D
@@ -72,6 +74,7 @@ var _flash_tween: Tween
 func _ready() -> void:
 	add_to_group("enemies")                 # seeking spells look their targets up here
 	_apply_stats()
+	Events.art_style_changed.connect(_apply_look)
 	hurtbox.hit.connect(_on_hit)
 	health.died.connect(_on_died)
 	status.changed.connect(func() -> void: sprite.self_modulate = status.tint())
@@ -89,13 +92,32 @@ func _ready() -> void:
 	sprite.play(&"walk_down")
 
 
-func _apply_stats() -> void:
-	sprite.sprite_frames = stats.frames
-	var size := stats.sprite_scale * (ELITE_SCALE if elite else 1.0)
-	sprite.scale = Vector2(size * stats.sprite_widen, size)
-	sprite.modulate = ELITE_TINT if elite else stats.tint
-	var frame_height := stats.frames.get_frame_texture(&"walk_down", 0).get_height() * size
+## Puts on the pictures of the art style chosen in the settings. Classic art
+## is small and enlarged by the stats; new art is shown as drawn, on a shadow.
+## Called again when the player changes the style in the middle of a fight.
+func _apply_look() -> void:
+	var redrawn := ArtStyle.is_new() and ArtStyle.has(stats.new_art)
+	var playing := sprite.animation if sprite.sprite_frames else &"walk_down"
+	sprite.sprite_frames = ArtStyle.frames(stats.new_art) if redrawn else stats.frames
+	sprite.play(playing if sprite.sprite_frames.has_animation(playing) else &"walk_down")
+	var size := (1.0 if redrawn else stats.sprite_scale) * (ELITE_SCALE if elite else 1.0)
+	sprite.scale = Vector2(size * (1.0 if redrawn else stats.sprite_widen), size)
+	_plain_tint = Color.WHITE if redrawn else stats.tint
+	sprite.modulate = ELITE_TINT if elite else _plain_tint
+	var frame_height := sprite.sprite_frames.get_frame_texture(&"walk_down", 0).get_height() * size
 	sprite.position.y = -frame_height / 2.0 - stats.hover
+	if _shadow:
+		_shadow.queue_free()
+		_shadow = null
+	if redrawn:
+		_shadow = ArtStyle.shadow(stats.feet_radius * 2.6 * (ELITE_SCALE if elite else 1.0))
+		_shadow.show_behind_parent = true
+		add_child(_shadow)
+		move_child(_shadow, 0)
+
+
+func _apply_stats() -> void:
+	_apply_look()
 	_flash = ShaderMaterial.new()           # one material each, or every enemy would flash together
 	_flash.shader = FLASH_SHADER
 	_flash.set_shader_parameter(&"glow_color", stats.glow)

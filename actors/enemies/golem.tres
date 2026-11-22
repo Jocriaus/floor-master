@@ -7,6 +7,7 @@
 script = ExtResource("1")
 display_name = "Golem"
 frames = ExtResource("2")
+new_art = &"golem"
 sprite_scale = 3.0
 spawn_time = 1.2
 base_hp = 280.0

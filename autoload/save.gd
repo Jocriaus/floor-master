@@ -54,6 +54,9 @@ var screen_shake := true
 var hit_pause := true
 ## The torchlight darkness in the dungeon. Some players see better without it.
 var lighting := true
+## Which art is shown: ArtStyle.NEW (the redrawn pictures, the default) or
+## ArtStyle.CLASSIC (the pictures the game was built with).
+var art_style := ArtStyle.NEW
 ## The player's hero: a name, and an index into LOOKS.
 var hero_name := ""
 var hero_look := 0
@@ -92,6 +95,7 @@ func _ready() -> void:
 	_load_records()
 	_load_history()
 	if DisplayServer.get_name() == "headless":
+		art_style = ArtStyle.CLASSIC        # the checks were written against the classic art; art_check tests both
 		outfit.clear()                      # the checks start bare, whatever an earlier check left in the file
 		hit_pause = false                   # the checks count frames; they switch it on when they test it
 	apply_display_and_sound()
@@ -259,6 +263,11 @@ func outfit_of(slot: StringName) -> StringName:
 	return outfit.get(slot, &"")
 
 
+func set_art_style(style: int) -> void:
+	art_style = ArtStyle.NEW if style == ArtStyle.NEW else ArtStyle.CLASSIC
+	Events.art_style_changed.emit()
+
+
 func look() -> Dictionary:
 	return LOOKS[clampi(hero_look, 0, LOOKS.size() - 1)]
 
@@ -298,6 +307,7 @@ func save_settings() -> void:
 	file.set_value("display", "screen_shake", screen_shake)
 	file.set_value("display", "hit_pause", hit_pause)
 	file.set_value("display", "lighting", lighting)
+	file.set_value("display", "art_style", art_style)
 	file.set_value("hero", "name", hero_name)
 	file.set_value("hero", "look", hero_look)
 	var outfit_names := {}
@@ -323,6 +333,8 @@ func _load_settings() -> void:
 	screen_shake = bool(file.get_value("display", "screen_shake", true))
 	hit_pause = bool(file.get_value("display", "hit_pause", true))
 	lighting = bool(file.get_value("display", "lighting", true))
+	var style: Variant = file.get_value("display", "art_style", ArtStyle.NEW)
+	art_style = ArtStyle.CLASSIC if (style is int and style == ArtStyle.CLASSIC) else ArtStyle.NEW
 	hero_name = str(file.get_value("hero", "name", "")).left(14)
 	hero_look = clampi(int(file.get_value("hero", "look", 0)), 0, LOOKS.size() - 1)
 	_load_outfit(file.get_value("hero", "outfit", {}))

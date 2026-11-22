@@ -7,6 +7,7 @@
 script = ExtResource("1")
 display_name = "Bat"
 frames = ExtResource("2")
+new_art = &"bat"
 hover = 2.0
 flies = true
 body_height = 20.0

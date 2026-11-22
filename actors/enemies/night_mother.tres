@@ -7,6 +7,7 @@
 script = ExtResource("1")
 display_name = "Night Mother"
 frames = ExtResource("2")
+new_art = &"night_mother"
 sprite_scale = 5.0
 hover = 6.0
 spawn_time = 1.2

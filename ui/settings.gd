@@ -14,6 +14,7 @@ var _buttons := {}                          # [action, device] -> Button
 @onready var fullscreen_check: CheckButton = %FullscreenCheck
 @onready var effects_check: CheckButton = %EffectsCheck
 @onready var lighting_check: CheckButton = %LightingCheck
+@onready var art_check: CheckButton = %ArtCheck
 @onready var volume_slider: HSlider = %VolumeSlider
 @onready var music_slider: HSlider = %MusicSlider
 @onready var sfx_slider: HSlider = %SfxSlider
@@ -29,6 +30,8 @@ func _ready() -> void:
 	fullscreen_check.toggled.connect(_on_fullscreen_toggled)
 	lighting_check.button_pressed = Save.lighting
 	lighting_check.toggled.connect(func(on: bool) -> void: Save.lighting = on)
+	art_check.button_pressed = Save.art_style == ArtStyle.NEW
+	art_check.toggled.connect(func(on: bool) -> void: Save.set_art_style(ArtStyle.NEW if on else ArtStyle.CLASSIC))
 	effects_check.button_pressed = Save.screen_shake
 	effects_check.toggled.connect(func(on: bool) -> void:
 		Save.screen_shake = on

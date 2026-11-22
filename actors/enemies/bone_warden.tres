@@ -7,6 +7,7 @@
 script = ExtResource("1")
 display_name = "Bone Warden"
 frames = ExtResource("2")
+new_art = &"bone_warden"
 sprite_scale = 4.0
 spawn_time = 1.2
 base_hp = 160.0
