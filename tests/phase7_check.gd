@@ -217,7 +217,7 @@ func _game_checks() -> void:
 	player.global_position = room.global_position + room._free_spot(Vector2(320, 310))
 	await _frames(5)
 	for e: Enemy in room.enemies.duplicate():
-		e.hurtbox.take_hit(9999.0, player.global_position)
+		e.hurtbox.take_hit(9999999.0, player.global_position)
 	await _frames(70)
 	player.global_position = room.global_position + room._free_spot(Room.SIZE / 2.0 + Vector2(0, 20))
 	await _frames(40)

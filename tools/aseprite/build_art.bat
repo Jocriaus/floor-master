@@ -26,6 +26,7 @@ if not "%~2"=="export-only" (
   rem the gear pictures, the extra props and the icon are written straight to their .png
   "%ASE%" -b --script-param root=%ROOT% --script tools\aseprite\make_gear.lua
   "%ASE%" -b --script-param root=%ROOT% --script tools\aseprite\make_props.lua
+  "%ASE%" -b --script-param root=%ROOT% --script tools\aseprite\make_demon_king.lua
 )
 
 for %%W in (sword dagger spear greataxe) do (

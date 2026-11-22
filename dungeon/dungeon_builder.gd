@@ -13,6 +13,8 @@ const BASEMENT_CELL := Vector2i(60, 60)
 @export var boss_template: PackedScene
 ## One boss per floor, in order. With fewer bosses than floors they repeat.
 @export var bosses: Array[PackedScene] = []
+## The boss of the last floor (Run.FINAL_FLOOR).
+@export var final_boss: PackedScene
 
 var rooms := {}        # Vector2i cell -> Room
 ## The room that hides the hatch, and the basement it leads to. One of each per floor.
@@ -36,9 +38,10 @@ func build(layout: Dictionary, run_seed: int, floor_num: int) -> Room:
 		# each room gets its own seed, so what a room contains never depends on
 		# the order the player visits rooms in
 		room.rng.seed = hash([run_seed, floor_num, cell])
+		room.floor_num = floor_num
 		room.template = _template_for(room.data["type"], room.rng)
 		if room.data["type"] == "boss" and not bosses.is_empty():
-			room.boss_scene = bosses[(floor_num - 1) % bosses.size()]
+			room.boss_scene = _boss_for(run_seed, floor_num)
 		if cell == secret_cell:
 			room.has_secret = true
 			room.basement_arrival = Vector2(BASEMENT_CELL) * Room.SIZE + Vector2(320, 225)
@@ -48,6 +51,22 @@ func build(layout: Dictionary, run_seed: int, floor_num: int) -> Room:
 		rooms[cell] = room
 	_build_basement(run_seed, floor_num)
 	return rooms[Vector2i.ZERO]
+
+
+## Down to the last floor the bosses come in their order, round and round.
+## The last floor has its own. Below it, in the endless floors, any of them
+## may come, picked by the seed.
+func _boss_for(run_seed: int, floor_num: int) -> PackedScene:
+	if final_boss and floor_num == Run.FINAL_FLOOR:
+		return final_boss
+	if floor_num > Run.FINAL_FLOOR:
+		var any: Array[PackedScene] = bosses.duplicate()
+		if final_boss:
+			any.append(final_boss)
+		var rng := RandomNumberGenerator.new()
+		rng.seed = hash([run_seed, floor_num, "boss"])
+		return any[rng.randi() % any.size()]
+	return bosses[(floor_num - 1) % bosses.size()]
 
 
 ## One combat room per floor hides the way down. Chosen by the seed alone.
@@ -68,6 +87,7 @@ func _build_basement(run_seed: int, floor_num: int) -> void:
 	basement.name = "Basement"
 	basement.cell = BASEMENT_CELL
 	basement.data = {"type": "basement", "mask": 0, "dist": 0}
+	basement.floor_num = floor_num
 	basement.rng.seed = hash([run_seed, floor_num, "basement"])
 	basement.position = Vector2(BASEMENT_CELL) * Room.SIZE
 	add_child(basement)

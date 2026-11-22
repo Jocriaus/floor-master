@@ -110,7 +110,7 @@ func _run() -> void:
 	await _frames(5)
 	player = game.player
 	var hud: Control = game.get_node("HUD/Hud")
-	_check("the game has five bosses, one per floor", game.dungeon.bosses.size() == 5 and Run.FINAL_FLOOR == 5)
+	_check("the game has five bosses that come round in turn, and one more for the last floor", game.dungeon.bosses.size() == 5 and game.dungeon.final_boss != null)
 
 	# who waits where
 	for floor_num: int in EXPECTED:
@@ -384,5 +384,6 @@ func _floor_master() -> void:
 			player.global_position = child.global_position + Vector2(40, 0)
 			await _frames(4)
 			player.global_position = child.global_position
-	await _frames(10)
-	_check("beating The Floor Master and taking the stairs wins the run", won[0] and game.result_screen.visible)
+	await _frames(120)
+	_check("beating The Floor Master is no longer the end: the stairs lead to floor 6", not won[0] and not game.result_screen.visible
+		and Run.floor_num == 6, "floor %d" % Run.floor_num)

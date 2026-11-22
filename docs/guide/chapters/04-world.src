@@ -249,7 +249,7 @@ Enemy        [CharacterBody2D]  enemy.gd; on layer "enemy", looks at "world"
 :::src dungeon/enemy_pools.gd
 :::src dungeon/room.gd#_spawn_enemies,spawn_enemy,_pick_spawn_points
 <ul>
-  <li>Floor 1 has a budget of 4 to 5.5: three or four simple enemies. Floor 5 has 10 to 11.5, spent on heavier ones.</li>
+  <li>Floor 1 has a budget of 4 to 5.5: three or four simple enemies. Floor 5 has 10 to 11.5, spent on heavier ones. The budget keeps growing with every floor down to 50 and beyond; since a room has only so many spawn points, deep floors spend it on the costliest enemies and on elites (at most six in ten).</li>
   <li>A weighted pick: each entry has a weight, a random number up to the total is drawn, and entries are walked until it is used up.</li>
   <li>`stats_of` reads an enemy's stats out of the scene file's data without creating the enemy, and remembers the answer.</li>
   <li>Any single enemy may come as an <b>elite</b> (bigger, golden, 2.5× health, 1.3× damage, triple XP) at twice the cost.</li>

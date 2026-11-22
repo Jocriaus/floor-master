@@ -97,6 +97,8 @@ func _on_inventory_changed(coins: int, health_potions: int, mana_potions: int) -
 
 func _on_floor_started(floor_num: int, _layout: Dictionary) -> void:
 	floor_label.text = "Floor %d" % floor_num
+	show_toast("Floor %d
+%s" % [floor_num, FloorThemes.name_of(floor_num)])
 	_show_boss(false)
 
 

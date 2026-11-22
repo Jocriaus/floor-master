@@ -18,7 +18,12 @@ const THREAT_PER_FLOOR := 1.5
 const THREAT_SPREAD := 1.5
 ## Chance per floor number that a single enemy comes as an elite, at twice the cost.
 const ELITE_CHANCE_PER_FLOOR := 0.04
+const ELITE_CHANCE_MOST := 0.6         # however deep, some enemies stay ordinary
 const ELITE_COST := 2.0
+## From this floor on a boss has more health with every floor: the same five
+## come round again and again on the way down, and must keep up with the hero.
+const BOSSES_TOUGHEN_FROM := 5
+const BOSS_TOUGHNESS_PER_FLOOR := 0.1
 const SAFE_SPAWN_DISTANCE := 110.0    # enemies prefer spawn points at least this far from the player
 const COIN := preload("res://objects/pickups/coin.tscn")
 const HEALTH_POTION := preload("res://objects/pickups/health_potion.tscn")
@@ -62,6 +67,9 @@ var threat_budget := 0.0
 var boss_scene: PackedScene
 ## A room with a secret hides a hatch to the basement under a crate.
 ## Both are set by the builder before the room enters the tree.
+## The floor this room belongs to, for its look. Set by the builder; 0 means
+## the floor of the current run.
+var floor_num := 0
 var has_secret := false
 var basement_arrival := Vector2.ZERO
 ## The hidden hatch of a secret room, and the way back up in a basement.
@@ -85,8 +93,14 @@ func _ready() -> void:
 	if not backgrounds.is_empty():
 		background.texture = backgrounds[rng.randi() % backgrounds.size()]
 	_build_front_walls()
+	# the look of this floor: one shared material repaints all the stone
+	var look := FloorThemes.material_of(floor_num if floor_num > 0 else Run.floor_num)
+	background.material = look
+	for piece: Sprite2D in front_walls.get_children():
+		piece.material = look
 	for door: Door in doors.get_children():
 		door.set_texture(background.texture)
+		door.set_look(look)
 		_set_door(door, Door.Mode.OPEN if data["mask"] & door.bit else Door.Mode.WALL)
 	if template:
 		_fill_from_template()
@@ -300,7 +314,7 @@ func _spawn_enemies(player: Player) -> void:
 			break                           # nothing affordable is left
 		var stats := EnemyPools.stats_of(scene)
 		var as_elite := stats.group_size == 1 and stats.threat * ELITE_COST <= left \
-			and rng.randf() < ELITE_CHANCE_PER_FLOOR * Run.floor_num
+			and rng.randf() < minf(ELITE_CHANCE_PER_FLOOR * Run.floor_num, ELITE_CHANCE_MOST)
 		left -= stats.threat * (ELITE_COST if as_elite else 1.0)
 		for i in stats.group_size:
 			# a group stands in a small ring around its spawn point
@@ -313,6 +327,8 @@ func _spawn_enemies(player: Player) -> void:
 func spawn_enemy(scene: PackedScene, local_pos: Vector2, as_elite := false) -> Enemy:
 	var enemy: Enemy = scene.instantiate()
 	enemy.elite = as_elite
+	if scene == boss_scene:
+		enemy.toughness = 1.0 + BOSS_TOUGHNESS_PER_FLOOR * maxi(Run.floor_num - BOSSES_TOUGHEN_FROM, 0)
 	enemy.room = self
 	enemy.target = _player
 	enemy.level = Run.floor_num

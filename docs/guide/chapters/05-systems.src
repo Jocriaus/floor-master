@@ -64,12 +64,13 @@ Run    ──emit──▶ Events.xp_changed ─────────▶ HUD
 :::
 
 @@chapter bosses | Build the game | Bosses and floors
-<p class="lede">Five floors, five bosses. A boss is an enemy with special moves, and every move follows the same rhythm: a warning painted on the floor, the move, a short rest. One base script owns that rhythm; each boss only says which move to use and what it does.</p>
+<p class="lede">Fifty floors, a boss on each: five that come round in turn, and the Demon King on the last. A boss is an enemy with special moves, and every move follows the same rhythm: a warning painted on the floor, the move, a short rest. One base script owns that rhythm; each boss only says which move to use and what it does.</p>
 :::uses Inheritance | virtual functions | super() | _draw() | queue_redraw() | await | Events
 :::shot boss_warning The Ember Skull on floor 4, warning of its next move with a ring on the floor. Patches of floor around the player are already burning.
 :::shot boss A second later: the ring of fireballs spreads out.
 
-<h2>The five</h2>
+<h2>The five that come round</h2>
+<p>Floor 1 has the first, floor 5 the fifth, floor 6 the first again, and so on down to floor 49. From floor 6 a boss has a tenth more health for every floor below the fifth, on top of what every enemy gains per floor, so the Bone Warden of floor 46 is not the one of floor 1.</p>
 <table>
   <thead><tr><th>Floor</th><th>Boss</th><th>Moves</th><th>Raging (below half health)</th></tr></thead>
   <tbody>
@@ -80,6 +81,41 @@ Run    ──emit──▶ Events.xp_changed ─────────▶ HUD
     <tr><td class="num">5</td><td>The Floor Master</td><td>Dash-strike, fan of five blades, ring of twelve, in turn</td><td>Three dashes in a row, double rings; elite guards at two-thirds and one-third health</td></tr>
   </tbody>
 </table>
+
+<h2>The Demon King</h2>
+:::shot demon_king Floor 50, The Demon's Gate: the Demon King.
+:::src actors/enemies/demon_king.gd
+<p>The last boss is one more script on the same base, 100 lines, and uses nothing the base did not already offer: rings and fans of projectiles, a charge down a marked lane, guards called at marks of his health, and the burning floor the Ember Skull introduced. What makes him the last boss is the combination and the numbers. His picture is drawn by `tools/aseprite/make_demon_king.lua` from one half of a pixel map, mirrored, with a second frame in which the head sinks a pixel.</p>
+:::src dungeon/dungeon_builder.gd#_boss_for
+:::src dungeon/room.gd#spawn_enemy
+
+<h2>Sections: a look and a tune every five floors</h2>
+:::shot section The same room art on floor 6, repainted for The Mossy Cellars.
+<p>All rooms use one set of grey stone pictures. Fifty floors of the same grey would be one long corridor, so the dungeon is cut into ten sections of five floors and each section repaints the stone.</p>
+:::src dungeon/floor_themes.gd
+:::src dungeon/room_theme.gdshader
+<ul>
+  <li><b>A gradient map.</b> The art is grey, so a pixel's brightness says where it is light and where dark. The shader uses that brightness to pick a colour between the section's dark and light colour. Every crack and joint of the drawing survives, in new colours. A plain tint (`modulate`) can only darken; this can turn grey stone into pale bone or black obsidian.</li>
+  <li><b>Marks.</b> A coarse random number per 6 × 6 block decides where a patch of marks is, a fine one per pixel breaks its edge up: moss, frost, embers, gold. For embers the marks pulse with `TIME`.</li>
+  <li><b>One material per section, shared.</b> `FloorThemes.material_of()` makes each material once and hands the same one to every room, door patch and wall piece of the floor, so a floor of nineteen rooms costs one material, not hundreds.</li>
+</ul>
+:::src autoload/music.gd#track_of,_on_room_cleared
+<p>Music follows the same sections: `dungeon` for the first, `dungeon_2` to `dungeon_10` for the rest. The nine new tunes are not written out note by note. `tools/make_placeholder_audio.py` holds a row per section (tempo, chord progression, two instrument sounds, how busy the melody is) and lets a random source seeded with the section number walk a melody over each bar's chord, so the same tune comes out every time the tool runs.</p>
+:::gamer
+<p>A change of colour and music every five floors is the cheapest progress marker there is: it tells the player they are somewhere new without a single new room. The section's name on arriving ("Floor 16, The Sunken Vaults") does the rest.</p>
+:::
+
+<h2>The endless floors</h2>
+:::src game.gd#_on_stairs_taken,_end_run,go_deeper
+<p>The Demon King's stairs win the run, and the victory screen has one more button: Go deeper. Below floor 50 the sections start again from the first, any of the six bosses may come (picked by the seed, so the same seed still gives the same boss), and everything keeps getting tougher with the floor number.</p>
+:::src autoload/save.gd#record_run
+<p>The interesting part is the bookkeeping. The win has to be written at the moment of victory: the player may close the game on the victory screen. But the run may then go on and end again, and it must still count as one run and one win. So `Run.banked` remembers what has already been added to the lifetime records. The second recording adds only the difference, does not touch the run and win counters, and replaces the run's entry in the history instead of adding one.</p>
+:::backend
+<p>That is an idempotent update: recording the same run twice must not double anything. The usual two ways are a unique key (replace the row for this run) and a high-water mark (add only what is above what was already added). The history uses the first, the counters the second.</p>
+:::
+:::note
+<p>Fifty floors and the endless floors below are generated and checked by the automated checks, but no person has played down there. The numbers of deep floors (enemy health and damage per floor, the boss multiplier, the share of elites, capped at 60%) are first guesses to be tuned by playing.</p>
+:::
 
 <h2>Three layers of script</h2>
 ```text Inheritance
@@ -239,6 +275,18 @@ slash=[{"type": "mouse", "button": 1}, {"type": "key", "code": 74}, {"type": "jo
   </tbody>
 </table>
 
+<h2>Score and run history</h2>
+:::shot history The history: every finished run, newest first, with the details of the selected one.
+:::src autoload/run.gd#score
+:::src autoload/save.gd#add_to_history,_load_history
+:::src ui/history.gd
+<p>Every finished run, won or lost, is written to `user://history.cfg`: date, seed, score, how it ended, floor, level, time, what was beaten and collected, and the weapon, gear and relics it ended with. The newest hundred are kept. The History button on the title screen lists them; "Play this seed" starts the same dungeon again.</p>
+<ul>
+  <li><b>The score is one function of the run's counters.</b> The points per floor, kill and boss are constants at the top of `Run`, so rebalancing the score is editing numbers, and the check that adds them up by hand says at once what changed.</li>
+  <li><b>The screen is built in code.</b> Every other screen is a scene; this one creates its controls in `_ready()`. For a screen that is one list, one label and two buttons the code is shorter than the scene file and reads top to bottom. For anything you want to arrange by eye, use a scene.</li>
+  <li><b>Loading rebuilds every entry.</b> Each field is read with a function that returns a safe value for the wrong type, so a hand-edited or older file can lose a run but cannot make the screen fail on a missing key.</li>
+</ul>
+
 <h2>The hero page</h2>
 :::shot hero The hero page: a look chosen for each slot, and the gear collection with what is unlocked so far.
 :::src ui/home.gd#_ready,_choose_look,_show_look,_build_gear_rows,_next_outfit,_show_gear,_show_piece
@@ -254,7 +302,7 @@ slash=[{"type": "mouse", "button": 1}, {"type": "key", "code": 74}, {"type": "jo
 </ol>
 <p>The preset excludes `tests/*` and `tools/*` and embeds the data in the executable, so the build is one file of about 105 MB, most of it the engine.</p>
 <p>The icon is `icon.png` in the project folder, set under Application → Config → Icon. It is a 32 × 32 pixel drawing of a sword, enlarged to 256 × 256 without smoothing, made by `tools/aseprite/make_props.lua`. The running game uses it for its window and taskbar button. The `.exe` file gets it from the export preset: "Modify Resources" is switched on and the preset's icon is `icon.ico`, the same drawing saved in six sizes from 16 to 256 pixels, which is the format Windows wants.</p>
-<p>The game's version is one project setting, Application → Config → Version (`1.2.0`). The title screen reads it with `ProjectSettings.get_setting("application/config/version")` and shows it in the corner, so the number on screen can never disagree with the build. The export preset repeats it as the file and product version that Windows shows in the file's properties.</p>
+<p>The game's version is one project setting, Application → Config → Version (`1.1.0`). The title screen reads it with `ProjectSettings.get_setting("application/config/version")` and shows it in the corner, so the number on screen can never disagree with the build. The export preset repeats it as the file and product version that Windows shows in the file's properties.</p>
 :::note
 <p>Before exporting a build to keep, run the checks. Every check in `tests/` passed on the build this manual describes; the commands are in <a href="#testing">Checking the game</a>.</p>
 :::

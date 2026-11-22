@@ -19,6 +19,9 @@ var fog: ColorRect
 @onready var settings: SettingsScreen = $Settings
 @onready var hero_button: Button = %HeroButton
 @onready var home: HomeScreen = $Home
+@onready var history_button: Button = %HistoryButton
+
+var history := HistoryScreen.new()
 
 
 func _ready() -> void:
@@ -47,6 +50,17 @@ func _ready() -> void:
 		records_label.text = _records_text()
 		hero_button.grab_focus())
 	home.hide()
+	add_child(history)
+	history.hide()
+	history_button.pressed.connect(func() -> void:
+		menu.hide()
+		history.open())
+	history.closed.connect(func() -> void:
+		menu.show()
+		history_button.grab_focus())
+	history.seed_chosen.connect(func(seed_value: int) -> void:
+		seed_edit.text = str(seed_value)
+		_on_new_run_pressed())
 	records_label.text = _records_text()
 	%VersionLabel.text = "v" + str(ProjectSettings.get_setting("application/config/version", "1.0.0"))
 	Music.play(&"title")

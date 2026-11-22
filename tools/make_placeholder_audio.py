@@ -202,6 +202,63 @@ def make_music(folder):
                       ["A5", _, "G5", "E5", _, "C5", "E5", _], ["B5", _, "A5", "F#5", _, "D#5", "B4", _]])
 
 
+# The dungeon is cut into sections, each with its own tune. Section 1 is
+# dungeon.wav above; these are sections 2 to 10. A tune is a tempo, a chord
+# progression (one chord per bar), the two instrument sounds, and how busy the
+# melody is. The melody itself is not written out: it walks over the notes of
+# each bar's chord, an octave up, with a random source seeded by the section
+# number, so the same tune comes out every time.
+CHORDS = {
+    "Am": ["A3", "C4", "E4"], "Dm": ["D3", "F3", "A3"], "Em": ["E3", "G3", "B3"], "E": ["E3", "G#3", "B3"],
+    "F": ["F3", "A3", "C4"], "C": ["C3", "E3", "G3"], "G": ["G3", "B3", "D4"], "Gm": ["G3", "A#3", "D4"],
+    "Cm": ["C3", "D#3", "G3"], "Fm": ["F3", "G#3", "C4"], "Bb": ["A#3", "D4", "F4"], "Ab": ["G#3", "C4", "D#4"],
+    "Eb": ["D#3", "G3", "A#3"], "D": ["D3", "F#3", "A3"], "Bm": ["B3", "D4", "F#4"], "A": ["A3", "C#4", "E4"],
+}
+SECTIONS = [
+    # number, bpm, progression, bass, lead, share of eighth notes that sound
+    (2, 100, ["Dm", "Dm", "Bb", "C", "Dm", "Gm", "A", "A"], "tri", "pulse", 0.5),
+    (3, 88, ["Em", "C", "G", "D", "Em", "C", "Bm", "Bm"], "sine", "tri", 0.4),
+    (4, 96, ["Cm", "Ab", "Eb", "Bb", "Cm", "Fm", "G", "G"], "tri", "pulse", 0.45),
+    (5, 126, ["Am", "Am", "G", "F", "Am", "Dm", "E", "E"], "saw", "square", 0.6),
+    (6, 92, ["Gm", "Eb", "Cm", "D", "Gm", "Eb", "D", "D"], "tri", "tri", 0.4),
+    (7, 108, ["Fm", "Fm", "Cm", "Cm", "Ab", "Bb", "Cm", "G"], "saw", "pulse", 0.55),
+    (8, 132, ["Em", "Em", "D", "C", "Em", "Am", "Bm", "Bm"], "saw", "square", 0.6),
+    (9, 104, ["Cm", "Cm", "Ab", "G", "Fm", "Ab", "G", "G"], "tri", "square", 0.5),
+    (10, 140, ["Dm", "Bb", "Gm", "A", "Dm", "Bb", "A", "A"], "saw", "square", 0.65),
+]
+
+
+def up_an_octave(note):
+    return note[:-1] + str(int(note[-1]) + 1)
+
+
+def walked_melody(progression, seed, density):
+    walk = random.Random(seed)
+    bars = []
+    for name in progression:
+        tones = [up_an_octave(n) for n in CHORDS[name]]
+        tones.append(up_an_octave(up_an_octave(CHORDS[name][0])))
+        at = walk.randrange(len(tones))
+        bar = []
+        for step in range(8):
+            # the first note of a bar always sounds; the others by chance
+            if step == 0 or walk.random() < density:
+                at = max(0, min(len(tones) - 1, at + walk.choice([-1, -1, 0, 1, 1, 2])))
+                bar.append(tones[at])
+            else:
+                bar.append(None)
+        bars.append(bar)
+    return bars
+
+
+def make_section_music(folder):
+    for number, bpm, progression, bass, lead, density in SECTIONS:
+        make_loop(os.path.join(folder, "dungeon_%d.wav" % number), bpm=bpm, bars=8, bass_kind=bass, lead_kind=lead,
+                  swing_bass=bpm >= 126, chords=[CHORDS[name] for name in progression],
+                  melody=walked_melody(progression, number, density))
+
+
 if __name__ == "__main__":
     make_sfx("audio/sfx")
     make_music("audio/music")
+    make_section_music("audio/music")

@@ -241,7 +241,7 @@ func _game_checks() -> void:
 	# death
 	Run.add_xp(100)
 	Run.kills = 7
-	game.player.hurtbox.take_hit(9999.0, Vector2.ZERO)
+	game.player.hurtbox.take_hit(9999999.0, Vector2.ZERO)
 	await _frames(30)
 	_check("the result screen waits a moment after the death", not game.result_screen.visible)
 	await _press("pause")
@@ -273,14 +273,14 @@ func _game_checks() -> void:
 	game.player.global_position = room.global_position + room._free_spot(Vector2(320, 310))
 	await _frames(5)
 	for e: Enemy in room.enemies.duplicate():
-		e.hurtbox.take_hit(9999.0, game.player.global_position)
+		e.hurtbox.take_hit(9999999.0, game.player.global_position)
 	await _frames(70)
 	game.player.global_position = room.global_position + room._free_spot(Room.SIZE / 2.0 + Vector2(0, 20))
 	await _frames(10)
-	_check("the last stairs show the victory screen", game.result_screen.visible and game.result_screen.heading.text == "Victory!",
+	_check("the last stairs show the victory screen", game.result_screen.visible and game.result_screen.heading.text == "The Demon King is dead!",
 		game.result_screen.heading.text)
 	_check("the win is recorded with its time", Save.records["runs"] == 2 and Save.records["wins"] == 1
-		and Save.records["best_floor"] == 5 and Save.records["fastest_win"] > 0.0, str(Save.records))
+		and Save.records["best_floor"] == Run.FINAL_FLOOR and Save.records["fastest_win"] > 0.0, str(Save.records))
 	game.free()
 	await _frames(2)
 

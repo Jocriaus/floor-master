@@ -64,7 +64,7 @@ horizontal_alignment = 1
 [node name="Tagline" type="Label" parent="Menu"]
 modulate = Color(1, 1, 1, 0.75)
 layout_mode = 2
-text = "Five floors. A new dungeon every run."
+text = "Fifty floors down to the Demon King. A new dungeon every run."
 autowrap_mode = 2
 horizontal_alignment = 1
 
@@ -99,6 +99,11 @@ max_length = 24
 unique_name_in_owner = true
 layout_mode = 2
 text = "Hero"
+
+[node name="HistoryButton" type="Button" parent="Menu"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "History"
 
 [node name="SettingsButton" type="Button" parent="Menu"]
 unique_name_in_owner = true

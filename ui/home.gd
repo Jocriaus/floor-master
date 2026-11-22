@@ -149,6 +149,7 @@ func _records_text() -> String:
 	var lines := PackedStringArray([
 		"Runs   %d" % r["runs"],
 		"Wins   %d" % r["wins"],
+		"Best score   %d" % r["best_score"],
 		"Best floor   %d" % r["best_floor"],
 		"Best level   %d" % r["best_level"],
 		"Enemies beaten   %d" % r["kills"],

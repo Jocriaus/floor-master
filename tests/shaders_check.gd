@@ -199,7 +199,13 @@ func _run() -> void:
 	await _frames(40)
 	_check("then the screen is uncovered again", game.wipe_progress() == 0.0)
 	var shade_2: Color = game._light.get_shader_parameter("shade")
-	_check("each floor's darkness has its own colour", shade_1 != shade_2 and shade_2 == game.FLOOR_SHADES[1])
+	_check("floors of one section share the colour of their darkness", shade_1 == shade_2 and shade_2 == game.FLOOR_SHADES[0])
+	Run.floor_num = Run.FLOORS_PER_SECTION + 1
+	game.start_floor()
+	await _frames(2)
+	var shade_next: Color = game._light.get_shader_parameter("shade")
+	_check("the next section's darkness has its own", shade_next != shade_1 and shade_next == game.FLOOR_SHADES[1])
+	Run.floor_num = 2
 
 	game.free()
 	Save.lighting = lighting_before

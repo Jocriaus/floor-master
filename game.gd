@@ -67,6 +67,7 @@ func _ready() -> void:
 	Events.player_hit.connect(func(_damage: float) -> void: shake(4.0))
 	Events.enemy_died.connect(func(_enemy: Enemy) -> void: shake(1.5))
 	Events.damage_dealt.connect(_on_damage_dealt)
+	result_screen.deeper_chosen.connect(go_deeper)
 	if not saved.is_empty():
 		var hero: Dictionary = saved["hero"]
 		player.restore(hero["hp"], hero["max_hp"], hero["mana"], hero["max_mana"])
@@ -82,7 +83,7 @@ func start_floor() -> void:
 	player.global_position = start.global_position + Vector2(320, 200)
 	current_cell = Vector2i.ZERO
 	camera.global_position = _camera_target(current_cell)
-	_light.set_shader_parameter(&"shade", FLOOR_SHADES[(Run.floor_num - 1) % FLOOR_SHADES.size()])
+	_light.set_shader_parameter(&"shade", FLOOR_SHADES[Run.section_of(Run.floor_num) % FLOOR_SHADES.size()])
 	Events.floor_started.emit(Run.floor_num, layout)
 	player.announce()
 	print("floor %d, seed %d, %d rooms" % [Run.floor_num, Run.run_seed, layout.size()])
@@ -164,9 +165,28 @@ func _end_run(won: bool) -> void:
 	run_over = true
 	Save.clear_run()
 	pause_menu.allowed = false
-	var new_best := Save.record_run(won)
-	Events.run_ended.emit(won)
-	result_screen.open(won, new_best)
+	# whoever falls in the endless floors has beaten the Demon King: still a win
+	var counts_as_win := won or Run.endless
+	var new_best := Save.record_run(counts_as_win)
+	Events.run_ended.emit(counts_as_win)
+	result_screen.open(counts_as_win, new_best)
+
+
+## From the victory screen: on into the endless floors. The run was recorded
+## as won; it goes on from where it stands until the hero falls.
+func go_deeper() -> void:
+	if not run_over or Run.endless or Run.floor_num != Run.FINAL_FLOOR:
+		return
+	Run.endless = true
+	run_over = false
+	result_screen.hide()
+	await _wipe_to(1.0)
+	Run.floor_num += 1
+	start_floor()
+	player.set_physics_process(true)
+	await _wipe_to(0.0)
+	_changing_floor = false
+	pause_menu.allowed = true
 
 
 func _on_player_died() -> void:
@@ -183,9 +203,9 @@ func _on_stairs_taken() -> void:
 	_changing_floor = true
 	pause_menu.allowed = false
 	player.set_physics_process(false)
-	if Run.floor_num >= Run.FINAL_FLOOR:
+	if Run.floor_num == Run.FINAL_FLOOR and not Run.endless:
 		Events.run_won.emit()
-		_end_run(true)
+		_end_run(true)                      # the result screen offers to go deeper
 		return
 	await _wipe_to(1.0)
 	Run.floor_num += 1

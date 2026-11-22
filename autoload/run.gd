@@ -1,7 +1,12 @@
 extends Node
 ## State of the current run. Survives scene changes; reset by start_new().
 
-const FINAL_FLOOR := 5
+## The Demon King waits on this floor. Beating him wins the run; the player
+## may then go on into the endless floors below.
+const FINAL_FLOOR := 50
+## The dungeon is cut into sections of this many floors. Each section has its
+## own look (FloorThemes) and its own music.
+const FLOORS_PER_SECTION := 5
 
 ## The seed the next run should use; -1 picks one at random. Set by the menus.
 var next_seed := -1
@@ -33,6 +38,12 @@ var daily := false
 ## The weapon in hand: a key of Weapons.ALL.
 var weapon: StringName = Weapons.STARTING
 var time := 0.0               # seconds played, pauses not counted
+## True once the Demon King is beaten and the player has gone on below him.
+var endless := false
+## What of this run has already been added to the lifetime records: a won run
+## is recorded at the victory, and again (the difference only) when the
+## endless floors finally end it. Empty until the first recording.
+var banked := {}
 ## Set by the title screen's Continue button: the play scene then picks up the
 ## saved run instead of starting a new one.
 var continuing := false
@@ -66,6 +77,8 @@ func start_new(seed_override := -1) -> void:
 	chests = 0
 	gear_found = 0
 	_secret_floor = 0
+	endless = false
+	banked = {}
 	relics.clear()
 	_offered.clear()
 	gear_seen.clear()
@@ -96,7 +109,7 @@ func to_data() -> Dictionary:
 	return {"seed": run_seed, "floor": floor_num, "level": level, "xp": xp, "coins": coins,
 		"health_potions": health_potions, "mana_potions": mana_potions, "kills": kills, "time": time,
 		"daily": daily, "weapon": String(weapon), "relics": relic_names, "offered": offered_names,
-		"gear": worn_names, "gear_seen": seen_names, "bosses": bosses, "elites": elites,
+		"endless": endless, "banked": banked, "gear": worn_names, "gear_seen": seen_names, "bosses": bosses, "elites": elites,
 		"coins_collected": coins_collected, "secrets": secrets, "chests": chests, "gear_found": gear_found}
 
 
@@ -104,7 +117,15 @@ func to_data() -> Dictionary:
 ## names the tables do not know are dropped.
 func restore(data: Dictionary) -> void:
 	run_seed = int(data.get("seed", 0))
-	floor_num = clampi(int(data.get("floor", 1)), 1, FINAL_FLOOR)
+	endless = data.get("endless") is bool and data.get("endless")
+	banked = {}
+	var stored_bank: Variant = data.get("banked")
+	if stored_bank is Dictionary:
+		for key: Variant in stored_bank:
+			if stored_bank[key] is int or stored_bank[key] is float:
+				banked[str(key)] = maxi(int(stored_bank[key]), 0)
+	# below the Demon King only for a run that has beaten him
+	floor_num = clampi(int(data.get("floor", 1)), 1, 9999 if endless else FINAL_FLOOR)
 	level = maxi(int(data.get("level", 1)), 1)
 	xp = clampi(int(data.get("xp", 0)), 0, xp_needed() - 1)
 	coins = maxi(int(data.get("coins", 0)), 0)
@@ -154,6 +175,32 @@ func restore(data: Dictionary) -> void:
 
 func _as_array(value: Variant) -> Array:
 	return value if value is Array else []
+
+
+## The run as one number, for the history and for comparing runs: how deep,
+## how much was beaten, and for a win how fast.
+const SCORE_PER_FLOOR := 1000
+const SCORE_PER_LEVEL := 100
+const SCORE_PER_KILL := 10
+const SCORE_PER_ELITE := 50
+const SCORE_PER_BOSS := 300
+const SCORE_PER_SECRET := 200
+const SCORE_FOR_WIN := 3000
+## A win under this many seconds earns two more points for every second saved.
+const SCORE_PAR_TIME := 7200.0
+
+
+## Which section of the dungeon a floor is in, counted from 0.
+static func section_of(floor_number: int) -> int:
+	return (maxi(floor_number, 1) - 1) / FLOORS_PER_SECTION
+
+
+func score(won: bool) -> int:
+	var total := (floor_num - 1) * SCORE_PER_FLOOR + (level - 1) * SCORE_PER_LEVEL + kills * SCORE_PER_KILL \
+		+ elites * SCORE_PER_ELITE + bosses * SCORE_PER_BOSS + secrets * SCORE_PER_SECRET + coins_collected
+	if won:
+		total += SCORE_FOR_WIN + SCORE_PER_FLOOR + roundi(maxf(SCORE_PAR_TIME - time, 0.0) * 2.0)
+	return total
 
 
 ## XP needed to go from the current level to the next (Unity: level * 100).

@@ -28,7 +28,7 @@ const HAT_OFFSET := Vector2(0, -19)
 const UNLOCK_TEXTS := {
 	"start": "Always available",
 	"runs": "Finish %d runs",
-	"wins": "Win %d runs",
+	"wins": "Beat the Demon King",
 	"best_floor": "Reach floor %d",
 	"best_level": "Reach level %d in a run",
 	"kills": "Beat %d enemies in total",
@@ -39,7 +39,6 @@ const UNLOCK_TEXTS := {
 	"secrets": "Find %d secret basements",
 	"chests": "Open %d treasure chests",
 	"gear": "Wear %d pieces of gear in total",
-	"fast_win": "Win a run in under %d minutes",
 }
 
 const ALL := {
@@ -51,7 +50,7 @@ const ALL := {
 	&"wizard_hat": {"slot": &"head", "title": "Wizard Hat", "shape": "hat", "colors": ["6846aa", "e8b848"], "price": 30,
 		"text": "Mana returns 30% faster", "mul": {"mana_regen": 1.3}, "unlock": ["best_level", 3]},
 	&"crown": {"slot": &"head", "title": "Crown", "shape": "crown", "colors": ["ecbe46", "d63c46"], "price": 45,
-		"text": "Enemies drop 25% more coins", "mul": {"coins": 1.25}, "unlock": ["wins", 1]},
+		"text": "Enemies drop 25% more coins", "mul": {"coins": 1.25}, "unlock": ["best_floor", 10]},
 	&"scout_hood": {"slot": &"head", "title": "Scout Hood", "shape": "hood", "colors": ["3e8254", "2c6240"], "price": 25,
 		"text": "Move 5% faster", "mul": {"speed": 1.05}, "unlock": ["runs", 3]},
 	&"bandana": {"slot": &"head", "title": "Red Bandana", "shape": "band", "colors": ["c8323c", "8c1e28"], "price": 20,
@@ -63,7 +62,7 @@ const ALL := {
 	&"frost_hood": {"slot": &"head", "title": "Frost Hood", "shape": "hood", "colors": ["78b4e6", "d2ecff"], "price": 35,
 		"text": "The power slash slows for 1 second", "add": {"power_slow_time": 1.0}, "unlock": ["relics", 3]},
 	&"ember_circlet": {"slot": &"head", "title": "Ember Circlet", "shape": "band", "colors": ["f08228", "ffd25a"], "price": 40,
-		"text": "Slashes burn for 1 second", "add": {"slash_burn_time": 1.0}, "unlock": ["best_floor", 4]},
+		"text": "Slashes burn for 1 second", "add": {"slash_burn_time": 1.0}, "unlock": ["best_floor", 5]},
 	&"sage_hat": {"slot": &"head", "title": "Sage Hat", "shape": "hat", "colors": ["2e62b4", "c8dcff"], "price": 35,
 		"text": "+20 maximum mana", "add": {"max_mana": 20.0}, "unlock": ["best_level", 5]},
 	&"knight_helm": {"slot": &"head", "title": "Knight Helm", "shape": "helm", "colors": ["5a78aa", "c8d2e6"], "price": 45,
@@ -75,7 +74,7 @@ const ALL := {
 	&"scholar_cap": {"slot": &"head", "title": "Scholar Cap", "shape": "cap", "colors": ["284682", "e8b848"], "price": 35,
 		"text": "Gain 15% more experience", "mul": {"xp": 1.15}, "unlock": ["runs", 10]},
 	&"master_crown": {"slot": &"head", "title": "Master Crown", "shape": "crown", "colors": ["b4283c", "ecbe46"], "price": 60,
-		"text": "Take 12% less damage", "mul": {"damage_taken": 0.88}, "unlock": ["wins", 3]},
+		"text": "Take 12% less damage", "mul": {"damage_taken": 0.88}, "unlock": ["best_floor", 30]},
 	# ------------------------------------------------------------ body
 	&"padded_vest": {"slot": &"body", "title": "Padded Vest", "shape": "shirt", "colors": ["b89668", "8c6e46"], "price": 15,
 		"text": "+10 maximum health", "add": {"max_hp": 10.0}, "unlock": ["start", 0]},
@@ -92,7 +91,7 @@ const ALL := {
 	&"scale_mail": {"slot": &"body", "title": "Scale Mail", "shape": "armor", "colors": ["5a966e", "2c5a40"], "price": 40,
 		"text": "Take 10% less damage", "mul": {"damage_taken": 0.9}, "unlock": ["elites", 1]},
 	&"ember_cloak": {"slot": &"body", "title": "Ember Cloak", "shape": "cloak", "colors": ["e66e28", "ffd25a"], "price": 45,
-		"text": "Slashes burn for 1.5 seconds", "add": {"slash_burn_time": 1.5}, "unlock": ["best_floor", 5]},
+		"text": "Slashes burn for 1.5 seconds", "add": {"slash_burn_time": 1.5}, "unlock": ["best_floor", 8]},
 	&"frost_robe": {"slot": &"body", "title": "Frost Robe", "shape": "cloak", "colors": ["8cc8f0", "ffffff"], "price": 45,
 		"text": "The power slash slows for 1.5 seconds", "add": {"power_slow_time": 1.5}, "unlock": ["relics", 10]},
 	&"plate_armor": {"slot": &"body", "title": "Plate Armor", "shape": "armor", "colors": ["c8d2e6", "6e7896"], "price": 55,
@@ -108,7 +107,7 @@ const ALL := {
 	&"scholar_coat": {"slot": &"body", "title": "Scholar Coat", "shape": "shirt", "colors": ["283c78", "e8b848"], "price": 45,
 		"text": "Gain 20% more experience", "mul": {"xp": 1.2}, "unlock": ["runs", 20]},
 	&"champion_mail": {"slot": &"body", "title": "Champion Mail", "shape": "armor", "colors": ["b43232", "ecbe46"], "price": 60,
-		"text": "Slashes hit 15% harder", "mul": {"slash_damage": 1.15}, "unlock": ["wins", 2]},
+		"text": "Slashes hit 15% harder", "mul": {"slash_damage": 1.15}, "unlock": ["best_floor", 20]},
 	# ------------------------------------------------------------ feet
 	&"worn_shoes": {"slot": &"feet", "title": "Worn Shoes", "shape": "boot", "colors": ["a08260", "6e5840"], "price": 15,
 		"text": "Move 3% faster", "mul": {"speed": 1.03}, "unlock": ["start", 0]},
@@ -119,7 +118,7 @@ const ALL := {
 	&"iron_greaves": {"slot": &"feet", "title": "Iron Greaves", "shape": "greave", "colors": ["969eac", "606878"], "price": 30,
 		"text": "+15 maximum health", "add": {"max_hp": 15.0}, "unlock": ["chests", 10]},
 	&"swift_sandals": {"slot": &"feet", "title": "Swift Sandals", "shape": "boot", "colors": ["e6c850", "fff0b4"], "price": 45,
-		"text": "Move 8% faster", "mul": {"speed": 1.08}, "unlock": ["fast_win", 15]},
+		"text": "Move 8% faster", "mul": {"speed": 1.08}, "unlock": ["best_floor", 15]},
 	&"miner_boots": {"slot": &"feet", "title": "Miner Boots", "shape": "boot", "colors": ["b48c32", "5a4628"], "price": 30,
 		"text": "Enemies drop 15% more coins", "mul": {"coins": 1.15}, "unlock": ["coins", 300]},
 	&"mage_slippers": {"slot": &"feet", "title": "Mage Slippers", "shape": "boot", "colors": ["8250be", "e8b848"], "price": 40,
@@ -141,7 +140,7 @@ const ALL := {
 	&"gold_boots": {"slot": &"feet", "title": "Gold Boots", "shape": "greave", "colors": ["e6be46", "a07828"], "price": 55,
 		"text": "Enemies drop 25% more coins", "mul": {"coins": 1.25}, "unlock": ["coins", 1500]},
 	&"master_treads": {"slot": &"feet", "title": "Master Treads", "shape": "greave", "colors": ["b4283c", "ecbe46"], "price": 60,
-		"text": "Move 10% faster", "mul": {"speed": 1.1}, "unlock": ["wins", 5]},
+		"text": "Move 10% faster", "mul": {"speed": 1.1}, "unlock": ["best_floor", 40]},
 	# ------------------------------------------------------------ outfits: looks only
 	&"flower_crown": {"slot": &"head", "title": "Flower Crown", "shape": "band", "colors": ["f078b4", "64c864"], "price": 0,
 		"text": "Looks only", "outfit": true, "unlock": ["chests", 25]},
@@ -152,7 +151,7 @@ const ALL := {
 	&"pumpkin_cap": {"slot": &"head", "title": "Pumpkin Cap", "shape": "cap", "colors": ["f08c28", "50a03c"], "price": 0,
 		"text": "Looks only", "outfit": true, "unlock": ["kills", 50]},
 	&"halo": {"slot": &"head", "title": "Halo", "shape": "band", "colors": ["fff0a0", "ffffff"], "price": 0,
-		"text": "Looks only", "outfit": true, "unlock": ["wins", 4]},
+		"text": "Looks only", "outfit": true, "unlock": ["wins", 1]},
 	&"royal_robe": {"slot": &"body", "title": "Royal Robe", "shape": "cloak", "colors": ["783cb4", "ecbe46"], "price": 0,
 		"text": "Looks only", "outfit": true, "unlock": ["bosses", 15]},
 	&"pajamas": {"slot": &"body", "title": "Pajamas", "shape": "shirt", "colors": ["a0c8f0", "ffffff"], "price": 0,
@@ -168,7 +167,7 @@ const ALL := {
 	&"clown_shoes": {"slot": &"feet", "title": "Clown Shoes", "shape": "boot", "colors": ["e63232", "ffe65a"], "price": 0,
 		"text": "Looks only", "outfit": true, "unlock": ["runs", 15]},
 	&"beach_sandals": {"slot": &"feet", "title": "Beach Sandals", "shape": "boot", "colors": ["3cc8dc", "fff0b4"], "price": 0,
-		"text": "Looks only", "outfit": true, "unlock": ["fast_win", 10]},
+		"text": "Looks only", "outfit": true, "unlock": ["best_floor", 25]},
 	&"snow_boots": {"slot": &"feet", "title": "Snow Boots", "shape": "greave", "colors": ["e6f0ff", "8cb4f0"], "price": 0,
 		"text": "Looks only", "outfit": true, "unlock": ["relics", 30]},
 	&"lucky_socks": {"slot": &"feet", "title": "Lucky Socks", "shape": "boot", "colors": ["46b464", "ffffff"], "price": 0,
@@ -221,9 +220,6 @@ static func is_unlocked(id: StringName, records: Dictionary = Save.records) -> b
 	match unlock[0]:
 		"start":
 			return true
-		"fast_win":
-			var fastest := float(records.get("fastest_win", 0.0))
-			return fastest > 0.0 and fastest < float(unlock[1]) * 60.0
 		_:
 			return float(records.get(unlock[0], 0)) >= float(unlock[1])
 

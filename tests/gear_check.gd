@@ -88,7 +88,7 @@ func _table() -> void:
 					print("      %s uses an effect the game does not read: %s" % [id, key])
 	_check("every effect is one the game reads", keys_ok)
 	_check("an unlock condition reads as a sentence", Gear.unlock_text(&"iron_helm") == "Reach floor 2"
-		and Gear.unlock_text(&"leather_cap") == "Always available" and Gear.unlock_text(&"swift_sandals") == "Win a run in under 15 minutes")
+		and Gear.unlock_text(&"leather_cap") == "Always available" and Gear.unlock_text(&"halo") == "Beat the Demon King")
 
 
 func _unlocking() -> void:
@@ -97,14 +97,12 @@ func _unlocking() -> void:
 	_check("a new player has the three starting pieces and nothing else", at_first == [&"leather_cap", &"padded_vest", &"worn_shoes"], str(at_first))
 	Save.records["best_floor"] = 2
 	_check("reaching floor 2 unlocks the Iron Helm", Gear.is_unlocked(&"iron_helm") and not Gear.is_unlocked(&"chainmail"))
-	Save.records["best_floor"] = 5
+	Save.records["best_floor"] = 8
 	_check("a higher number unlocks everything below it too", Gear.is_unlocked(&"iron_helm") and Gear.is_unlocked(&"chainmail")
 		and Gear.is_unlocked(&"ember_circlet") and Gear.is_unlocked(&"ember_cloak"))
-	_check("a fast win needs a win", not Gear.is_unlocked(&"swift_sandals"))
-	Save.records["fastest_win"] = 16.0 * 60.0
-	_check("and one that is fast enough", not Gear.is_unlocked(&"swift_sandals"))
-	Save.records["fastest_win"] = 14.0 * 60.0
-	_check("under 15 minutes unlocks the sandals, not the 10 minute look", Gear.is_unlocked(&"swift_sandals") and not Gear.is_unlocked(&"beach_sandals"))
+	_check("the halo needs the Demon King beaten", not Gear.is_unlocked(&"halo"))
+	Save.records["wins"] = 1
+	_check("and is unlocked once he is", Gear.is_unlocked(&"halo"))
 	var everything := _clean_records.duplicate(true)
 	for key: String in ["runs", "wins", "best_floor", "best_level", "kills", "bosses", "elites", "coins", "relics", "secrets", "chests", "gear"]:
 		everything[key] = 100000
@@ -432,7 +430,7 @@ func _outfits_and_page() -> void:
 	_check("selecting an unlocked piece says what it does and how it was unlocked",
 		page._detail.text.contains("Take 8% less damage") and page._detail.text.contains("Unlocked: Reach floor 2"), page._detail.text)
 	page._show_piece(crown_row)
-	_check("selecting a locked piece says what to do for it", page._detail.text.contains("Locked: Win 1 runs"), page._detail.text)
+	_check("selecting a locked piece says what to do for it", page._detail.text.contains("Locked: Reach floor 10"), page._detail.text)
 	page.close()
 	Save.outfit.clear()
 	Save._load_settings()

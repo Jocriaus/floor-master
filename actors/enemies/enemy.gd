@@ -37,6 +37,8 @@ var room: Room
 var target: Node2D
 var level := 1
 var elite := false
+## Multiplies maximum health. The room sets it for bosses deep in the dungeon.
+var toughness := 1.0
 var state := State.SPAWNING
 
 var _state_time := 0.0             # seconds left in a timed state
@@ -97,7 +99,7 @@ func _apply_stats() -> void:
 	_flash.set_shader_parameter(&"dissolve", 0.0)
 	sprite.material = _flash
 
-	health.max_hp = stats.max_hp(level) * (ELITE_HP if elite else 1.0)
+	health.max_hp = stats.max_hp(level) * (ELITE_HP if elite else 1.0) * toughness
 	health.hp = health.max_hp
 
 	var foot := CircleShape2D.new()

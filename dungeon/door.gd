@@ -46,6 +46,11 @@ func set_texture(room_texture: Texture2D) -> void:
 	_patch.texture = room_texture
 
 
+## The material that repaints the room's stone on this floor (null for none).
+func set_look(look: Material) -> void:
+	_patch.material = look
+
+
 func set_mode(value: Mode) -> void:
 	mode = value
 	if _patch == null:

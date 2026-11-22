@@ -31,7 +31,7 @@
 <h2>Gear: found in a run, unlocked for good</h2>
 :::shot gear_shop A shop on floor 1. The fifth item is a piece of gear. The hero already wears a hat, a cloak and boots found earlier.
 <p>The hero has three slots: head, body and feet. Every run starts with all three empty. Gear is found in treasure chests (every second chest holds a piece) and sold in shops, is put on the moment it is taken, replaces whatever was in that slot, and is gone when the run ends. Each piece improves one number: health, mana, damage, speed, the dash, coins, experience, or an effect on a hit.</p>
-<p>What lasts between runs is <i>which</i> gear can turn up. There are 48 pieces, 16 per slot. One per slot is available from the start; the other 45 are each unlocked by something the player achieves: reaching a floor, beating a number of bosses, opening chests, finding secrets, winning quickly. Another 15 pieces, five per slot, are outfits: they change nothing but the look, are unlocked the same way, and are chosen on the hero page to be worn from the start of a run.</p>
+<p>What lasts between runs is <i>which</i> gear can turn up. There are 48 pieces, 16 per slot. One per slot is available from the start; the other 45 are each unlocked by something the player achieves: reaching a floor, beating a number of bosses, opening chests, finding secrets, and for one of them beating the Demon King. Another 15 pieces, five per slot, are outfits: they change nothing but the look, are unlocked the same way, and are chosen on the hero page to be worn from the start of a run.</p>
 :::src items/gear.gd
 <h3>Unlocking without storing anything</h3>
 :::src items/gear.gd#unlock_text,is_unlocked,unlocked,next_find
@@ -55,7 +55,7 @@
 :::src tools/aseprite/make_gear.lua
 <p>All 63 pictures are drawn by one Aseprite script from twelve small pixel maps (cap, helm, pointed hat, crown, hood, band, horned helm, top hat, shirt, cloak, armour, boot, greave). The script does not have its own list of gear: it reads `items/gear.gd` and takes each piece's name, shape and two colours from its row, so the table stays the only place a piece is described. It writes an `.aseprite` file per piece to edit by hand, and the `.png` the game loads.</p>
 :::gamer
-<p>This is the "meta progression" of a roguelite done as a widening pool: a lost run still counts towards something, but no run starts stronger than the first one did. What grows is what a chest might hold. The early conditions are met within a run or two on purpose, so the collection starts moving at once; the last ones (five wins, 800 enemies) are for people who keep playing.</p>
+<p>This is the "meta progression" of a roguelite done as a widening pool: a lost run still counts towards something, but no run starts stronger than the first one did. What grows is what a chest might hold. The early conditions are met within a run or two on purpose, so the collection starts moving at once; the last ones (floor 40, 800 enemies) are for people who keep playing.</p>
 :::
 :::try
 <p>Add a piece: copy a row of `items/gear.gd`, give it a new name such as `&"jester_cap"`, a shape, two colours, an effect and an unlock like `["runs", 4]`. Run `tools\aseprite\build_art.bat` with the path to Aseprite to draw its picture, then play: after four runs it can turn up in chests and shops, shows on the hero, and is listed on the hero page, with no other change.</p>

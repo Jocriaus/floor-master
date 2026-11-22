@@ -7,7 +7,7 @@
 :::
 
 <h2>The game in one paragraph</h2>
-<p>You start a run and a dungeon floor is built from a seed. Each room fills one screen. Walk into a room with enemies and the doors lock until they are all dead. You gain XP, coins, potions and relics, find a treasure room, a shop and a hidden basement, and fight a boss at the far end of the floor. Its stairs lead down. There are five floors and five bosses. Die, and the result screen shows how far you got; your records and settings are kept, and what you achieved unlocks new gear for later runs. Close the game in the middle of a run and the title screen offers to continue it.</p>
+<p>You start a run and a dungeon floor is built from a seed. Each room fills one screen. Walk into a room with enemies and the doors lock until they are all dead. You gain XP, coins, potions and relics, find a treasure room, a shop and a hidden basement, and fight a boss at the far end of the floor. Its stairs lead down. The dungeon is fifty floors deep, in ten sections of five floors, each with its own look and music. Every floor ends in a boss; on floor 50 waits the Demon King, and whoever beats him may go on into endless floors below. Die, and the result screen shows how far you got and your score; every finished run is kept in a history, your records and settings are kept, and what you achieved unlocks new gear for later runs. Close the game in the middle of a run and the title screen offers to continue it.</p>
 
 <h2>What you'll be able to do after it</h2>
 <ul>
@@ -41,6 +41,9 @@
     <tr><td>Dash, relics, breakable props, a secret basement</td><td>Data tables, composition, deterministic seeds</td><td><a href="#mechanics">Extra mechanics</a></td></tr>
     <tr><td>Gear found during a run, unlocked by what you have achieved, shown on the hero</td><td>A data table, records in a `ConfigFile`, three layered `AnimatedSprite2D`, a shader uniform per layer</td><td><a href="#mechanics">Extra mechanics</a></td></tr>
     <tr><td>Extra obstacles and spike traps placed by the room itself</td><td>A second `RandomNumberGenerator`, `AStarGrid2D` as a map of free floor, `Area2D`</td><td><a href="#mechanics">Extra mechanics</a></td></tr>
+    <tr><td>Fifty floors in ten sections, each with its own look and music</td><td>A canvas item shader (gradient map), one shared `ShaderMaterial` per section, a data table</td><td><a href="#bosses">Bosses and floors</a></td></tr>
+    <tr><td>A final boss, and endless floors below him</td><td>Inheritance from the boss base script, a seeded pick, recording a run twice without counting it twice</td><td><a href="#bosses">Bosses and floors</a></td></tr>
+    <tr><td>A score and a history of every run</td><td>`ConfigFile`, `ItemList`, a screen built in code</td><td><a href="#menus">Menus and saving</a></td></tr>
     <tr><td>Continue a run after closing the game</td><td>`ConfigFile`, plain-data snapshots, validation on load</td><td><a href="#menus">Menus and saving</a></td></tr>
     <tr><td>Weapons with their own attack animations</td><td>Sprite sheets made in Aseprite, drawn with `_draw()`</td><td><a href="#art-feel">Art and game feel</a></td></tr>
     <tr><td>Damage numbers, screen shake, hit-pause</td><td>Object pooling, `Camera2D.offset`, `Engine.time_scale`</td><td><a href="#art-feel">Art and game feel</a></td></tr>

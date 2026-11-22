@@ -6,7 +6,11 @@ extends Node
 ## A track is a file audio/music/<name>.ogg or .wav. Missing files are skipped.
 
 const FOLDER := "res://audio/music/"
-const TRACKS: Array[StringName] = [&"title", &"dungeon", &"boss"]
+## One dungeon track per section of the dungeon: "dungeon" for the first,
+## then "dungeon_2" to "dungeon_10". Below the last section they start again.
+const SECTION_TRACKS := 10
+const TRACKS: Array[StringName] = [&"title", &"boss", &"dungeon", &"dungeon_2", &"dungeon_3", &"dungeon_4", &"dungeon_5",
+	&"dungeon_6", &"dungeon_7", &"dungeon_8", &"dungeon_9", &"dungeon_10"]
 const FADE_TIME := 0.8
 const SILENT_DB := -60.0
 
@@ -32,10 +36,16 @@ func _ready() -> void:
 		player.volume_db = SILENT_DB
 		add_child(player)
 		_players.append(player)
-	Events.floor_started.connect(func(_floor_num: int, _layout: Dictionary) -> void: play(&"dungeon"))
+	Events.floor_started.connect(func(floor_num: int, _layout: Dictionary) -> void: play(track_of(floor_num)))
 	Events.boss_appeared.connect(func(_boss: Enemy) -> void: play(&"boss"))
 	Events.room_cleared.connect(_on_room_cleared)
 	Events.run_ended.connect(func(_won: bool) -> void: stop())
+
+
+## The dungeon track of the section a floor is in.
+static func track_of(floor_num: int) -> StringName:
+	var section := Run.section_of(floor_num) % SECTION_TRACKS
+	return &"dungeon" if section == 0 else StringName("dungeon_%d" % (section + 1))
 
 
 func play(track: StringName) -> void:
@@ -87,4 +97,4 @@ func _looping(stream: AudioStream) -> AudioStream:
 
 func _on_room_cleared(room: Room) -> void:
 	if room.data["type"] == "boss":
-		play(&"dungeon")
+		play(track_of(Run.floor_num))

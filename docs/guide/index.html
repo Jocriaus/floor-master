@@ -171,7 +171,7 @@ figure.shot.editor .row img { min-width: 0; flex: 0 1 auto; }
 <aside class="lens note"><b>Note</b><p><b>Every code listing is the game's own code.</b> Listings titled with a file path are copied out of the project when this page is built, so they match what runs. The few short snippets without a path are illustrations and say so.</p></aside>
 
 <h2 id="overview--the-game-in-one-paragraph">The game in one paragraph</h2>
-<p>You start a run and a dungeon floor is built from a seed. Each room fills one screen. Walk into a room with enemies and the doors lock until they are all dead. You gain XP, coins, potions and relics, find a treasure room, a shop and a hidden basement, and fight a boss at the far end of the floor. Its stairs lead down. There are five floors and five bosses. Die, and the result screen shows how far you got; your records and settings are kept, and what you achieved unlocks new gear for later runs. Close the game in the middle of a run and the title screen offers to continue it.</p>
+<p>You start a run and a dungeon floor is built from a seed. Each room fills one screen. Walk into a room with enemies and the doors lock until they are all dead. You gain XP, coins, potions and relics, find a treasure room, a shop and a hidden basement, and fight a boss at the far end of the floor. Its stairs lead down. The dungeon is fifty floors deep, in ten sections of five floors, each with its own look and music. Every floor ends in a boss; on floor 50 waits the Demon King, and whoever beats him may go on into endless floors below. Die, and the result screen shows how far you got and your score; every finished run is kept in a history, your records and settings are kept, and what you achieved unlocks new gear for later runs. Close the game in the middle of a run and the title screen offers to continue it.</p>
 
 <h2 id="overview--what-you-ll-be-able-to-do-after-it">What you'll be able to do after it</h2>
 <ul>
@@ -205,6 +205,9 @@ figure.shot.editor .row img { min-width: 0; flex: 0 1 auto; }
     <tr><td>Dash, relics, breakable props, a secret basement</td><td>Data tables, composition, deterministic seeds</td><td><a href="#mechanics">Extra mechanics</a></td></tr>
     <tr><td>Gear found during a run, unlocked by what you have achieved, shown on the hero</td><td>A data table, records in a <code>ConfigFile</code>, three layered <code>AnimatedSprite2D</code>, a shader uniform per layer</td><td><a href="#mechanics">Extra mechanics</a></td></tr>
     <tr><td>Extra obstacles and spike traps placed by the room itself</td><td>A second <code>RandomNumberGenerator</code>, <code>AStarGrid2D</code> as a map of free floor, <code>Area2D</code></td><td><a href="#mechanics">Extra mechanics</a></td></tr>
+    <tr><td>Fifty floors in ten sections, each with its own look and music</td><td>A canvas item shader (gradient map), one shared <code>ShaderMaterial</code> per section, a data table</td><td><a href="#bosses">Bosses and floors</a></td></tr>
+    <tr><td>A final boss, and endless floors below him</td><td>Inheritance from the boss base script, a seeded pick, recording a run twice without counting it twice</td><td><a href="#bosses">Bosses and floors</a></td></tr>
+    <tr><td>A score and a history of every run</td><td><code>ConfigFile</code>, <code>ItemList</code>, a screen built in code</td><td><a href="#menus">Menus and saving</a></td></tr>
     <tr><td>Continue a run after closing the game</td><td><code>ConfigFile</code>, plain-data snapshots, validation on load</td><td><a href="#menus">Menus and saving</a></td></tr>
     <tr><td>Weapons with their own attack animations</td><td>Sprite sheets made in Aseprite, drawn with <code>_draw()</code></td><td><a href="#art-feel">Art and game feel</a></td></tr>
     <tr><td>Damage numbers, screen shake, hit-pause</td><td>Object pooling, <code>Camera2D.offset</code>, <code>Engine.time_scale</code></td><td><a href="#art-feel">Art and game feel</a></td></tr>
@@ -1818,7 +1821,8 @@ static func generate(run_seed: int, floor_num: int) -&gt; Dictionary:
 
 ## 9-11 rooms on floor 1, two more per floor after that.
 static func room_count_for(floor_num: int, rng: RandomNumberGenerator) -&gt; int:
-	return 7 + floor_num * 2 + rng.randi_range(0, 2)
+	# floors grow up to the size of floor 5 and then stay that size
+	return 7 + mini(floor_num, 5) * 2 + rng.randi_range(0, 2)
 
 
 ## Grows rooms outward from the start. A cell is only added if it would touch
@@ -1931,9 +1935,10 @@ func build(layout: Dictionary, run_seed: int, floor_num: int) -&gt; Room:
 		# each room gets its own seed, so what a room contains never depends on
 		# the order the player visits rooms in
 		room.rng.seed = hash([run_seed, floor_num, cell])
+		room.floor_num = floor_num
 		room.template = _template_for(room.data["type"], room.rng)
 		if room.data["type"] == "boss" and not bosses.is_empty():
-			room.boss_scene = bosses[(floor_num - 1) % bosses.size()]
+			room.boss_scene = _boss_for(run_seed, floor_num)
 		if cell == secret_cell:
 			room.has_secret = true
 			room.basement_arrival = Vector2(BASEMENT_CELL) * Room.SIZE + Vector2(320, 225)
@@ -2191,7 +2196,7 @@ threat = 2.0</code></pre></figure>
 	_flash.set_shader_parameter(&amp;"dissolve", 0.0)
 	sprite.material = _flash
 
-	health.max_hp = stats.max_hp(level) * (ELITE_HP if elite else 1.0)
+	health.max_hp = stats.max_hp(level) * (ELITE_HP if elite else 1.0) * toughness
 	health.hp = health.max_hp
 
 	var foot := CircleShape2D.new()
@@ -2618,7 +2623,7 @@ static func pick(pool: Array, budget: float, rng: RandomNumberGenerator) -&gt; P
 			break                           # nothing affordable is left
 		var stats := EnemyPools.stats_of(scene)
 		var as_elite := stats.group_size == 1 and stats.threat * ELITE_COST &lt;= left \
-			and rng.randf() &lt; ELITE_CHANCE_PER_FLOOR * Run.floor_num
+			and rng.randf() &lt; minf(ELITE_CHANCE_PER_FLOOR * Run.floor_num, ELITE_CHANCE_MOST)
 		left -= stats.threat * (ELITE_COST if as_elite else 1.0)
 		for i in stats.group_size:
 			# a group stands in a small ring around its spawn point
@@ -2631,6 +2636,8 @@ static func pick(pool: Array, budget: float, rng: RandomNumberGenerator) -&gt; P
 func spawn_enemy(scene: PackedScene, local_pos: Vector2, as_elite := false) -&gt; Enemy:
 	var enemy: Enemy = scene.instantiate()
 	enemy.elite = as_elite
+	if scene == boss_scene:
+		enemy.toughness = 1.0 + BOSS_TOUGHNESS_PER_FLOOR * maxi(Run.floor_num - BOSSES_TOUGHEN_FROM, 0)
 	enemy.room = self
 	enemy.target = _player
 	enemy.level = Run.floor_num
@@ -2660,7 +2667,7 @@ func _pick_spawn_points(count: int, player_pos: Vector2) -&gt; Array[SpawnPoint]
 	far.append_array(near)
 	return far.slice(0, count)</code></pre></figure>
 <ul>
-  <li>Floor 1 has a budget of 4 to 5.5: three or four simple enemies. Floor 5 has 10 to 11.5, spent on heavier ones.</li>
+  <li>Floor 1 has a budget of 4 to 5.5: three or four simple enemies. Floor 5 has 10 to 11.5, spent on heavier ones. The budget keeps growing with every floor down to 50 and beyond; since a room has only so many spawn points, deep floors spend it on the costliest enemies and on elites (at most six in ten).</li>
   <li>A weighted pick: each entry has a weight, a random number up to the total is drawn, and entries are walked until it is used up.</li>
   <li><code>stats_of</code> reads an enemy's stats out of the scene file's data without creating the enemy, and remembers the answer.</li>
   <li>Any single enemy may come as an <b>elite</b> (bigger, golden, 2.5× health, 1.3× damage, triple XP) at twice the cost.</li>
@@ -2764,6 +2771,8 @@ func _on_inventory_changed(coins: int, health_potions: int, mana_potions: int) -
 	chests = 0
 	gear_found = 0
 	_secret_floor = 0
+	endless = false
+	banked = {}
 	relics.clear()
 	_offered.clear()
 	gear_seen.clear()
@@ -3061,12 +3070,13 @@ func _on_body_entered(body: Node2D) -&gt; void:
 <section class="chapter" id="bosses" data-part="Build the game" data-title="Bosses and floors">
 <div class="eyebrow">Build the game</div>
 <h1>Bosses and floors</h1>
-<p class="lede">Five floors, five bosses. A boss is an enemy with special moves, and every move follows the same rhythm: a warning painted on the floor, the move, a short rest. One base script owns that rhythm; each boss only says which move to use and what it does.</p>
+<p class="lede">Fifty floors, a boss on each: five that come round in turn, and the Demon King on the last. A boss is an enemy with special moves, and every move follows the same rhythm: a warning painted on the floor, the move, a short rest. One base script owns that rhythm; each boss only says which move to use and what it does.</p>
 <div class="uses"><b>Godot features used</b><span>Inheritance</span><span>virtual functions</span><span>super()</span><span>_draw()</span><span>queue_redraw()</span><span>await</span><span>Events</span></div>
 <figure class="shot"><img src="shots/boss_warning.png" width="640" height="360" loading="lazy" alt="The Ember Skull on floor 4, warning of its next move with a ring on the floor. Patches of floor around the player are already burning."><figcaption>The Ember Skull on floor 4, warning of its next move with a ring on the floor. Patches of floor around the player are already burning.</figcaption></figure>
 <figure class="shot"><img src="shots/boss.png" width="640" height="360" loading="lazy" alt="A second later: the ring of fireballs spreads out."><figcaption>A second later: the ring of fireballs spreads out.</figcaption></figure>
 
-<h2 id="bosses--the-five">The five</h2>
+<h2 id="bosses--the-five-that-come-round">The five that come round</h2>
+<p>Floor 1 has the first, floor 5 the fifth, floor 6 the first again, and so on down to floor 49. From floor 6 a boss has a tenth more health for every floor below the fifth, on top of what every enemy gains per floor, so the Bone Warden of floor 46 is not the one of floor 1.</p>
 <div class="table-wrap"><table>
   <thead><tr><th>Floor</th><th>Boss</th><th>Moves</th><th>Raging (below half health)</th></tr></thead>
   <tbody>
@@ -3077,6 +3087,370 @@ func _on_body_entered(body: Node2D) -&gt; void:
     <tr><td class="num">5</td><td>The Floor Master</td><td>Dash-strike, fan of five blades, ring of twelve, in turn</td><td>Three dashes in a row, double rings; elite guards at two-thirds and one-third health</td></tr>
   </tbody>
 </table></div>
+
+<h2 id="bosses--the-demon-king">The Demon King</h2>
+<figure class="shot"><img src="shots/demon_king.png" width="640" height="360" loading="lazy" alt="Floor 50, The Demon's Gate: the Demon King."><figcaption>Floor 50, The Demon's Gate: the Demon King.</figcaption></figure>
+<figure class="code"><figcaption><span>actors/enemies/demon_king.gd</span><button class="copy" type="button">Copy</button></figcaption><pre><code class="language-gdscript">class_name DemonKing
+extends Boss
+## Floor 50, the last boss: the Demon King. He uses fire in every way the
+## other bosses do and one more of his own. In turn: three rings of hellfire
+## that leave gaps to stand in, a charge down a lane (twice, three times when
+## raging), a rain of burning patches around the player, and a wide fan of
+## fireballs. At three quarters, half and a quarter of his health he calls
+## elite guards, and below half he rages: faster, and every move comes doubled.
+
+const FIRE_PATCH := preload("res://objects/fire_patch.tscn")
+const MOVES: Array[StringName] = [&amp;"hellfire", &amp;"charge", &amp;"rain", &amp;"fan"]
+
+@export var ring_count := 14
+@export var ring_speed := 125.0
+@export var ring_gap := 0.4            # seconds between the rings of one hellfire
+@export var charge_speed := 400.0
+@export var charge_time := 0.45
+@export var charges := 2
+@export var charges_raging := 3
+@export var patches := 5
+@export var patches_raging := 8
+@export var patch_spread := 90.0
+@export var fan_count := 7
+@export var fan_speed := 200.0
+## The guards, and the shares of health at which they are called (each once).
+@export var guards: PackedScene
+@export var guard_calls: Array[float] = [0.75, 0.5, 0.25]
+
+var _next_move := 0
+var _charges_left := 0
+var _calls_made := 0
+
+
+func _ready() -&gt; void:
+	super()
+	health.changed.connect(_on_health_for_guards)
+
+
+func _choose_move(_distance: float) -&gt; bool:
+	var move := MOVES[_next_move]
+	_next_move = (_next_move + 1) % MOVES.size()
+	match move:
+		&amp;"hellfire":
+			_begin(move, 0.7, Telegraph.RING)
+		&amp;"charge":
+			_charges_left = (charges_raging if raging else charges) - 1
+			_begin(move, 0.5, Telegraph.LANE, charge_speed * charge_time)
+		&amp;"rain":
+			_begin(move, 0.5)
+		&amp;"fan":
+			_begin(move, 0.45)
+	return true
+
+
+func _perform(move_name: StringName) -&gt; void:
+	match move_name:
+		&amp;"hellfire":
+			# each ring is turned half a step against the one before: where
+			# there was a gap there is now a fireball
+			for i in (3 if raging else 2):
+				if i &gt; 0:
+					await get_tree().create_timer(ring_gap, false, true).timeout
+				if state == State.DEAD:
+					return
+				_shoot_ring(ring_count, ring_speed, Projectile.Look.FIRE, 0.5 * (i % 2))
+		&amp;"charge":
+			_charge(charge_speed, charge_time, 0.5 if _charges_left == 0 else 0.15)
+		&amp;"rain":
+			_rain()
+		&amp;"fan":
+			_shoot_spread(fan_count, 80.0, fan_speed, Projectile.Look.FIRE)
+			if raging:
+				await get_tree().create_timer(0.35, false, true).timeout
+				if state != State.DEAD:
+					_shoot_spread(fan_count - 1, 70.0, fan_speed, Projectile.Look.FIRE)
+
+
+func _after_move(move_name: StringName) -&gt; bool:
+	if move_name == &amp;"charge" and _charges_left &gt; 0:
+		_charges_left -= 1
+		_begin(move_name, 0.3, Telegraph.LANE, charge_speed * charge_time)
+		return true
+	return false
+
+
+## One patch under the player, the rest scattered round them. Each shows a
+## ring first, so there is always time to step out.
+func _rain() -&gt; void:
+	if room == null or not is_instance_valid(target):
+		return
+	for i in (patches_raging if raging else patches):
+		var patch: FirePatch = FIRE_PATCH.instantiate()
+		patch.damage = attack_damage() * 0.3
+		patch.burn_time = stats.inflict_time
+		patch.burn_strength = stats.inflict_strength + level
+		var where := target.global_position
+		if i &gt; 0:
+			where += Vector2.from_angle(randf() * TAU) * randf_range(30.0, patch_spread)
+		room.add_to_floor(patch, room.keep_inside(where) - room.global_position)
+
+
+## His rage brings no helpers of its own; the guards come at their marks.
+func _on_rage() -&gt; void:
+	pass
+
+
+func _on_health_for_guards(hp: float, max_hp: float) -&gt; void:
+	while hp &gt; 0.0 and _calls_made &lt; guard_calls.size() and hp &lt;= max_hp * guard_calls[_calls_made]:
+		_calls_made += 1
+		_summon(guards, 2, true)</code></pre></figure>
+<p>The last boss is one more script on the same base, 100 lines, and uses nothing the base did not already offer: rings and fans of projectiles, a charge down a marked lane, guards called at marks of his health, and the burning floor the Ember Skull introduced. What makes him the last boss is the combination and the numbers. His picture is drawn by <code>tools/aseprite/make_demon_king.lua</code> from one half of a pixel map, mirrored, with a second frame in which the head sinks a pixel.</p>
+<figure class="code"><figcaption><span>dungeon/dungeon_builder.gd  ·  _boss_for()</span><button class="copy" type="button">Copy</button></figcaption><pre><code class="language-gdscript">## Down to the last floor the bosses come in their order, round and round.
+## The last floor has its own. Below it, in the endless floors, any of them
+## may come, picked by the seed.
+func _boss_for(run_seed: int, floor_num: int) -&gt; PackedScene:
+	if final_boss and floor_num == Run.FINAL_FLOOR:
+		return final_boss
+	if floor_num &gt; Run.FINAL_FLOOR:
+		var any: Array[PackedScene] = bosses.duplicate()
+		if final_boss:
+			any.append(final_boss)
+		var rng := RandomNumberGenerator.new()
+		rng.seed = hash([run_seed, floor_num, "boss"])
+		return any[rng.randi() % any.size()]
+	return bosses[(floor_num - 1) % bosses.size()]</code></pre></figure>
+<figure class="code"><figcaption><span>dungeon/room.gd  ·  spawn_enemy()</span><button class="copy" type="button">Copy</button></figcaption><pre><code class="language-gdscript">## Adds one enemy to the fight, at a position in room pixels. Bosses use this
+## to call for help; the room stays locked until those are dead too.
+func spawn_enemy(scene: PackedScene, local_pos: Vector2, as_elite := false) -&gt; Enemy:
+	var enemy: Enemy = scene.instantiate()
+	enemy.elite = as_elite
+	if scene == boss_scene:
+		enemy.toughness = 1.0 + BOSS_TOUGHNESS_PER_FLOOR * maxi(Run.floor_num - BOSSES_TOUGHEN_FROM, 0)
+	enemy.room = self
+	enemy.target = _player
+	enemy.level = Run.floor_num
+	enemy.position = local_pos
+	enemy.died.connect(_on_enemy_died)
+	enemies.append(enemy)
+	sorted.add_child(enemy)
+	return enemy</code></pre></figure>
+
+<h2 id="bosses--sections-a-look-and-a-tune-every-five-floors">Sections: a look and a tune every five floors</h2>
+<figure class="shot"><img src="shots/section.png" width="640" height="360" loading="lazy" alt="The same room art on floor 6, repainted for The Mossy Cellars."><figcaption>The same room art on floor 6, repainted for The Mossy Cellars.</figcaption></figure>
+<p>All rooms use one set of grey stone pictures. Fifty floors of the same grey would be one long corridor, so the dungeon is cut into ten sections of five floors and each section repaints the stone.</p>
+<figure class="code"><figcaption><span>dungeon/floor_themes.gd</span><button class="copy" type="button">Copy</button></figcaption><pre><code class="language-gdscript">class_name FloorThemes
+## What each floor of the dungeon looks like. The room art is one set of grey
+## stone pictures; a theme repaints it with dungeon/room_theme.gdshader: a dark
+## and a light colour for the stone, and small marks in a third colour.
+## The dungeon is cut into sections of five floors; each row here is the look
+## of one section. The first has no colours and shows the art as drawn.
+##
+## To add or change a look, edit a row. Below the last section the rows
+## start again from the top.
+
+const SHADER := preload("res://dungeon/room_theme.gdshader")
+
+const ALL: Array[Dictionary] = [
+	{"name": "The Stone Halls"},
+	{"name": "The Mossy Cellars", "dark": Color(0.07, 0.12, 0.09), "light": Color(0.62, 0.72, 0.58),
+		"fleck": Color(0.25, 0.55, 0.22), "flecks": 0.07, "glow": 0.0},
+	{"name": "The Frozen Crypt", "dark": Color(0.06, 0.09, 0.18), "light": Color(0.62, 0.74, 0.9),
+		"fleck": Color(0.85, 0.95, 1.0), "flecks": 0.03, "glow": 0.0},
+	{"name": "The Sunken Vaults", "dark": Color(0.03, 0.1, 0.13), "light": Color(0.45, 0.7, 0.7),
+		"fleck": Color(0.2, 0.45, 0.6), "flecks": 0.06, "glow": 0.25},
+	{"name": "The Ember Depths", "dark": Color(0.1, 0.03, 0.03), "light": Color(0.6, 0.4, 0.34),
+		"fleck": Color(1.0, 0.45, 0.1), "flecks": 0.035, "glow": 1.0},
+	{"name": "The Bone Catacombs", "dark": Color(0.12, 0.09, 0.06), "light": Color(0.86, 0.8, 0.66),
+		"fleck": Color(0.45, 0.36, 0.26), "flecks": 0.05, "glow": 0.0},
+	{"name": "The Poison Sewers", "dark": Color(0.07, 0.08, 0.03), "light": Color(0.58, 0.62, 0.36),
+		"fleck": Color(0.7, 0.9, 0.15), "flecks": 0.04, "glow": 0.6},
+	{"name": "The Blood Keep", "dark": Color(0.1, 0.02, 0.04), "light": Color(0.66, 0.56, 0.58),
+		"fleck": Color(0.6, 0.05, 0.1), "flecks": 0.06, "glow": 0.0},
+	{"name": "The Obsidian Throne", "dark": Color(0.05, 0.03, 0.1), "light": Color(0.5, 0.42, 0.66),
+		"fleck": Color(0.95, 0.78, 0.3), "flecks": 0.02, "glow": 0.4},
+	{"name": "The Demon's Gate", "dark": Color(0.04, 0.0, 0.01), "light": Color(0.42, 0.2, 0.2),
+		"fleck": Color(1.0, 0.25, 0.05), "flecks": 0.05, "glow": 1.0},
+]
+
+static var _materials := {}            # row -&gt; its material, made once and shared by every room
+
+
+## The row for a floor: one per section of the dungeon (Run.FLOORS_PER_SECTION
+## floors), starting again from the top below the last.
+static func row_of(floor_num: int) -&gt; int:
+	return Run.section_of(floor_num) % ALL.size()
+
+
+static func of(floor_num: int) -&gt; Dictionary:
+	return ALL[row_of(floor_num)]
+
+
+static func name_of(floor_num: int) -&gt; String:
+	return of(floor_num)["name"]
+
+
+## The material that repaints a room for this floor, or null for the art as drawn.
+static func material_of(floor_num: int) -&gt; ShaderMaterial:
+	var row := row_of(floor_num)
+	var theme := ALL[row]
+	if not theme.has("dark"):
+		return null
+	if not _materials.has(row):
+		var made := ShaderMaterial.new()
+		made.shader = SHADER
+		for parameter: String in ["dark", "light", "fleck", "flecks", "glow"]:
+			made.set_shader_parameter(parameter, theme[parameter])
+		_materials[row] = made
+	return _materials[row]</code></pre></figure>
+<figure class="code"><figcaption><span>dungeon/room_theme.gdshader</span><button class="copy" type="button">Copy</button></figcaption><pre><code class="language-glsl">shader_type canvas_item;
+// Repaints the grey stone of a room for one floor of the dungeon. It is on the
+// room's background, its door patches and the wall pieces drawn in front.
+//
+// The stone art is grey, so its brightness alone says where it is light and
+// where it is dark. Each pixel's brightness picks a colour between `dark` and
+// `light` (a gradient map), which keeps every crack and joint of the drawing.
+// `flecks` then scatters small marks in a third colour over it: moss, frost,
+// embers, gold. `glow` makes the marks pulse, for embers.
+
+uniform vec4 dark : source_color = vec4(0.1, 0.1, 0.12, 1.0);
+uniform vec4 light : source_color = vec4(0.8, 0.8, 0.85, 1.0);
+uniform vec4 fleck : source_color = vec4(0.3, 0.6, 0.3, 1.0);
+// The share of the surface that is marked, 0 to about 0.15.
+uniform float flecks : hint_range(0.0, 0.3) = 0.0;
+uniform float glow : hint_range(0.0, 1.0) = 0.0;
+
+varying vec4 tint;
+
+// A fixed pseudo-random number from 0 to 1 for a position.
+float random_at(vec2 where) {
+	return fract(sin(dot(where, vec2(127.1, 311.7))) * 43758.5453);
+}
+
+void vertex() {
+	tint = COLOR;
+}
+
+void fragment() {
+	vec4 tex = texture(TEXTURE, UV);
+	float brightness = dot(tex.rgb, vec3(0.299, 0.587, 0.114));
+	vec3 stone = mix(dark.rgb, light.rgb, smoothstep(0.04, 0.8, brightness));
+
+	// marks come in patches: a coarse random number says where a patch is, a
+	// fine one breaks its edge up into single art pixels
+	vec2 art_pixel = floor(UV / TEXTURE_PIXEL_SIZE);
+	float patch = random_at(floor(art_pixel / 6.0));
+	float grain = random_at(art_pixel);
+	float marked = step(patch, flecks * 2.5) * step(grain, 0.45) + step(grain, flecks * 0.25);
+	float pulse = 1.0 + glow * 0.5 * sin(TIME * 2.0 + patch * 40.0);
+	// marks sit in the joints and shadows more than on the bright faces
+	float strength = min(marked, 1.0) * mix(0.6, 0.25, brightness) * pulse;
+	stone = mix(stone, fleck.rgb, clamp(strength, 0.0, 1.0));
+
+	COLOR = vec4(stone, tex.a) * tint;
+}</code></pre></figure>
+<ul>
+  <li><b>A gradient map.</b> The art is grey, so a pixel's brightness says where it is light and where dark. The shader uses that brightness to pick a colour between the section's dark and light colour. Every crack and joint of the drawing survives, in new colours. A plain tint (<code>modulate</code>) can only darken; this can turn grey stone into pale bone or black obsidian.</li>
+  <li><b>Marks.</b> A coarse random number per 6 × 6 block decides where a patch of marks is, a fine one per pixel breaks its edge up: moss, frost, embers, gold. For embers the marks pulse with <code>TIME</code>.</li>
+  <li><b>One material per section, shared.</b> <code>FloorThemes.material_of()</code> makes each material once and hands the same one to every room, door patch and wall piece of the floor, so a floor of nineteen rooms costs one material, not hundreds.</li>
+</ul>
+<figure class="code"><figcaption><span>autoload/music.gd  ·  track_of(), _on_room_cleared()</span><button class="copy" type="button">Copy</button></figcaption><pre><code class="language-gdscript">## The dungeon track of the section a floor is in.
+static func track_of(floor_num: int) -&gt; StringName:
+	var section := Run.section_of(floor_num) % SECTION_TRACKS
+	return &amp;"dungeon" if section == 0 else StringName("dungeon_%d" % (section + 1))
+
+
+func _on_room_cleared(room: Room) -&gt; void:
+	if room.data["type"] == "boss":
+		play(track_of(Run.floor_num))</code></pre></figure>
+<p>Music follows the same sections: <code>dungeon</code> for the first, <code>dungeon_2</code> to <code>dungeon_10</code> for the rest. The nine new tunes are not written out note by note. <code>tools/make_placeholder_audio.py</code> holds a row per section (tempo, chord progression, two instrument sounds, how busy the melody is) and lets a random source seeded with the section number walk a melody over each bar's chord, so the same tune comes out every time the tool runs.</p>
+<aside class="lens gamer"><b>Gamer lens</b><p>A change of colour and music every five floors is the cheapest progress marker there is: it tells the player they are somewhere new without a single new room. The section's name on arriving ("Floor 16, The Sunken Vaults") does the rest.</p></aside>
+
+<h2 id="bosses--the-endless-floors">The endless floors</h2>
+<figure class="code"><figcaption><span>game.gd  ·  _on_stairs_taken(), _end_run(), go_deeper()</span><button class="copy" type="button">Copy</button></figcaption><pre><code class="language-gdscript">## Wipes the screen black and builds the next floor, or ends the run after the last one.
+func _on_stairs_taken() -&gt; void:
+	if _changing_floor or run_over:
+		return
+	_changing_floor = true
+	pause_menu.allowed = false
+	player.set_physics_process(false)
+	if Run.floor_num == Run.FINAL_FLOOR and not Run.endless:
+		Events.run_won.emit()
+		_end_run(true)                      # the result screen offers to go deeper
+		return
+	await _wipe_to(1.0)
+	Run.floor_num += 1
+	start_floor()
+	player.set_physics_process(true)
+	await _wipe_to(0.0)
+	_changing_floor = false
+	pause_menu.allowed = true
+
+
+func _end_run(won: bool) -&gt; void:
+	if run_over:
+		return
+	run_over = true
+	Save.clear_run()
+	pause_menu.allowed = false
+	# whoever falls in the endless floors has beaten the Demon King: still a win
+	var counts_as_win := won or Run.endless
+	var new_best := Save.record_run(counts_as_win)
+	Events.run_ended.emit(counts_as_win)
+	result_screen.open(counts_as_win, new_best)
+
+
+## From the victory screen: on into the endless floors. The run was recorded
+## as won; it goes on from where it stands until the hero falls.
+func go_deeper() -&gt; void:
+	if not run_over or Run.endless or Run.floor_num != Run.FINAL_FLOOR:
+		return
+	Run.endless = true
+	run_over = false
+	result_screen.hide()
+	await _wipe_to(1.0)
+	Run.floor_num += 1
+	start_floor()
+	player.set_physics_process(true)
+	await _wipe_to(0.0)
+	_changing_floor = false
+	pause_menu.allowed = true</code></pre></figure>
+<p>The Demon King's stairs win the run, and the victory screen has one more button: Go deeper. Below floor 50 the sections start again from the first, any of the six bosses may come (picked by the seed, so the same seed still gives the same boss), and everything keeps getting tougher with the floor number.</p>
+<figure class="code"><figcaption><span>autoload/save.gd  ·  record_run()</span><button class="copy" type="button">Copy</button></figcaption><pre><code class="language-gdscript">## Adds a finished run to the records. Returns true if it set a new best floor.
+func record_run(won: bool) -&gt; bool:
+	var best := Run.floor_num &gt; int(records["best_floor"])
+	var unlocked_before := Gear.unlocked()
+	records["best_score"] = maxi(int(records["best_score"]), Run.score(won))
+	# A run is normally recorded once. A run that beat the Demon King and went
+	# on is recorded twice: at the victory, and when the endless floors end it.
+	# The second time only what was gained since is added, and the history
+	# entry is replaced, so the run counts as one run and one win.
+	var first := Run.banked.is_empty()
+	var counters := {"kills": Run.kills, "bosses": Run.bosses, "elites": Run.elites, "coins": Run.coins_collected,
+		"relics": Run.relics.size(), "secrets": Run.secrets, "chests": Run.chests, "gear": Run.gear_found}
+	for key: String in counters:
+		records[key] += maxi(int(counters[key]) - int(Run.banked.get(key, 0)), 0)
+	Run.banked = counters
+	records["best_floor"] = maxi(records["best_floor"], Run.floor_num)
+	records["best_level"] = maxi(records["best_level"], Run.level)
+	if first:
+		records["runs"] += 1
+		if won:
+			records["wins"] += 1
+			if records["fastest_win"] &lt;= 0.0 or Run.time &lt; records["fastest_win"]:
+				records["fastest_win"] = Run.time
+		if Run.daily:
+			_record_daily(won)
+	add_to_history(won, not first)
+	# gear is unlocked by the records, so what this run unlocked is whatever
+	# the records allow now and did not before
+	newly_unlocked.clear()
+	for id in Gear.unlocked():
+		if not unlocked_before.has(id):
+			newly_unlocked.append(id)
+	var file := ConfigFile.new()
+	for key: String in records:
+		file.set_value("records", key, records[key])
+	file.save(records_path)
+	return best</code></pre></figure>
+<p>The interesting part is the bookkeeping. The win has to be written at the moment of victory: the player may close the game on the victory screen. But the run may then go on and end again, and it must still count as one run and one win. So <code>Run.banked</code> remembers what has already been added to the lifetime records. The second recording adds only the difference, does not touch the run and win counters, and replaces the run's entry in the history instead of adding one.</p>
+<aside class="lens backend"><b>Backend lens</b><p>That is an idempotent update: recording the same run twice must not double anything. The usual two ways are a unique key (replace the row for this run) and a high-water mark (add only what is above what was already added). The history uses the first, the counters the second.</p></aside>
+<aside class="lens note"><b>Note</b><p>Fifty floors and the endless floors below are generated and checked by the automated checks, but no person has played down there. The numbers of deep floors (enemy health and damage per floor, the boss multiplier, the share of elites, capped at 60%) are first guesses to be tuned by playing.</p></aside>
 
 <h2 id="bosses--three-layers-of-script">Three layers of script</h2>
 <figure class="code"><figcaption><span>Inheritance</span><button class="copy" type="button">Copy</button></figcaption><pre><code class="language-text">CharacterBody2D          Godot: moves and collides
@@ -3406,9 +3780,9 @@ func _on_stairs_taken() -&gt; void:
 	_changing_floor = true
 	pause_menu.allowed = false
 	player.set_physics_process(false)
-	if Run.floor_num &gt;= Run.FINAL_FLOOR:
+	if Run.floor_num == Run.FINAL_FLOOR and not Run.endless:
 		Events.run_won.emit()
-		_end_run(true)
+		_end_run(true)                      # the result screen offers to go deeper
 		return
 	await _wipe_to(1.0)
 	Run.floor_num += 1
@@ -3428,7 +3802,7 @@ func start_floor() -&gt; void:
 	player.global_position = start.global_position + Vector2(320, 200)
 	current_cell = Vector2i.ZERO
 	camera.global_position = _camera_target(current_cell)
-	_light.set_shader_parameter(&amp;"shade", FLOOR_SHADES[(Run.floor_num - 1) % FLOOR_SHADES.size()])
+	_light.set_shader_parameter(&amp;"shade", FLOOR_SHADES[Run.section_of(Run.floor_num) % FLOOR_SHADES.size()])
 	Events.floor_started.emit(Run.floor_num, layout)
 	player.announce()
 	print("floor %d, seed %d, %d rooms" % [Run.floor_num, Run.run_seed, layout.size()])</code></pre></figure>
@@ -3897,7 +4271,7 @@ func to_data() -&gt; Dictionary:
 	return {"seed": run_seed, "floor": floor_num, "level": level, "xp": xp, "coins": coins,
 		"health_potions": health_potions, "mana_potions": mana_potions, "kills": kills, "time": time,
 		"daily": daily, "weapon": String(weapon), "relics": relic_names, "offered": offered_names,
-		"gear": worn_names, "gear_seen": seen_names, "bosses": bosses, "elites": elites,
+		"endless": endless, "banked": banked, "gear": worn_names, "gear_seen": seen_names, "bosses": bosses, "elites": elites,
 		"coins_collected": coins_collected, "secrets": secrets, "chests": chests, "gear_found": gear_found}
 
 
@@ -3905,7 +4279,15 @@ func to_data() -&gt; Dictionary:
 ## names the tables do not know are dropped.
 func restore(data: Dictionary) -&gt; void:
 	run_seed = int(data.get("seed", 0))
-	floor_num = clampi(int(data.get("floor", 1)), 1, FINAL_FLOOR)
+	endless = data.get("endless") is bool and data.get("endless")
+	banked = {}
+	var stored_bank: Variant = data.get("banked")
+	if stored_bank is Dictionary:
+		for key: Variant in stored_bank:
+			if stored_bank[key] is int or stored_bank[key] is float:
+				banked[str(key)] = maxi(int(stored_bank[key]), 0)
+	# below the Demon King only for a run that has beaten him
+	floor_num = clampi(int(data.get("floor", 1)), 1, 9999 if endless else FINAL_FLOOR)
 	level = maxi(int(data.get("level", 1)), 1)
 	xp = clampi(int(data.get("xp", 0)), 0, xp_needed() - 1)
 	coins = maxi(int(data.get("coins", 0)), 0)
@@ -4016,6 +4398,7 @@ func clear_run() -&gt; void:
 	Events.player_hit.connect(func(_damage: float) -&gt; void: shake(4.0))
 	Events.enemy_died.connect(func(_enemy: Enemy) -&gt; void: shake(1.5))
 	Events.damage_dealt.connect(_on_damage_dealt)
+	result_screen.deeper_chosen.connect(go_deeper)
 	if not saved.is_empty():
 		var hero: Dictionary = saved["hero"]
 		player.restore(hero["hp"], hero["max_hp"], hero["mana"], hero["max_mana"])
@@ -4036,6 +4419,210 @@ func clear_run() -&gt; void:
     <tr><td>Everything, on quit</td><td>Exactly where they left</td><td>Every enemy, projectile and timer needs saving and restoring; many ways to load a broken state</td></tr>
   </tbody>
 </table></div>
+
+<h2 id="menus--score-and-run-history">Score and run history</h2>
+<figure class="shot"><img src="shots/history.png" width="640" height="360" loading="lazy" alt="The history: every finished run, newest first, with the details of the selected one."><figcaption>The history: every finished run, newest first, with the details of the selected one.</figcaption></figure>
+<figure class="code"><figcaption><span>autoload/run.gd  ·  score()</span><button class="copy" type="button">Copy</button></figcaption><pre><code class="language-gdscript">func score(won: bool) -&gt; int:
+	var total := (floor_num - 1) * SCORE_PER_FLOOR + (level - 1) * SCORE_PER_LEVEL + kills * SCORE_PER_KILL \
+		+ elites * SCORE_PER_ELITE + bosses * SCORE_PER_BOSS + secrets * SCORE_PER_SECRET + coins_collected
+	if won:
+		total += SCORE_FOR_WIN + SCORE_PER_FLOOR + roundi(maxf(SCORE_PAR_TIME - time, 0.0) * 2.0)
+	return total</code></pre></figure>
+<figure class="code"><figcaption><span>autoload/save.gd  ·  add_to_history(), _load_history()</span><button class="copy" type="button">Copy</button></figcaption><pre><code class="language-gdscript">## Writes the run that just ended at the top of the history and saves the file.
+## With `replace` the newest entry is this same run, recorded at its victory:
+## it is overwritten, keeping its date.
+func add_to_history(won: bool, replace := false) -&gt; void:
+	var relic_names: Array[String] = []
+	for id in Run.relics:
+		relic_names.append(String(id))
+	var gear_names: Array[String] = []
+	for slot in Gear.SLOTS:
+		if Run.worn(slot) != &amp;"":
+			gear_names.append(String(Run.worn(slot)))
+	var date := Time.get_datetime_string_from_system(false, true).left(16)        # 2026-11-22 14:05, local time
+	if replace and not history.is_empty():
+		date = history[0]["date"]
+		history.pop_front()
+	history.push_front({
+		"date": date, "endless": Run.endless,
+		"seed": Run.run_seed, "daily": Run.daily, "won": won, "score": Run.score(won),
+		"floor": Run.floor_num, "level": Run.level, "time": Run.time,
+		"kills": Run.kills, "elites": Run.elites, "bosses": Run.bosses,
+		"coins": Run.coins_collected, "secrets": Run.secrets,
+		"weapon": String(Run.weapon), "gear": gear_names, "relics": relic_names,
+	})
+	if history.size() &gt; HISTORY_LENGTH:
+		history.resize(HISTORY_LENGTH)
+	var file := ConfigFile.new()
+	file.set_value("history", "runs", history)
+	file.save(history_path)
+
+
+## Reads the history file. An entry is kept only if it is a dictionary, and
+## every field is brought to the type the screens expect, so a hand-edited or
+## older file can leave a run out but cannot break the history screen.
+func _load_history() -&gt; void:
+	history.clear()
+	var file := ConfigFile.new()
+	if file.load(history_path) != OK:
+		return
+	var stored: Variant = file.get_value("history", "runs", [])
+	if not stored is Array:
+		return
+	for entry: Variant in stored:
+		if not entry is Dictionary or history.size() &gt;= HISTORY_LENGTH:
+			continue
+		history.append({
+			"date": str(entry.get("date", "")).left(16),
+			"seed": _as_int(entry.get("seed")), "daily": _as_bool(entry.get("daily")), "won": _as_bool(entry.get("won")),
+			"score": maxi(_as_int(entry.get("score")), 0),
+			"endless": _as_bool(entry.get("endless")),
+			"floor": clampi(_as_int(entry.get("floor")), 1, 9999), "level": maxi(_as_int(entry.get("level")), 1),
+			"time": maxf(_as_float(entry.get("time")), 0.0),
+			"kills": maxi(_as_int(entry.get("kills")), 0), "elites": maxi(_as_int(entry.get("elites")), 0),
+			"bosses": maxi(_as_int(entry.get("bosses")), 0), "coins": maxi(_as_int(entry.get("coins")), 0),
+			"secrets": maxi(_as_int(entry.get("secrets")), 0),
+			"weapon": str(entry.get("weapon", "")), "gear": _as_names(entry.get("gear")), "relics": _as_names(entry.get("relics")),
+		})</code></pre></figure>
+<figure class="code"><figcaption><span>ui/history.gd</span><button class="copy" type="button">Copy</button></figcaption><pre><code class="language-gdscript">class_name HistoryScreen
+extends Control
+## The run history: every finished run, newest first, with its score, seed and
+## numbers. Opened from the title screen. "Play this seed" asks the title
+## screen to start that dungeon again.
+##
+## The whole screen is built in code: a dimmed backdrop, a panel, a list on
+## the left and the details of the selected run on the right.
+
+signal closed
+signal seed_chosen(seed_value: int)
+
+var _list := ItemList.new()
+var _detail := Label.new()
+var _summary := Label.new()
+var _play_button := Button.new()
+var _back_button := Button.new()
+
+
+func _ready() -&gt; void:
+	set_anchors_preset(Control.PRESET_FULL_RECT)
+	var dim := ColorRect.new()
+	dim.color = Color(0, 0, 0, 0.6)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(dim)
+	var centre := CenterContainer.new()
+	centre.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(centre)
+	var panel := PanelContainer.new()
+	centre.add_child(panel)
+	var rows := VBoxContainer.new()
+	rows.add_theme_constant_override("separation", 8)
+	panel.add_child(rows)
+
+	var title := Label.new()
+	title.text = "Run history"
+	title.add_theme_font_size_override("font_size", 16)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	rows.add_child(title)
+	_summary.modulate = Color(0.95, 0.78, 0.3)
+	_summary.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	rows.add_child(_summary)
+
+	var columns := HBoxContainer.new()
+	columns.add_theme_constant_override("separation", 12)
+	rows.add_child(columns)
+	_list.custom_minimum_size = Vector2(290, 190)
+	_list.item_selected.connect(_show_run)
+	columns.add_child(_list)
+	_detail.custom_minimum_size = Vector2(230, 190)
+	_detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_detail.add_theme_constant_override("line_spacing", 4)
+	columns.add_child(_detail)
+
+	var buttons := HBoxContainer.new()
+	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
+	buttons.add_theme_constant_override("separation", 6)
+	rows.add_child(buttons)
+	_play_button.text = "Play this seed"
+	_play_button.pressed.connect(_on_play_pressed)
+	buttons.add_child(_play_button)
+	_back_button.text = "Back"
+	_back_button.pressed.connect(close)
+	buttons.add_child(_back_button)
+
+
+func open() -&gt; void:
+	_list.clear()
+	for run: Dictionary in Save.history:
+		_list.add_item(row_text(run))
+		if run["won"]:
+			_list.set_item_custom_fg_color(_list.item_count - 1, Color(0.95, 0.78, 0.3))
+	_summary.text = "%d runs kept    Best score %d" % [Save.history.size(), int(Save.records["best_score"])]
+	_play_button.disabled = Save.history.is_empty()
+	if Save.history.is_empty():
+		_detail.text = "No finished runs yet. Every run you finish, won or lost, is written here."
+		_back_button.grab_focus()
+	else:
+		_list.select(0)
+		_show_run(0)
+		_list.grab_focus()
+	show()
+
+
+func close() -&gt; void:
+	hide()
+	closed.emit()
+
+
+func _input(event: InputEvent) -&gt; void:
+	if visible and event.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		close()
+
+
+## One line of the list: when, how it ended, the score.
+static func row_text(run: Dictionary) -&gt; String:
+	return "%s   %s floor %d   %d" % [str(run["date"]).left(10), "Won" if run["won"] else "Fell", run["floor"], run["score"]]
+
+
+func _show_run(row: int) -&gt; void:
+	var run: Dictionary = Save.history[row]
+	var lines := PackedStringArray([
+		"%s%s" % [run["date"], "   (daily run)" if run["daily"] else ""],
+		"Won, then fell on floor %d (endless)" % run["floor"] if run["endless"] else
+			"%s on floor %d of %d" % ["Won" if run["won"] else "Fell", run["floor"], Run.FINAL_FLOOR],
+		"Score   %d" % run["score"],
+		"Seed   %d" % run["seed"],
+		"Time   %s      Level   %d" % [Save.time_text(run["time"]), run["level"]],
+		"Enemies   %d   Elites   %d   Bosses   %d" % [run["kills"], run["elites"], run["bosses"]],
+		"Coins   %d      Secrets   %d" % [run["coins"], run["secrets"]],
+		"Weapon   %s" % (Weapons.title(StringName(run["weapon"])) if Weapons.ALL.has(StringName(run["weapon"])) else "-"),
+		"Gear   %s" % _names(run["gear"], Gear.ALL),
+		"Relics   %s" % _names(run["relics"], Relics.ALL),
+	])
+	_detail.text = "\n".join(lines)
+
+
+## The titles of the pieces or relics a run ended with; names the tables no
+## longer know are left out.
+func _names(ids: Array, table: Dictionary) -&gt; String:
+	var names := PackedStringArray()
+	for id: Variant in ids:
+		if table.has(StringName(str(id))):
+			names.append(table[StringName(str(id))]["title"])
+	return ", ".join(names) if not names.is_empty() else "-"
+
+
+func _on_play_pressed() -&gt; void:
+	var picked := _list.get_selected_items()
+	if picked.is_empty():
+		return
+	seed_chosen.emit(int(Save.history[picked[0]]["seed"]))</code></pre></figure>
+<p>Every finished run, won or lost, is written to <code>user://history.cfg</code>: date, seed, score, how it ended, floor, level, time, what was beaten and collected, and the weapon, gear and relics it ended with. The newest hundred are kept. The History button on the title screen lists them; "Play this seed" starts the same dungeon again.</p>
+<ul>
+  <li><b>The score is one function of the run's counters.</b> The points per floor, kill and boss are constants at the top of <code>Run</code>, so rebalancing the score is editing numbers, and the check that adds them up by hand says at once what changed.</li>
+  <li><b>The screen is built in code.</b> Every other screen is a scene; this one creates its controls in <code>_ready()</code>. For a screen that is one list, one label and two buttons the code is shorter than the scene file and reads top to bottom. For anything you want to arrange by eye, use a scene.</li>
+  <li><b>Loading rebuilds every entry.</b> Each field is read with a function that returns a safe value for the wrong type, so a hand-edited or older file can lose a run but cannot make the screen fail on a missing key.</li>
+</ul>
 
 <h2 id="menus--the-hero-page">The hero page</h2>
 <figure class="shot"><img src="shots/hero.png" width="640" height="360" loading="lazy" alt="The hero page: a look chosen for each slot, and the gear collection with what is unlocked so far."><figcaption>The hero page: a look chosen for each slot, and the gear collection with what is unlocked so far.</figcaption></figure>
@@ -4150,7 +4737,7 @@ func _show_piece(row: int) -&gt; void:
 </ol>
 <p>The preset excludes <code>tests/*</code> and <code>tools/*</code> and embeds the data in the executable, so the build is one file of about 105 MB, most of it the engine.</p>
 <p>The icon is <code>icon.png</code> in the project folder, set under Application → Config → Icon. It is a 32 × 32 pixel drawing of a sword, enlarged to 256 × 256 without smoothing, made by <code>tools/aseprite/make_props.lua</code>. The running game uses it for its window and taskbar button. The <code>.exe</code> file gets it from the export preset: "Modify Resources" is switched on and the preset's icon is <code>icon.ico</code>, the same drawing saved in six sizes from 16 to 256 pixels, which is the format Windows wants.</p>
-<p>The game's version is one project setting, Application → Config → Version (<code>1.2.0</code>). The title screen reads it with <code>ProjectSettings.get_setting("application/config/version")</code> and shows it in the corner, so the number on screen can never disagree with the build. The export preset repeats it as the file and product version that Windows shows in the file's properties.</p>
+<p>The game's version is one project setting, Application → Config → Version (<code>1.1.0</code>). The title screen reads it with <code>ProjectSettings.get_setting("application/config/version")</code> and shows it in the corner, so the number on screen can never disagree with the build. The export preset repeats it as the file and product version that Windows shows in the file's properties.</p>
 <aside class="lens note"><b>Note</b><p>Before exporting a build to keep, run the checks. Every check in <code>tests/</code> passed on the build this manual describes; the commands are in <a href="#testing">Checking the game</a>.</p></aside>
 <aside class="lens try"><b>Try it</b><p>Play once, quit, and open <code>settings.cfg</code> and <code>records.cfg</code> in a text editor (Project → Open User Data Folder). Change <code>best_floor</code> to 99 and look at the hero page. Then put a word where a number should be and confirm the game shrugs it off.</p></aside>
 
@@ -4486,7 +5073,7 @@ func _apply_relics() -&gt; void:
 <h2 id="mechanics--gear-found-in-a-run-unlocked-for-good">Gear: found in a run, unlocked for good</h2>
 <figure class="shot"><img src="shots/gear_shop.png" width="640" height="360" loading="lazy" alt="A shop on floor 1. The fifth item is a piece of gear. The hero already wears a hat, a cloak and boots found earlier."><figcaption>A shop on floor 1. The fifth item is a piece of gear. The hero already wears a hat, a cloak and boots found earlier.</figcaption></figure>
 <p>The hero has three slots: head, body and feet. Every run starts with all three empty. Gear is found in treasure chests (every second chest holds a piece) and sold in shops, is put on the moment it is taken, replaces whatever was in that slot, and is gone when the run ends. Each piece improves one number: health, mana, damage, speed, the dash, coins, experience, or an effect on a hit.</p>
-<p>What lasts between runs is <i>which</i> gear can turn up. There are 48 pieces, 16 per slot. One per slot is available from the start; the other 45 are each unlocked by something the player achieves: reaching a floor, beating a number of bosses, opening chests, finding secrets, winning quickly. Another 15 pieces, five per slot, are outfits: they change nothing but the look, are unlocked the same way, and are chosen on the hero page to be worn from the start of a run.</p>
+<p>What lasts between runs is <i>which</i> gear can turn up. There are 48 pieces, 16 per slot. One per slot is available from the start; the other 45 are each unlocked by something the player achieves: reaching a floor, beating a number of bosses, opening chests, finding secrets, and for one of them beating the Demon King. Another 15 pieces, five per slot, are outfits: they change nothing but the look, are unlocked the same way, and are chosen on the hero page to be worn from the start of a run.</p>
 <figure class="code"><figcaption><span>items/gear.gd</span><button class="copy" type="button">Copy</button></figcaption><pre><code class="language-gdscript">class_name Gear
 ## Gear: what the hero wears on head, body and feet.
 ##
@@ -4517,7 +5104,7 @@ const HAT_OFFSET := Vector2(0, -19)
 const UNLOCK_TEXTS := {
 	"start": "Always available",
 	"runs": "Finish %d runs",
-	"wins": "Win %d runs",
+	"wins": "Beat the Demon King",
 	"best_floor": "Reach floor %d",
 	"best_level": "Reach level %d in a run",
 	"kills": "Beat %d enemies in total",
@@ -4528,7 +5115,6 @@ const UNLOCK_TEXTS := {
 	"secrets": "Find %d secret basements",
 	"chests": "Open %d treasure chests",
 	"gear": "Wear %d pieces of gear in total",
-	"fast_win": "Win a run in under %d minutes",
 }
 
 const ALL := {
@@ -4540,7 +5126,7 @@ const ALL := {
 	&amp;"wizard_hat": {"slot": &amp;"head", "title": "Wizard Hat", "shape": "hat", "colors": ["6846aa", "e8b848"], "price": 30,
 		"text": "Mana returns 30% faster", "mul": {"mana_regen": 1.3}, "unlock": ["best_level", 3]},
 	&amp;"crown": {"slot": &amp;"head", "title": "Crown", "shape": "crown", "colors": ["ecbe46", "d63c46"], "price": 45,
-		"text": "Enemies drop 25% more coins", "mul": {"coins": 1.25}, "unlock": ["wins", 1]},
+		"text": "Enemies drop 25% more coins", "mul": {"coins": 1.25}, "unlock": ["best_floor", 10]},
 	&amp;"scout_hood": {"slot": &amp;"head", "title": "Scout Hood", "shape": "hood", "colors": ["3e8254", "2c6240"], "price": 25,
 		"text": "Move 5% faster", "mul": {"speed": 1.05}, "unlock": ["runs", 3]},
 	&amp;"bandana": {"slot": &amp;"head", "title": "Red Bandana", "shape": "band", "colors": ["c8323c", "8c1e28"], "price": 20,
@@ -4552,7 +5138,7 @@ const ALL := {
 	&amp;"frost_hood": {"slot": &amp;"head", "title": "Frost Hood", "shape": "hood", "colors": ["78b4e6", "d2ecff"], "price": 35,
 		"text": "The power slash slows for 1 second", "add": {"power_slow_time": 1.0}, "unlock": ["relics", 3]},
 	&amp;"ember_circlet": {"slot": &amp;"head", "title": "Ember Circlet", "shape": "band", "colors": ["f08228", "ffd25a"], "price": 40,
-		"text": "Slashes burn for 1 second", "add": {"slash_burn_time": 1.0}, "unlock": ["best_floor", 4]},
+		"text": "Slashes burn for 1 second", "add": {"slash_burn_time": 1.0}, "unlock": ["best_floor", 5]},
 	&amp;"sage_hat": {"slot": &amp;"head", "title": "Sage Hat", "shape": "hat", "colors": ["2e62b4", "c8dcff"], "price": 35,
 		"text": "+20 maximum mana", "add": {"max_mana": 20.0}, "unlock": ["best_level", 5]},
 	&amp;"knight_helm": {"slot": &amp;"head", "title": "Knight Helm", "shape": "helm", "colors": ["5a78aa", "c8d2e6"], "price": 45,
@@ -4564,7 +5150,7 @@ const ALL := {
 	&amp;"scholar_cap": {"slot": &amp;"head", "title": "Scholar Cap", "shape": "cap", "colors": ["284682", "e8b848"], "price": 35,
 		"text": "Gain 15% more experience", "mul": {"xp": 1.15}, "unlock": ["runs", 10]},
 	&amp;"master_crown": {"slot": &amp;"head", "title": "Master Crown", "shape": "crown", "colors": ["b4283c", "ecbe46"], "price": 60,
-		"text": "Take 12% less damage", "mul": {"damage_taken": 0.88}, "unlock": ["wins", 3]},
+		"text": "Take 12% less damage", "mul": {"damage_taken": 0.88}, "unlock": ["best_floor", 30]},
 	# ------------------------------------------------------------ body
 	&amp;"padded_vest": {"slot": &amp;"body", "title": "Padded Vest", "shape": "shirt", "colors": ["b89668", "8c6e46"], "price": 15,
 		"text": "+10 maximum health", "add": {"max_hp": 10.0}, "unlock": ["start", 0]},
@@ -4581,7 +5167,7 @@ const ALL := {
 	&amp;"scale_mail": {"slot": &amp;"body", "title": "Scale Mail", "shape": "armor", "colors": ["5a966e", "2c5a40"], "price": 40,
 		"text": "Take 10% less damage", "mul": {"damage_taken": 0.9}, "unlock": ["elites", 1]},
 	&amp;"ember_cloak": {"slot": &amp;"body", "title": "Ember Cloak", "shape": "cloak", "colors": ["e66e28", "ffd25a"], "price": 45,
-		"text": "Slashes burn for 1.5 seconds", "add": {"slash_burn_time": 1.5}, "unlock": ["best_floor", 5]},
+		"text": "Slashes burn for 1.5 seconds", "add": {"slash_burn_time": 1.5}, "unlock": ["best_floor", 8]},
 	&amp;"frost_robe": {"slot": &amp;"body", "title": "Frost Robe", "shape": "cloak", "colors": ["8cc8f0", "ffffff"], "price": 45,
 		"text": "The power slash slows for 1.5 seconds", "add": {"power_slow_time": 1.5}, "unlock": ["relics", 10]},
 	&amp;"plate_armor": {"slot": &amp;"body", "title": "Plate Armor", "shape": "armor", "colors": ["c8d2e6", "6e7896"], "price": 55,
@@ -4597,7 +5183,7 @@ const ALL := {
 	&amp;"scholar_coat": {"slot": &amp;"body", "title": "Scholar Coat", "shape": "shirt", "colors": ["283c78", "e8b848"], "price": 45,
 		"text": "Gain 20% more experience", "mul": {"xp": 1.2}, "unlock": ["runs", 20]},
 	&amp;"champion_mail": {"slot": &amp;"body", "title": "Champion Mail", "shape": "armor", "colors": ["b43232", "ecbe46"], "price": 60,
-		"text": "Slashes hit 15% harder", "mul": {"slash_damage": 1.15}, "unlock": ["wins", 2]},
+		"text": "Slashes hit 15% harder", "mul": {"slash_damage": 1.15}, "unlock": ["best_floor", 20]},
 	# ------------------------------------------------------------ feet
 	&amp;"worn_shoes": {"slot": &amp;"feet", "title": "Worn Shoes", "shape": "boot", "colors": ["a08260", "6e5840"], "price": 15,
 		"text": "Move 3% faster", "mul": {"speed": 1.03}, "unlock": ["start", 0]},
@@ -4608,7 +5194,7 @@ const ALL := {
 	&amp;"iron_greaves": {"slot": &amp;"feet", "title": "Iron Greaves", "shape": "greave", "colors": ["969eac", "606878"], "price": 30,
 		"text": "+15 maximum health", "add": {"max_hp": 15.0}, "unlock": ["chests", 10]},
 	&amp;"swift_sandals": {"slot": &amp;"feet", "title": "Swift Sandals", "shape": "boot", "colors": ["e6c850", "fff0b4"], "price": 45,
-		"text": "Move 8% faster", "mul": {"speed": 1.08}, "unlock": ["fast_win", 15]},
+		"text": "Move 8% faster", "mul": {"speed": 1.08}, "unlock": ["best_floor", 15]},
 	&amp;"miner_boots": {"slot": &amp;"feet", "title": "Miner Boots", "shape": "boot", "colors": ["b48c32", "5a4628"], "price": 30,
 		"text": "Enemies drop 15% more coins", "mul": {"coins": 1.15}, "unlock": ["coins", 300]},
 	&amp;"mage_slippers": {"slot": &amp;"feet", "title": "Mage Slippers", "shape": "boot", "colors": ["8250be", "e8b848"], "price": 40,
@@ -4630,7 +5216,7 @@ const ALL := {
 	&amp;"gold_boots": {"slot": &amp;"feet", "title": "Gold Boots", "shape": "greave", "colors": ["e6be46", "a07828"], "price": 55,
 		"text": "Enemies drop 25% more coins", "mul": {"coins": 1.25}, "unlock": ["coins", 1500]},
 	&amp;"master_treads": {"slot": &amp;"feet", "title": "Master Treads", "shape": "greave", "colors": ["b4283c", "ecbe46"], "price": 60,
-		"text": "Move 10% faster", "mul": {"speed": 1.1}, "unlock": ["wins", 5]},
+		"text": "Move 10% faster", "mul": {"speed": 1.1}, "unlock": ["best_floor", 40]},
 	# ------------------------------------------------------------ outfits: looks only
 	&amp;"flower_crown": {"slot": &amp;"head", "title": "Flower Crown", "shape": "band", "colors": ["f078b4", "64c864"], "price": 0,
 		"text": "Looks only", "outfit": true, "unlock": ["chests", 25]},
@@ -4641,7 +5227,7 @@ const ALL := {
 	&amp;"pumpkin_cap": {"slot": &amp;"head", "title": "Pumpkin Cap", "shape": "cap", "colors": ["f08c28", "50a03c"], "price": 0,
 		"text": "Looks only", "outfit": true, "unlock": ["kills", 50]},
 	&amp;"halo": {"slot": &amp;"head", "title": "Halo", "shape": "band", "colors": ["fff0a0", "ffffff"], "price": 0,
-		"text": "Looks only", "outfit": true, "unlock": ["wins", 4]},
+		"text": "Looks only", "outfit": true, "unlock": ["wins", 1]},
 	&amp;"royal_robe": {"slot": &amp;"body", "title": "Royal Robe", "shape": "cloak", "colors": ["783cb4", "ecbe46"], "price": 0,
 		"text": "Looks only", "outfit": true, "unlock": ["bosses", 15]},
 	&amp;"pajamas": {"slot": &amp;"body", "title": "Pajamas", "shape": "shirt", "colors": ["a0c8f0", "ffffff"], "price": 0,
@@ -4657,7 +5243,7 @@ const ALL := {
 	&amp;"clown_shoes": {"slot": &amp;"feet", "title": "Clown Shoes", "shape": "boot", "colors": ["e63232", "ffe65a"], "price": 0,
 		"text": "Looks only", "outfit": true, "unlock": ["runs", 15]},
 	&amp;"beach_sandals": {"slot": &amp;"feet", "title": "Beach Sandals", "shape": "boot", "colors": ["3cc8dc", "fff0b4"], "price": 0,
-		"text": "Looks only", "outfit": true, "unlock": ["fast_win", 10]},
+		"text": "Looks only", "outfit": true, "unlock": ["best_floor", 25]},
 	&amp;"snow_boots": {"slot": &amp;"feet", "title": "Snow Boots", "shape": "greave", "colors": ["e6f0ff", "8cb4f0"], "price": 0,
 		"text": "Looks only", "outfit": true, "unlock": ["relics", 30]},
 	&amp;"lucky_socks": {"slot": &amp;"feet", "title": "Lucky Socks", "shape": "boot", "colors": ["46b464", "ffffff"], "price": 0,
@@ -4710,9 +5296,6 @@ static func is_unlocked(id: StringName, records: Dictionary = Save.records) -&gt
 	match unlock[0]:
 		"start":
 			return true
-		"fast_win":
-			var fastest := float(records.get("fastest_win", 0.0))
-			return fastest &gt; 0.0 and fastest &lt; float(unlock[1]) * 60.0
 		_:
 			return float(records.get(unlock[0], 0)) &gt;= float(unlock[1])
 
@@ -4770,9 +5353,6 @@ static func is_unlocked(id: StringName, records: Dictionary = Save.records) -&gt
 	match unlock[0]:
 		"start":
 			return true
-		"fast_win":
-			var fastest := float(records.get("fastest_win", 0.0))
-			return fastest &gt; 0.0 and fastest &lt; float(unlock[1]) * 60.0
 		_:
 			return float(records.get(unlock[0], 0)) &gt;= float(unlock[1])
 
@@ -4803,23 +5383,28 @@ static func next_find(rng: RandomNumberGenerator) -&gt; StringName:
 func record_run(won: bool) -&gt; bool:
 	var best := Run.floor_num &gt; int(records["best_floor"])
 	var unlocked_before := Gear.unlocked()
-	records["runs"] += 1
-	records["kills"] += Run.kills
-	records["bosses"] += Run.bosses
-	records["elites"] += Run.elites
-	records["coins"] += Run.coins_collected
-	records["relics"] += Run.relics.size()
-	records["secrets"] += Run.secrets
-	records["chests"] += Run.chests
-	records["gear"] += Run.gear_found
+	records["best_score"] = maxi(int(records["best_score"]), Run.score(won))
+	# A run is normally recorded once. A run that beat the Demon King and went
+	# on is recorded twice: at the victory, and when the endless floors end it.
+	# The second time only what was gained since is added, and the history
+	# entry is replaced, so the run counts as one run and one win.
+	var first := Run.banked.is_empty()
+	var counters := {"kills": Run.kills, "bosses": Run.bosses, "elites": Run.elites, "coins": Run.coins_collected,
+		"relics": Run.relics.size(), "secrets": Run.secrets, "chests": Run.chests, "gear": Run.gear_found}
+	for key: String in counters:
+		records[key] += maxi(int(counters[key]) - int(Run.banked.get(key, 0)), 0)
+	Run.banked = counters
 	records["best_floor"] = maxi(records["best_floor"], Run.floor_num)
 	records["best_level"] = maxi(records["best_level"], Run.level)
-	if won:
-		records["wins"] += 1
-		if records["fastest_win"] &lt;= 0.0 or Run.time &lt; records["fastest_win"]:
-			records["fastest_win"] = Run.time
-	if Run.daily:
-		_record_daily(won)
+	if first:
+		records["runs"] += 1
+		if won:
+			records["wins"] += 1
+			if records["fastest_win"] &lt;= 0.0 or Run.time &lt; records["fastest_win"]:
+				records["fastest_win"] = Run.time
+		if Run.daily:
+			_record_daily(won)
+	add_to_history(won, not first)
 	# gear is unlocked by the records, so what this run unlocked is whatever
 	# the records allow now and did not before
 	newly_unlocked.clear()
@@ -5221,7 +5806,7 @@ for line in io.lines(root .. "/items/gear.gd") do
 end
 print("drew " .. count .. " pieces of gear")</code></pre></figure>
 <p>All 63 pictures are drawn by one Aseprite script from twelve small pixel maps (cap, helm, pointed hat, crown, hood, band, horned helm, top hat, shirt, cloak, armour, boot, greave). The script does not have its own list of gear: it reads <code>items/gear.gd</code> and takes each piece's name, shape and two colours from its row, so the table stays the only place a piece is described. It writes an <code>.aseprite</code> file per piece to edit by hand, and the <code>.png</code> the game loads.</p>
-<aside class="lens gamer"><b>Gamer lens</b><p>This is the "meta progression" of a roguelite done as a widening pool: a lost run still counts towards something, but no run starts stronger than the first one did. What grows is what a chest might hold. The early conditions are met within a run or two on purpose, so the collection starts moving at once; the last ones (five wins, 800 enemies) are for people who keep playing.</p></aside>
+<aside class="lens gamer"><b>Gamer lens</b><p>This is the "meta progression" of a roguelite done as a widening pool: a lost run still counts towards something, but no run starts stronger than the first one did. What grows is what a chest might hold. The early conditions are met within a run or two on purpose, so the collection starts moving at once; the last ones (floor 40, 800 enemies) are for people who keep playing.</p></aside>
 <aside class="lens try"><b>Try it</b><p>Add a piece: copy a row of <code>items/gear.gd</code>, give it a new name such as <code>&amp;"jester_cap"</code>, a shape, two colours, an effect and an unlock like <code>["runs", 4]</code>. Run <code>tools\aseprite\build_art.bat</code> with the path to Aseprite to draw its picture, then play: after four runs it can turn up in chests and shops, shows on the hero, and is listed on the hero page, with no other change.</p></aside>
 
 <h2 id="mechanics--the-hero-in-three-layers">The hero in three layers</h2>
@@ -5777,6 +6362,7 @@ func _build_basement(run_seed: int, floor_num: int) -&gt; void:
 	basement.name = "Basement"
 	basement.cell = BASEMENT_CELL
 	basement.data = {"type": "basement", "mask": 0, "dist": 0}
+	basement.floor_num = floor_num
 	basement.rng.seed = hash([run_seed, floor_num, "basement"])
 	basement.position = Vector2(BASEMENT_CELL) * Room.SIZE
 	add_child(basement)
@@ -6545,7 +7131,7 @@ void fragment() {
 <section class="chapter" id="testing" data-part="Working practices" data-title="Checking the game">
 <div class="eyebrow">Working practices</div>
 <h1>Checking the game</h1>
-<p class="lede">Every phase of this game was checked by a script before it was called done: 582 checks in 16 scenes, run from the command line with no window. They found real bugs that playing would have taken hours to hit, and they are why later phases could change early code without fear.</p>
+<p class="lede">Every phase of this game was checked by a script before it was called done: 669 checks in 18 scenes, run from the command line with no window. They found real bugs that playing would have taken hours to hit, and they are why later phases could change early code without fear.</p>
 <div class="uses"><b>Godot features used</b><span>--headless</span><span>--fixed-fps</span><span>Input.action_press()</span><span>physics_frame</span><span>get_tree().quit()</span><span>viewport screenshots</span></div>
 
 <h2 id="testing--a-check-is-a-scene">A check is a scene</h2>

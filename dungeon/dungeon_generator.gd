@@ -35,7 +35,8 @@ static func generate(run_seed: int, floor_num: int) -> Dictionary:
 
 ## 9-11 rooms on floor 1, two more per floor after that.
 static func room_count_for(floor_num: int, rng: RandomNumberGenerator) -> int:
-	return 7 + floor_num * 2 + rng.randi_range(0, 2)
+	# floors grow up to the size of floor 5 and then stay that size
+	return 7 + mini(floor_num, 5) * 2 + rng.randi_range(0, 2)
 
 
 ## Grows rooms outward from the start. A cell is only added if it would touch

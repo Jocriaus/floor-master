@@ -6,6 +6,8 @@ extends Node
 func _ready() -> void:
 	Save.settings_path = "user://shot_settings.cfg"
 	Save.records_path = "user://shot_records.cfg"
+	Save.run_path = "user://shot_run.cfg"
+	Save.history_path = "user://shot_history.cfg"
 	for key: String in ["runs", "wins", "best_floor", "best_level", "kills", "bosses", "elites", "coins", "relics", "secrets", "chests", "gear"]:
 		Save.records[key] = 12
 	Save.outfit = {&"head": &"party_hat", &"body": &"hero_tunic", &"feet": &"clown_shoes"}

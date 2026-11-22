@@ -1,0 +1,32 @@
+[gd_resource type="Resource" script_class="EnemyStats" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://actors/enemies/enemy_stats.gd" id="1"]
+[ext_resource type="SpriteFrames" path="res://actors/enemies/demon_king_frames.tres" id="2"]
+
+[resource]
+script = ExtResource("1")
+display_name = "The Demon King"
+frames = ExtResource("2")
+sprite_scale = 1.5
+hover = 0.0
+glow = Color(0, 0, 0, 0)
+spawn_time = 1.2
+base_hp = 900.0
+base_damage = 20.0
+attack_reach = 36.0
+attack_cooldown = 1.4
+attack_windup = 0.4
+xp = 400
+speed = 70.0
+knockback_taken = 0.0
+stun_on_hit = false
+hurt_radius = 24.0
+feet_radius = 12.0
+body_height = 28.0
+coin_chance = 1.0
+coins_min = 40
+coins_max = 60
+health_potion_chance = 1.0
+inflicts = 1
+inflict_time = 3.0
+inflict_strength = 3.0

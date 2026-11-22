@@ -9,6 +9,9 @@ enum Device { KEYBOARD, CONTROLLER }
 static var settings_path := "user://settings.cfg"
 static var records_path := "user://records.cfg"
 static var run_path := "user://run.cfg"
+static var history_path := "user://history.cfg"
+## How many finished runs the history keeps. The oldest are dropped.
+const HISTORY_LENGTH := 100
 ## The actions the player may rebind, in the order the settings screen lists them.
 const REMAPPABLE: Array[StringName] = [
 	&"move_up", &"move_down", &"move_left", &"move_right",
@@ -57,6 +60,9 @@ var hero_look := 0
 ## The look chosen on the hero page: slot -> an unlocked outfit (a piece of
 ## Gear.ALL with no effect), worn from the start of every run.
 var outfit := {}
+## Every finished run, newest first: its score, seed and numbers
+## (see add_to_history for the fields).
+var history: Array[Dictionary] = []
 ## The pieces the last finished run unlocked. The result screen names them.
 var newly_unlocked: Array[StringName] = []
 var master_volume := 1.0
@@ -64,7 +70,7 @@ var music_volume := 0.7
 var sfx_volume := 1.0
 ## Which kind of device the player touched last. The HUD shows hints for it.
 var last_device := Device.KEYBOARD
-var records := {"runs": 0, "wins": 0, "best_floor": 0, "best_level": 0, "kills": 0, "fastest_win": 0.0,
+var records := {"runs": 0, "wins": 0, "best_floor": 0, "best_level": 0, "kills": 0, "fastest_win": 0.0, "best_score": 0,
 	"bosses": 0, "elites": 0, "coins": 0, "relics": 0, "secrets": 0, "chests": 0, "gear": 0,
 	"daily_date": "", "daily_floor": 0, "daily_won": false, "daily_time": 0.0}
 
@@ -77,11 +83,14 @@ func _ready() -> void:
 		settings_path = "user://check_settings.cfg"
 		records_path = "user://check_records.cfg"
 		run_path = "user://check_run.cfg"
+		history_path = "user://check_history.cfg"
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(history_path))    # the checks start with no history
 		clear_run()                         # no check may find a run an earlier check left behind
 	for action in REMAPPABLE:
 		_defaults[action] = InputMap.action_get_events(action)
 	_load_settings()
 	_load_records()
+	_load_history()
 	if DisplayServer.get_name() == "headless":
 		outfit.clear()                      # the checks start bare, whatever an earlier check left in the file
 		hit_pause = false                   # the checks count frames; they switch it on when they test it
@@ -355,23 +364,28 @@ func _load_outfit(stored: Variant) -> void:
 func record_run(won: bool) -> bool:
 	var best := Run.floor_num > int(records["best_floor"])
 	var unlocked_before := Gear.unlocked()
-	records["runs"] += 1
-	records["kills"] += Run.kills
-	records["bosses"] += Run.bosses
-	records["elites"] += Run.elites
-	records["coins"] += Run.coins_collected
-	records["relics"] += Run.relics.size()
-	records["secrets"] += Run.secrets
-	records["chests"] += Run.chests
-	records["gear"] += Run.gear_found
+	records["best_score"] = maxi(int(records["best_score"]), Run.score(won))
+	# A run is normally recorded once. A run that beat the Demon King and went
+	# on is recorded twice: at the victory, and when the endless floors end it.
+	# The second time only what was gained since is added, and the history
+	# entry is replaced, so the run counts as one run and one win.
+	var first := Run.banked.is_empty()
+	var counters := {"kills": Run.kills, "bosses": Run.bosses, "elites": Run.elites, "coins": Run.coins_collected,
+		"relics": Run.relics.size(), "secrets": Run.secrets, "chests": Run.chests, "gear": Run.gear_found}
+	for key: String in counters:
+		records[key] += maxi(int(counters[key]) - int(Run.banked.get(key, 0)), 0)
+	Run.banked = counters
 	records["best_floor"] = maxi(records["best_floor"], Run.floor_num)
 	records["best_level"] = maxi(records["best_level"], Run.level)
-	if won:
-		records["wins"] += 1
-		if records["fastest_win"] <= 0.0 or Run.time < records["fastest_win"]:
-			records["fastest_win"] = Run.time
-	if Run.daily:
-		_record_daily(won)
+	if first:
+		records["runs"] += 1
+		if won:
+			records["wins"] += 1
+			if records["fastest_win"] <= 0.0 or Run.time < records["fastest_win"]:
+				records["fastest_win"] = Run.time
+		if Run.daily:
+			_record_daily(won)
+	add_to_history(won, not first)
 	# gear is unlocked by the records, so what this run unlocked is whatever
 	# the records allow now and did not before
 	newly_unlocked.clear()
@@ -403,6 +417,86 @@ func _record_daily(won: bool) -> void:
 		records["daily_floor"] = Run.floor_num
 		records["daily_won"] = won
 		records["daily_time"] = Run.time
+
+
+# ---------------------------------------------------------------- run history
+
+## Writes the run that just ended at the top of the history and saves the file.
+## With `replace` the newest entry is this same run, recorded at its victory:
+## it is overwritten, keeping its date.
+func add_to_history(won: bool, replace := false) -> void:
+	var relic_names: Array[String] = []
+	for id in Run.relics:
+		relic_names.append(String(id))
+	var gear_names: Array[String] = []
+	for slot in Gear.SLOTS:
+		if Run.worn(slot) != &"":
+			gear_names.append(String(Run.worn(slot)))
+	var date := Time.get_datetime_string_from_system(false, true).left(16)        # 2026-11-22 14:05, local time
+	if replace and not history.is_empty():
+		date = history[0]["date"]
+		history.pop_front()
+	history.push_front({
+		"date": date, "endless": Run.endless,
+		"seed": Run.run_seed, "daily": Run.daily, "won": won, "score": Run.score(won),
+		"floor": Run.floor_num, "level": Run.level, "time": Run.time,
+		"kills": Run.kills, "elites": Run.elites, "bosses": Run.bosses,
+		"coins": Run.coins_collected, "secrets": Run.secrets,
+		"weapon": String(Run.weapon), "gear": gear_names, "relics": relic_names,
+	})
+	if history.size() > HISTORY_LENGTH:
+		history.resize(HISTORY_LENGTH)
+	var file := ConfigFile.new()
+	file.set_value("history", "runs", history)
+	file.save(history_path)
+
+
+## Reads the history file. An entry is kept only if it is a dictionary, and
+## every field is brought to the type the screens expect, so a hand-edited or
+## older file can leave a run out but cannot break the history screen.
+func _load_history() -> void:
+	history.clear()
+	var file := ConfigFile.new()
+	if file.load(history_path) != OK:
+		return
+	var stored: Variant = file.get_value("history", "runs", [])
+	if not stored is Array:
+		return
+	for entry: Variant in stored:
+		if not entry is Dictionary or history.size() >= HISTORY_LENGTH:
+			continue
+		history.append({
+			"date": str(entry.get("date", "")).left(16),
+			"seed": _as_int(entry.get("seed")), "daily": _as_bool(entry.get("daily")), "won": _as_bool(entry.get("won")),
+			"score": maxi(_as_int(entry.get("score")), 0),
+			"endless": _as_bool(entry.get("endless")),
+			"floor": clampi(_as_int(entry.get("floor")), 1, 9999), "level": maxi(_as_int(entry.get("level")), 1),
+			"time": maxf(_as_float(entry.get("time")), 0.0),
+			"kills": maxi(_as_int(entry.get("kills")), 0), "elites": maxi(_as_int(entry.get("elites")), 0),
+			"bosses": maxi(_as_int(entry.get("bosses")), 0), "coins": maxi(_as_int(entry.get("coins")), 0),
+			"secrets": maxi(_as_int(entry.get("secrets")), 0),
+			"weapon": str(entry.get("weapon", "")), "gear": _as_names(entry.get("gear")), "relics": _as_names(entry.get("relics")),
+		})
+
+
+static func _as_bool(value: Variant) -> bool:
+	return value is bool and value
+
+
+static func _as_int(value: Variant) -> int:
+	return int(value) if value is int or value is float else 0
+
+
+static func _as_float(value: Variant) -> float:
+	return float(value) if value is int or value is float else 0.0
+
+
+static func _as_names(value: Variant) -> Array[String]:
+	var names: Array[String] = []
+	if value is Array:
+		for entry: Variant in value:
+			names.append(str(entry).left(40))
+	return names
 
 
 func _load_records() -> void:

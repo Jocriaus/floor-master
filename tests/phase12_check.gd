@@ -502,7 +502,7 @@ func _game_checks() -> void:
 	game.result_screen.open(false, false)
 	_check("the result screen names the hero", game.result_screen.heading.text == "Kiri fell on floor 1", game.result_screen.heading.text)
 	game.result_screen.open(true, false)
-	_check("also in victory", game.result_screen.heading.text == "Kiri wins!")
+	_check("also in victory", game.result_screen.heading.text == "Kiri slew the Demon King!", game.result_screen.heading.text)
 
 	# settings
 	var settings: SettingsScreen = game.pause_menu.settings
