@@ -322,6 +322,95 @@ def skull_fire(direction, frame, k=1.0, look="fire"):
     return p.finish()
 
 
+# ---------------------------------------------------------------- the Floor Master
+material("pale", "d8d0e8", "a89cc0", "f4f0ff")
+material("shadow", "3c2c5c", "241838", "5c4888")
+
+
+def floor_master(direction, frame, k=1.5, look=None):
+    """A dark knight with the hero's outline: the same wild hair and goggles,
+    in violet armour with a cape, red eyes and a pale blade."""
+    if direction == "right":
+        return mirrored(floor_master("left", frame, k))
+    p = Pen(44, 50, k, 4, 6)
+    bob = (0, 1, 0)[frame]
+    lift_left, lift_right = (0, 2, 0)[frame], (0, 0, 2)[frame]
+    side = direction == "left"
+    hair, armour, cape = BASE["shadow"], BASE["night"], BASE["purple"]
+    sway = (0, 1, -1)[frame]
+    if side:
+        p.poly([(18, 25), (30, 25), (36 + sway, 42), (20, 42)], cape)        # the cape trails behind
+    else:
+        p.poly([(6, 25), (29, 25), (33 + sway, 42), (2 - sway, 42)], cape)
+    p.ell(3, bob, 32, 19 + bob, hair)                                       # the hair, wider than the head
+    for spike in ([(6, 5), (1, -3), (11, 2)], [(13, 2), (15, -5), (20, 1)], [(23, 2), (31, -4), (28, 7)],
+                  [(1, 9), (-3, 14), (3, 16)], [(34, 9), (38, 14), (32, 16)]):
+        p.poly([(x, y + bob) for x, y in spike], hair)
+    if direction != "back":
+        if side:
+            p.ell(4, 9 + bob, 18, 24 + bob, BASE["pale"])                   # the face, turned
+        else:
+            p.ell(8, 9 + bob, 27, 25 + bob, BASE["pale"])                   # the face
+    if side:
+        p.rect(13, 25, 23, 35, armour)
+        p.ell(12, 23, 22, 30, BASE["iron"])
+        stride = (0, 2, -2)[frame]
+        p.rect(13 - stride, 36, 17 - stride, 41, hair)
+        p.rect(19 + stride, 36, 23 + stride, 41, hair)
+    else:
+        p.rect(10, 25, 25, 35, armour)
+        p.ell(5, 23, 13, 30, BASE["iron"])                                  # shoulder plates
+        p.ell(22, 23, 30, 30, BASE["iron"])
+        p.rect(6, 29 + (frame == 1), 9, 36 + (frame == 1), armour)          # arms
+        p.rect(26, 29 + (frame == 2), 29, 36 + (frame == 2), armour)
+        p.rect(12, 36, 16, 41 - lift_left, hair)                            # legs
+        p.rect(19, 36, 23, 41 - lift_right, hair)
+    if direction == "front":
+        p.poly([(29, 33), (31, 33), (35, 13), (33, 11)], BASE["ice"])       # the blade, held up
+    elif direction == "left":
+        p.poly([(11, 33), (13, 33), (6, 14), (4, 15)], BASE["ice"])
+    d = shaded(p)
+    eye = rgb("ff3c3c")
+    if direction == "front":
+        d.ell(9, 5 + bob, 16, 10 + bob, BASE["iron"])                       # the goggles, pushed up
+        d.ell(19, 5 + bob, 26, 10 + bob, BASE["iron"])
+        d.ell(11, 6 + bob, 14, 9 + bob, rgb("ff8c5a"))
+        d.ell(21, 6 + bob, 24, 9 + bob, rgb("ff8c5a"))
+        d.rect(16, 7 + bob, 19, 8 + bob, dark("iron"))
+        d.rect(11, 15 + bob, 14, 18 + bob, eye)                             # the eyes
+        d.rect(21, 15 + bob, 24, 18 + bob, eye)
+        d.rect(12, 16 + bob, 12, 16 + bob, rgb("ffffff"))
+        d.rect(22, 16 + bob, 22, 16 + bob, rgb("ffffff"))
+        d.line(15, 22.5 + bob, 21, 22.5 + bob, INK)
+        d.rect(10, 31, 25, 32, BASE["gold"])                                # belt
+        d.rect(16, 30, 19, 33, lit("gold"))
+        d.line(17.5, 25, 17.5, 30, dark("night"))
+        d.rect(28, 33, 32, 34, BASE["gold"])                                # the guard of the blade
+        d.rect(6, 36 + (frame == 1), 9, 37 + (frame == 1), BASE["pale"])    # hands
+        d.rect(26, 34 + (frame == 2), 29, 36 + (frame == 2), BASE["pale"])
+    elif direction == "back":
+        d.line(17.5, 4 + bob, 15, 12 + bob, dark("shadow"))
+        d.line(24, 6 + bob, 22, 14 + bob, dark("shadow"))
+        d.poly([(8, 25), (27, 25), (30 + sway, 38), (5 - sway, 38)], cape)   # the cape covers the back; the boots show below
+        d.line(17.5, 26, 17.5 + sway, 38, dark("purple"))
+        d.line(11, 26, 9 - sway, 38, dark("purple"))
+        d.line(24, 26, 26 + sway, 38, dark("purple"))
+        d.rect(8, 24, 27, 25, BASE["gold"])
+    else:
+        d.ell(4, 5 + bob, 11, 10 + bob, BASE["iron"])
+        d.ell(6, 6 + bob, 9, 9 + bob, rgb("ff8c5a"))
+        d.rect(7, 15 + bob, 10, 18 + bob, eye)
+        d.rect(8, 16 + bob, 8, 16 + bob, rgb("ffffff"))
+        d.line(6, 22.5 + bob, 10, 22.5 + bob, INK)
+        d.rect(13, 31, 23, 32, BASE["gold"])
+        d.rect(10, 33, 14, 34, BASE["gold"])
+        swing = (0, 1, -1)[frame]
+        d.rect(15 + swing, 28, 18 + swing, 35, armour)
+        d.rect(15 + swing, 35, 18 + swing, 36, BASE["pale"])
+        d.line(14.5 + swing, 28, 14.5 + swing, 36, INK)
+    return p.finish()
+
+
 # ---------------------------------------------------------------- the two that pose as furniture
 def haunted_armour(direction="front", frame=0, k=1.3):
     """A suit of armour on a plinth. It stands still as a statue, so one picture serves every direction."""
@@ -384,6 +473,7 @@ ENEMIES = [
     ("night_mother", "Night Mother", bat, 2.0, "mother", "boss"),
     ("golem", "Golem", golem, 2.0, "boss", "boss"),
     ("ember_skull", "Ember Skull", skull_fire, 2.5, "fire", "boss"),
+    ("floor_master", "The Floor Master", floor_master, 1.5, None, "boss"),
 ]
 
 

@@ -4,3 +4,4 @@
 
 # exported builds
 /build/
+__pycache__/
