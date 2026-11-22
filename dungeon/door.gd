@@ -6,6 +6,9 @@ extends Node2D
 
 enum Mode { WALL, OPEN, LOCKED }
 
+const IN_FRONT := 11                   # above the front walls (z 10)
+const BEHIND_ACTORS := -4              # above the rugs (z -5), below everyone (z 0)
+
 ## Which side this door is on: 1 north, 2 east, 4 south, 8 west.
 @export var bit := 1
 ## The hole in the wall, in room pixels.
@@ -20,7 +23,10 @@ var _blocker: CollisionShape2D
 
 
 func _ready() -> void:
-	z_index = 11                       # the bars draw above the front wall layer
+	# The bars of the east, west and south doors are in the wall that is drawn
+	# in front of everyone, so they go above it. The north door is in the back
+	# wall: whoever stands in front of it must be drawn over its bars.
+	z_index = BEHIND_ACTORS if bit == DungeonGenerator.NORTH else IN_FRONT
 
 	_patch = Sprite2D.new()            # the strip of floor, just above the background
 	_patch.centered = false

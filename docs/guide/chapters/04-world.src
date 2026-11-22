@@ -60,6 +60,10 @@ Room        [Node2D]        room.gd; y-sort on
   <li><b>Locked:</b> the strip shows, the blocker is on, and iron bars are drawn in code.</li>
 </ul>
 :::src dungeon/door.gd#set_mode,_draw
+:::src dungeon/door.gd#_ready
+:::note
+<p>Which layer the bars are drawn on depends on the wall they are in. The east, west and south doors are in the walls that are drawn in front of everyone (`FrontWalls`, z 10), so their bars go above that (`IN_FRONT`, 11). The north door is in the back wall: a player standing just inside it must be drawn over its bars, so they go just above the rugs and below everyone (`BEHIND_ACTORS`, -4). For a long time all four used 11, and a player who walked in through the north door had the bars drawn across their head when the doors locked.</p>
+:::
 <p>`var mode := Mode.WALL: set = set_mode` is a property with a setter: assigning `door.mode = Door.Mode.LOCKED` runs `set_mode`, which updates the visuals. `_draw()` is called by Godot when the node needs painting; `queue_redraw()` asks for that.</p>
 
 <h2>Locking the player in</h2>

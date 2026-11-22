@@ -1663,6 +1663,9 @@ extends Node2D
 
 enum Mode { WALL, OPEN, LOCKED }
 
+const IN_FRONT := 11                   # above the front walls (z 10)
+const BEHIND_ACTORS := -4              # above the rugs (z -5), below everyone (z 0)
+
 ## Which side this door is on: 1 north, 2 east, 4 south, 8 west.
 @export var bit := 1
 ## The hole in the wall, in room pixels.
@@ -1700,6 +1703,31 @@ func _draw() -&gt; void:
 	else:
 		for y in range(int(gap.position.y) + 3, int(gap.end.y) - 1, 6):
 			draw_rect(Rect2(gap.position.x, y, gap.size.x, 2), bar_color)</code></pre></figure>
+<figure class="code"><figcaption><span>dungeon/door.gd  ·  _ready()</span><button class="copy" type="button">Copy</button></figcaption><pre><code class="language-gdscript">func _ready() -&gt; void:
+	# The bars of the east, west and south doors are in the wall that is drawn
+	# in front of everyone, so they go above it. The north door is in the back
+	# wall: whoever stands in front of it must be drawn over its bars.
+	z_index = BEHIND_ACTORS if bit == DungeonGenerator.NORTH else IN_FRONT
+
+	_patch = Sprite2D.new()            # the strip of floor, just above the background
+	_patch.centered = false
+	_patch.position = gap.position
+	_patch.region_enabled = true
+	_patch.region_rect = floor_from
+	_patch.z_as_relative = false
+	_patch.z_index = -9
+	add_child(_patch)
+
+	var body := StaticBody2D.new()     # closes the hole when the door is wall or locked
+	_blocker = CollisionShape2D.new()
+	var shape := RectangleShape2D.new()
+	shape.size = gap.size
+	_blocker.shape = shape
+	_blocker.position = gap.get_center()
+	body.add_child(_blocker)
+	add_child(body)
+	set_mode(mode)</code></pre></figure>
+<aside class="lens note"><b>Note</b><p>Which layer the bars are drawn on depends on the wall they are in. The east, west and south doors are in the walls that are drawn in front of everyone (<code>FrontWalls</code>, z 10), so their bars go above that (<code>IN_FRONT</code>, 11). The north door is in the back wall: a player standing just inside it must be drawn over its bars, so they go just above the rugs and below everyone (<code>BEHIND_ACTORS</code>, -4). For a long time all four used 11, and a player who walked in through the north door had the bars drawn across their head when the doors locked.</p></aside>
 <p><code>var mode := Mode.WALL: set = set_mode</code> is a property with a setter: assigning <code>door.mode = Door.Mode.LOCKED</code> runs <code>set_mode</code>, which updates the visuals. <code>_draw()</code> is called by Godot when the node needs painting; <code>queue_redraw()</code> asks for that.</p>
 
 <h2 id="rooms--locking-the-player-in">Locking the player in</h2>

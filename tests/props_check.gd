@@ -114,6 +114,14 @@ func _rooms() -> void:
 	_check("no trap lies just inside a door", spikes_near_doors == 0, "%d" % spikes_near_doors)
 	_check("no extra closes the way to a door", cut_off == 0 and doors_checked > 100, "%d of %d doors cut off" % [cut_off, doors_checked])
 	_check("the same seed places the same extras", same_again)
+	var doors_ok := true
+	for cell: Vector2i in game.dungeon.rooms:
+		for d: Door in (game.dungeon.rooms[cell] as Room).doors.get_children():
+			var wanted := Door.BEHIND_ACTORS if d.bit == DungeonGenerator.NORTH else Door.IN_FRONT
+			if d.z_index != wanted:
+				doors_ok = false
+	_check("the bars of a north door are drawn behind whoever stands in front of them; the others in front, with their wall",
+		doors_ok and Door.BEHIND_ACTORS > -5 and Door.BEHIND_ACTORS < 0 and Door.IN_FRONT > 10)
 	game.queue_free()
 	await _frames(3)
 
