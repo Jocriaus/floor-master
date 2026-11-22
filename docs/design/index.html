@@ -38,7 +38,7 @@
 <main>
   <p class="back"><a href="../index.html">← Docs library</a></p>
   <h1>Floor Master Art Style</h1>
-  <p class="lede">The rules every new picture follows, and the sheets each stage of the redraw was shown and approved on. The game keeps the original art as the Classic style; Settings switches between the two.</p>
+  <p class="lede">The rules every new picture follows, and the sheets each stage of the redraw was shown and approved on. All three stages are in the game. The original art is kept as the Classic style; Settings switches between the two.</p>
 
   <h2>The rules</h2>
   <p>Based on the hero's sprite.</p>
@@ -60,7 +60,7 @@
       <tr><td>Proposal</td><td>The rules, the palette, a sample room</td><td>Approved</td></tr>
       <tr><td>1</td><td>Enemies and bosses</td><td>In the game</td></tr>
       <tr><td>2</td><td>Props, the Floor Master, a broken table, two props for each lower section</td><td>In the game</td></tr>
-      <tr><td>3</td><td>Room floors and walls</td><td>Drawn, waiting for approval</td></tr>
+      <tr><td>3</td><td>Room floors and walls</td><td>In the game</td></tr>
     </tbody>
   </table>
 
@@ -85,15 +85,16 @@
   <h2>Stage 3: room floors and walls</h2>
   <figure>
     <a href="style_rooms.png"><img src="style_rooms.png" alt="The same room today and with the new floor and walls, the three floor patterns, and every section's recolour."></a>
-    <figcaption>The same room today and with the new floor and walls, with the torchlight, the three floor patterns, and the ten sections' recolours. Shown in real rooms by <code>tests/room_preview_shot.tscn</code>; drawn by <code>tools/style/make_rooms.py</code>.</figcaption>
+    <figcaption>The same room today and with the new floor and walls, with the torchlight, the three floor patterns, and the ten sections' recolours. Pictures from <code>tests/room_preview_shot.tscn</code>; the rooms are drawn by <code>tools/style/make_rooms.py</code> and the sheet put together by <code>make_rooms_sheet.py</code>.</figcaption>
   </figure>
 
   <h2>Where it lives</h2>
   <table>
     <tbody>
-      <tr><td><code>autoload/art_style.gd</code></td><td>Which picture is shown in which style; builds the creatures' animations; places a new prop picture where the old one stood</td></tr>
+      <tr><td><code>autoload/art_style.gd</code></td><td>Which picture is shown in which style; builds the creatures' animations; places a new prop picture where the old one stood; the rooms' pictures</td></tr>
       <tr><td><code>assets/enemies_new/</code></td><td>Creatures: four directions, three walking frames each</td></tr>
       <tr><td><code>assets/props_new/</code></td><td>The new picture of each classic prop</td></tr>
+      <tr><td><code>assets/rooms_new/</code></td><td>The three room pictures and the walls in front, the same layout as the classic ones</td></tr>
       <tr><td><code>assets/props/</code></td><td>The props that exist only in the new style (and the classic ones)</td></tr>
       <tr><td><code>art/enemies_new/</code></td><td>The creature sheets as Aseprite files, to edit by hand</td></tr>
       <tr><td><code>tests/art_check.gd</code></td><td>The checks: every picture there, nothing about a fight changes with the style, the switch works mid-fight</td></tr>
