@@ -16,6 +16,8 @@ const KNOCKBACK_DECAY := 700.0     # px/s of shove lost per second
 const HIT_KNOCKBACK := 150.0       # shove passed along with an attack (the player ignores it for now)
 const PERSONAL_SPACE := 16.0       # enemies closer than this push each other apart
 const WAYPOINT_REACHED := 6.0
+const STUCK_AFTER := 0.3           # seconds of hardly moving before a walker tries another way
+const SIDESTEP_TIME := 0.35        # how long it then walks around the obstacle
 const WINDUP_COLOR := Color(1.0, 0.35, 0.3)
 # an elite is a bigger, golden, much tougher copy of a normal enemy
 const ELITE_TINT := Color(1.0, 0.86, 0.35)
@@ -42,6 +44,10 @@ var _cooldown := 0.0
 var _repath_in := 0.0
 var _path := PackedVector2Array()
 var _path_index := 0
+var _last_position := Vector2.ZERO
+var _stuck_time := 0.0
+var _sidestep_time := 0.0
+var _sidestep_side := 1.0
 var _knock := Vector2.ZERO
 var _weave_time := 0.0
 var _in_reach: Hurtbox             # the target hurtbox while it is inside the attack area
@@ -191,12 +197,37 @@ func _chase_direction(delta: float) -> Vector2:
 			_weave_time += delta
 			return (straight + straight.orthogonal() * sin(_weave_time * 5.0) * stats.weave).normalized()
 		return straight
+	var wanted := _path_direction(delta, goal)
+	# pressed against a corner or another enemy: turn aside for a moment,
+	# the other way each time, then search for a route again
+	if global_position.distance_to(_last_position) < move_speed() * delta * 0.3:
+		_stuck_time += delta
+	else:
+		_stuck_time = 0.0
+	_last_position = global_position
+	if _stuck_time >= STUCK_AFTER:
+		_stuck_time = 0.0
+		_sidestep_time = SIDESTEP_TIME
+		_sidestep_side = -_sidestep_side
+		_repath_in = SIDESTEP_TIME
+	if _sidestep_time > 0.0:
+		_sidestep_time -= delta
+		return wanted.rotated(_sidestep_side * PI * 0.45)
+	return wanted
+
+
+## Unit vector along the route around the furniture.
+func _path_direction(delta: float, goal: Vector2) -> Vector2:
 	_repath_in -= delta
 	if _repath_in <= 0.0:
 		_repath_in = REPATH_TIME
 		_path = room.find_path(global_position, goal)
 		_path_index = 1                     # point 0 is the middle of the cell we already stand in
 	while _path_index < _path.size() - 1 and global_position.distance_to(_path[_path_index]) < WAYPOINT_REACHED:
+		_path_index += 1
+	# skip ahead while the waypoint after this one is nearer than this one: the
+	# walker was knocked forward along its route and need not go back
+	while _path_index < _path.size() - 2 and global_position.distance_squared_to(_path[_path_index + 1]) 			< _path[_path_index].distance_squared_to(_path[_path_index + 1]):
 		_path_index += 1
 	# no route, or the last stretch: the final waypoint is a cell centre, the target itself is better
 	if _path_index >= _path.size() - 1:

@@ -1,6 +1,7 @@
 class_name TreasureChest
 extends Prop
-## The chest in a treasure room. Slash it once and the loot jumps out.
+## A chest. Slash it once and the loot jumps out. The numbers below are the
+## treasure room's; the chests that furnish other rooms get smaller ones.
 
 signal opened(chest: TreasureChest)
 
@@ -10,6 +11,7 @@ const OPENED_TINT := Color(0.45, 0.45, 0.5)
 @export var coins_max := 14
 ## How many separate coin pickups the coins are split into.
 @export var coin_piles := 4
+@export_range(0.0, 1.0) var health_potion_chance := 1.0
 @export_range(0.0, 1.0) var mana_potion_chance := 0.5
 
 var is_open := false

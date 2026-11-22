@@ -5,8 +5,9 @@
 
 [node name="Candle" type="Node2D" unique_id=1358192817]
 script = ExtResource("1_p8pim")
-base_offset = 16.0
+base_offset = 10.0
+tabletop = true
 
 [node name="Candle" type="Sprite2D" parent="." unique_id=385768263]
-position = Vector2(0, -16)
+position = Vector2(0, -10)
 texture = ExtResource("2_3ss2r")

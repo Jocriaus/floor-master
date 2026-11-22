@@ -6,6 +6,8 @@
 [node name="WineGlass" type="Node2D" unique_id=1295233815]
 script = ExtResource("1_g8ime")
 base_offset = 12.0
+on_floor = true
+tabletop = true
 
 [node name="WineGlass" type="Sprite2D" parent="." unique_id=52171900]
 position = Vector2(0, -12)

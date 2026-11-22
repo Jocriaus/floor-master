@@ -8,6 +8,9 @@ extends Node2D
 @export var base_offset := 0.0
 ## Rugs lie on the floor: drawn under everything instead of being Y-sorted.
 @export var on_floor := false
+## Glasses, plates and candles: when a table is under one it stands on the
+## table and is drawn as part of it; otherwise it is on the floor like any prop.
+@export var tabletop := false
 ## Solid props block movement and enemy pathfinding.
 @export var solid := false
 

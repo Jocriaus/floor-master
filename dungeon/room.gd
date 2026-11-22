@@ -127,7 +127,9 @@ func _add_stairs() -> void:
 ## The route from one point to another around walls and solid props, as global
 ## positions. Empty if there is none; callers then head straight for the target.
 func find_path(from_global: Vector2, to_global: Vector2) -> PackedVector2Array:
-	var points := astar.get_point_path(to_grid(from_global), to_grid(to_global))
+	# someone brushing against a table stands in a cell the grid calls solid, and
+	# a search from or to a solid cell finds nothing: use the nearest free cells
+	var points := astar.get_point_path(_free_cell(to_grid(from_global)), _free_cell(to_grid(to_global)))
 	for i in points.size():
 		points[i] += global_position
 	return points
@@ -228,7 +230,8 @@ func _on_chest_opened(chest: TreasureChest) -> void:
 		var share := coins / chest.coin_piles if i < chest.coin_piles - 1 else coins - (coins / chest.coin_piles) * (chest.coin_piles - 1)
 		var angle := lerpf(0.15 * PI, 0.85 * PI, float(i) / maxf(chest.coin_piles - 1, 1))
 		_add_pickup.call_deferred(COIN, chest.position + Vector2.from_angle(angle) * 26.0, share)
-	_add_pickup.call_deferred(HEALTH_POTION, chest.position + Vector2(-34, 4), 1)
+	if rng.randf() < chest.health_potion_chance:
+		_add_pickup.call_deferred(HEALTH_POTION, chest.position + Vector2(-34, 4), 1)
 	if rng.randf() < chest.mana_potion_chance:
 		_add_pickup.call_deferred(MANA_POTION, chest.position + Vector2(34, 4), 1)
 
@@ -312,15 +315,28 @@ func _pick_spawn_points(count: int, player_pos: Vector2) -> Array[SpawnPoint]:
 ## The middle of the nearest path-grid cell that is not wall or furniture.
 func _free_spot(local_pos: Vector2) -> Vector2:
 	var start := Vector2i((local_pos / CELL).floor()).clamp(Vector2i.ZERO, GRID - Vector2i.ONE)
-	if not astar.is_point_solid(start):
+	var free := _free_cell(start)
+	if free == start:
 		return local_pos
+	return (Vector2(free) + Vector2(0.5, 0.5)) * CELL
+
+
+## The given path-grid cell, or the closest one that is not wall or furniture.
+func _free_cell(start: Vector2i) -> Vector2i:
+	if not astar.is_point_solid(start):
+		return start
 	for radius in range(1, 6):
+		var best := start
+		var best_distance := INF
 		for x in range(start.x - radius, start.x + radius + 1):
 			for y in range(start.y - radius, start.y + radius + 1):
 				var cell_pos := Vector2i(x, y)
-				if astar.is_in_boundsv(cell_pos) and not astar.is_point_solid(cell_pos):
-					return (Vector2(cell_pos) + Vector2(0.5, 0.5)) * CELL
-	return local_pos
+				if astar.is_in_boundsv(cell_pos) and not astar.is_point_solid(cell_pos) 						and Vector2(cell_pos - start).length_squared() < best_distance:
+					best = cell_pos
+					best_distance = Vector2(cell_pos - start).length_squared()
+		if best != start:
+			return best
+	return start
 
 
 func _on_enemy_died(enemy: Enemy) -> void:
@@ -405,6 +421,7 @@ func _add_front_piece(region: Rect2) -> Sprite2D:
 ## options, and keeps the enemy spawn points for when the player walks in.
 func _fill_from_template() -> void:
 	var layout := template.instantiate()
+	var small_things: Array[Prop] = []   # placed last, once every table is in
 	for point: SpawnPoint in layout.get_children():
 		if point.kind == SpawnPoint.Kind.ENEMY:
 			layout.remove_child(point)
@@ -416,7 +433,11 @@ func _fill_from_template() -> void:
 		# a plain chest as furniture beside the real one (or the goods) only confuses
 		if (data["type"] == "treasure" or data["type"] == "shop") and scene.resource_path.ends_with("props/chest.tscn"):
 			continue
-		var prop: Prop = scene.instantiate()
+		# a chest as furniture is a small treasure chest
+		var is_chest := scene.resource_path.ends_with("props/chest.tscn")
+		var prop: Prop = (TREASURE_CHEST if is_chest else scene).instantiate()
+		if is_chest:
+			_make_small(prop as TreasureChest)
 		prop.position = point.position + Vector2(0.0, prop.base_offset)
 		# furniture must never seal a door, and a boss needs an open arena:
 		# it is too wide for the gaps the path grid finds between columns
@@ -428,12 +449,43 @@ func _fill_from_template() -> void:
 			continue
 		if prop is Breakable:
 			(prop as Breakable).broken.connect(_on_prop_broken)
-		if prop.on_floor:
+		if prop.tabletop:
+			small_things.append(prop)
+		elif prop.on_floor:
 			_keep_off_the_wall(prop)
 			floor_layer.add_child(prop)
 		else:
 			sorted.add_child(prop)
+	for thing in small_things:
+		_put_down(thing)
 	layout.queue_free()
+
+
+## A glass, plate or candle. On a table it becomes the table's child, so it is
+## drawn right after the table and the two sort against actors as one object.
+## With no table under it, it lies on the floor (a candle stands there).
+func _put_down(thing: Prop) -> void:
+	var centre := thing.position - Vector2(0.0, thing.base_offset)
+	for child in sorted.get_children():
+		var table := child as Prop
+		if table and table.solid and _solid_rect(table).grow(6.0).has_point(centre):
+			thing.position -= table.position
+			table.add_child(thing)
+			return
+	if thing.on_floor:
+		floor_layer.add_child(thing)       # after the rugs, so on top of them
+	else:
+		sorted.add_child(thing)
+
+
+## The chests that furnish ordinary rooms hold pocket money, not a treasure.
+func _make_small(chest: TreasureChest) -> void:
+	chest.coins_min = 1
+	chest.coins_max = 3
+	chest.coin_piles = 1
+	chest.health_potion_chance = 0.1
+	chest.mana_potion_chance = 0.1
+	chest.opened.connect(_on_chest_opened)
 
 
 ## One Unity layout places a tall rug so that it runs up over the top wall.

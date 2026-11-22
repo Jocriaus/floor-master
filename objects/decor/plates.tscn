@@ -6,6 +6,8 @@
 [node name="Plates" type="Node2D" unique_id=645085514]
 script = ExtResource("1_x6c3q")
 base_offset = 12.0
+on_floor = true
+tabletop = true
 
 [node name="Plates" type="Sprite2D" parent="." unique_id=88902318]
 position = Vector2(0, -12)

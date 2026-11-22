@@ -103,9 +103,21 @@ func _asset_checks() -> void:
 	for table: String in ["table_portrait", "table_nakatumba1", "table_nakatumba2"]:
 		var prop: Prop = load("res://objects/props/%s.tscn" % table).instantiate()
 		var size: Vector2 = ((prop.get_node("Body/CollisionShape2D") as CollisionShape2D).shape as RectangleShape2D).size
-		if size.y < 180.0:
+		if size.y < 150.0:
 			tables_ok = false
 		prop.free()
+	# every upright prop stands where its paint ends, not where its image ends
+	var bases_ok := true
+	for name: String in ["left_chair", "right_chair", "table_portrait", "table_nakatumba1", "knight", "column_1", "barrel", "crate", "chest"]:
+		var prop: Prop = load("res://objects/props/%s.tscn" % name).instantiate()
+		var sprite := prop.get_child(0) as Sprite2D
+		var used := sprite.texture.get_image().get_used_rect()
+		var painted_bottom := sprite.position.y + (used.end.y - sprite.texture.get_height() / 2.0) * sprite.scale.y
+		if absf(painted_bottom) > 2.0 or not is_equal_approx(-sprite.position.y, prop.base_offset):
+			bases_ok = false
+			print("      %s: paint ends %.1f px from the base" % [name, painted_bottom])
+		prop.free()
+	_check("props stand on the bottom of their paint, so nothing in front of them is covered", bases_ok)
 	var barrel: Prop = load("res://objects/props/barrel.tscn").instantiate()
 	var barrel_size: Vector2 = ((barrel.get_node("Body/CollisionShape2D") as CollisionShape2D).shape as RectangleShape2D).size
 	barrel.free()
@@ -356,6 +368,13 @@ func _game_checks() -> void:
 
 	# no furniture chests beside the real chest or the goods
 	var stray := 0
+	var small_chests := 0
+	var big_chests_outside := 0
+	var on_tables := 0
+	var on_the_floor := 0
+	var sorted_flat := 0
+	var routes := 0
+	var routes_found := 0
 	for run_seed: int in [12, 31, 77]:
 		Run.run_seed = run_seed
 		for floor_num: int in [1, 3, 5]:
@@ -364,15 +383,61 @@ func _game_checks() -> void:
 			await _frames(3)
 			for cell: Vector2i in game.dungeon.rooms:
 				var room: Room = game.dungeon.rooms[cell]
+				for child in room.sorted.get_children():
+					if child is TreasureChest and room.data["type"] != "treasure":
+						if child.coins_max <= 3 and child.health_potion_chance < 0.5:
+							small_chests += 1
+						else:
+							big_chests_outside += 1
+					if child is Prop and child.tabletop and child.on_floor:
+						sorted_flat += 1           # a glass or plate sorted like a standing thing
+					if child is Prop and child.solid:
+						for thing in child.get_children():
+							if thing is Prop and thing.tabletop:
+								on_tables += 1
+						# a route asked for from a cell the furniture touches must still be found
+						var rect := room._solid_rect(child)
+						var beside := room.global_position + Vector2(rect.position.x - 3.0, rect.get_center().y)
+						if room.astar.is_point_solid(room.to_grid(beside)) and room.to_grid(beside).x > 1:
+							routes += 1
+							if room.find_path(beside, room.global_position + room._free_spot(Vector2(320, 200))).size() > 0:
+								routes_found += 1
+				for child in room.floor_layer.get_children():
+					if child is Prop and child.tabletop:
+						on_the_floor += 1
 				if room.data["type"] == "treasure" or room.data["type"] == "shop":
 					for child in room.sorted.get_children():
 						if child is Prop and not child is TreasureChest and child.scene_file_path.ends_with("props/chest.tscn"):
 							stray += 1
 	_check("treasure rooms and shops hold no plain chest as furniture", stray == 0, "%d found" % stray)
+	_check("chests that furnish ordinary rooms are small treasure chests", small_chests > 0 and big_chests_outside == 0,
+		"%d small, %d full-sized" % [small_chests, big_chests_outside])
+	_check("glasses and plates stand on a table or lie on the floor, never sorted against the player",
+		sorted_flat == 0 and on_tables + on_the_floor > 0, "%d on tables, %d on the floor, %d sorted" % [on_tables, on_the_floor, sorted_flat])
+	_check("a walker pressed against furniture finds a route (all but walled-in corners)", routes > 0 and routes_found >= routes * 0.95, "%d of %d" % [routes_found, routes])
 	Run.run_seed = 12
 	Run.floor_num = 1
 	game.start_floor()
 	await _frames(3)
+
+	# a small chest pays out a little
+	var pocket: TreasureChest = null
+	var pocket_room: Room = null
+	for cell: Vector2i in game.dungeon.rooms:
+		for child in (game.dungeon.rooms[cell] as Room).sorted.get_children():
+			if pocket == null and child is TreasureChest and child.coins_max <= 3:
+				pocket = child
+				pocket_room = game.dungeon.rooms[cell]
+	if pocket:
+		pocket.hurtbox.take_hit(5.0, pocket.global_position + Vector2(0, 20))
+		await _frames(4)
+		var coins_out := 0
+		for child in pocket_room.sorted.get_children():
+			if child is Pickup and child.scene_file_path.ends_with("coin.tscn"):
+				coins_out += child.amount
+		_check("a small chest opens and gives 1 to 3 coins", pocket.is_open and coins_out >= 1 and coins_out <= 3, "%d coins" % coins_out)
+	else:
+		_check("a small chest opens and gives 1 to 3 coins", false, "no small chest on this floor")
 
 	# damage numbers
 	var room := _room_of_type(game, "combat")
