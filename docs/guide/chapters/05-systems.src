@@ -41,8 +41,8 @@ Run    ──emit──▶ Events.xp_changed ─────────▶ HUD
 <p>A pickup is an `Area2D` that looks at the player's layer. It hops out of the dead enemy with a tween and only becomes collectable when it lands. Coins, health potions and mana potions are the same scene with a different `kind` and image.</p>
 
 <h2>The power slash and mana</h2>
-:::src actors/player/player.gd#_power_slash,drink_health_potion,drink_mana_potion
-<p>Mana, the power slash and potions did not exist in the Unity prototype, which only had their art. The numbers (50 mana, 20 per power slash, 2 regained per second) are in `player_stats.tres`.</p>
+:::src actors/player/player.gd#drink_health_potion,drink_mana_potion
+<p>Mana, the power slash and potions did not exist in the Unity prototype, which only had their art. The hero has 50 mana and regains 2 per second (`player_stats.tres`); what a mana attack costs and does is in the spell table, described next.</p>
 
 <h2>Spells: the mana attack can be changed</h2>
 :::src items/spells.gd

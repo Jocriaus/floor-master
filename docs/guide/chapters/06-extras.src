@@ -123,7 +123,7 @@
 :::src autoload/run.gd#daily_seed
 <p>The seed is a hash of today's date in UTC, so everyone playing on the same day gets the same dungeon. The best result of the day is kept locally (`Save._record_daily`): a win beats any loss, a faster win beats a slower one, and among losses the deeper floor counts. There is no online leaderboard; that would need a server.</p>
 :::try
-<p>Add a relic. In `items/relics.gd` add a row `&"giant_strength": {"title": "Giant Strength", "text": "The power slash reaches further", "color": Color(0.9, 0.6, 0.3), "mul": {"power_radius": 1.5}}`. Then in `player.gd`, where `_power_slash` uses `stats.power_radius`, multiply it by `Run.mod(&"power_radius")`. Give it to yourself with `Run.add_relic(&"giant_strength")` from any `_ready`.</p>
+<p>Add a relic. In `items/relics.gd` add a row `&"giant_strength": {"title": "Giant Strength", "text": "The power slash reaches further", "color": Color(0.9, 0.6, 0.3), "mul": {"power_radius": 1.5}}`. Then in `player.gd`, in `_cast()`, where a ring spell sets its radius from `_spell["radius"]`, multiply it by `Run.mod(&"power_radius")`, for the hit shape and for `power_ring.play()`. Pick it up in a basement and every ring spell reaches half as far again.</p>
 :::
 
 @@chapter art-feel | Build the game | Art and game feel

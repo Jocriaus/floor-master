@@ -199,6 +199,8 @@ figure.shot.editor .row img { min-width: 0; flex: 0 1 auto; }
     <tr><td>Gear found during a run, unlocked by what you have achieved, shown on the hero</td><td>A data table, records in a <code>ConfigFile</code>, three layered <code>AnimatedSprite2D</code>, a shader uniform per layer</td><td><a href="#mechanics">Extra mechanics</a></td></tr>
     <tr><td>Extra obstacles and spike traps placed by the room itself</td><td>A second <code>RandomNumberGenerator</code>, <code>AStarGrid2D</code> as a map of free floor, <code>Area2D</code></td><td><a href="#mechanics">Extra mechanics</a></td></tr>
     <tr><td>Fifty floors in ten sections, each with its own look and music</td><td>A canvas item shader (gradient map), one shared <code>ShaderMaterial</code> per section, a data table</td><td><a href="#bosses">Bosses and floors</a></td></tr>
+    <tr><td>Bosses that learn a move each time they return, and a last boss that reads repeated habits</td><td>Exported lists as data, a sliding window of the player's last answers</td><td><a href="#bosses">Bosses and floors</a></td></tr>
+    <tr><td>Eleven mana attacks, one known at a time</td><td>A data table with a <code>kind</code> per row, one projectile scene for both sides, node groups</td><td><a href="#hud">HUD, items and shops</a></td></tr>
     <tr><td>A final boss, and endless floors below him</td><td>Inheritance from the boss base script, a seeded pick, recording a run twice without counting it twice</td><td><a href="#bosses">Bosses and floors</a></td></tr>
     <tr><td>A score and a history of every run</td><td><code>ConfigFile</code>, <code>ItemList</code>, a screen built in code</td><td><a href="#menus">Menus and saving</a></td></tr>
     <tr><td>Continue a run after closing the game</td><td><code>ConfigFile</code>, plain-data snapshots, validation on load</td><td><a href="#menus">Menus and saving</a></td></tr>
@@ -215,7 +217,7 @@ autoload/              Events, Run, Save, Sfx, Music: the five globals
 actors/                health, hurtbox, hitbox, status; player/; enemies/ (10 enemies, 5 bosses)
 dungeon/               generator, builder, room, door, spawn points, enemy pools, room templates
 objects/               props, pickups, chest, shop item, stairs, relic, fire patch
-items/                 relics.gd, weapons.gd and gear.gd: the three data tables
+items/                 relics.gd, weapons.gd, gear.gd and spells.gd: the four data tables
 ui/                    HUD, minimap, title, hero page, pause, settings, result screen, theme
 assets/                images, fonts
 audio/                 sound effects and music
@@ -1024,6 +1026,7 @@ signal hatch_taken(target: Vector2)
 signal damage_dealt(at: Vector2, amount: float, to_player: bool)
 signal shake(strength: float)
 signal weapon_changed(id: StringName)
+signal spell_changed(id: StringName)
 signal gear_gained(id: StringName)
 signal gear_changed
 signal inventory_changed(coins: int, health_potions: int, mana_potions: int)</code></pre></figure>
@@ -1086,8 +1089,8 @@ signal inventory_changed(coins: int, health_potions: int, mana_potions: int)</co
 	move_and_slide()
 
 	if _cooldown == 0.0:
-		if Input.is_action_pressed("power_slash") and mana &gt;= stats.power_mana_cost:
-			_power_slash()
+		if Input.is_action_pressed("power_slash") and mana &gt;= float(_spell["cost"]) and _worth_casting():
+			_cast()
 		elif Input.is_action_pressed("slash"):
 			_slash()
 	if Input.is_action_just_pressed("use_health_potion"):
@@ -2699,6 +2702,10 @@ Run    ──emit──▶ Events.xp_changed ─────────▶ HUD<
 	Events.gear_gained.connect(func(id: StringName) -&gt; void:
 		show_toast("%s\n%s" % [Gear.title(id), Gear.text(id)]))
 	Events.weapon_changed.connect(_on_weapon_changed)
+	Events.spell_changed.connect(func(id: StringName) -&gt; void:
+		if id != Spells.STARTING or _spell_shown != Spells.STARTING:      # not at the start of a run
+			show_toast("%s\n%s\n%d mana" % [Spells.title(id), Spells.text(id), int(Spells.ALL[id]["cost"])])
+		_spell_shown = id)
 	Events.levelled_up.connect(func(level: int) -&gt; void: show_toast("Level %d\nHealth and mana restored" % level))
 	weapon_icon.texture = Weapons.ALL[Run.weapon]["icon"]
 	vignette.material.set_shader_parameter(&amp;"strength", 0.0)
@@ -2775,6 +2782,7 @@ func _on_inventory_changed(coins: int, health_potions: int, mana_potions: int) -
 		gear_worn[slot] = Save.outfit[slot]
 	Events.gear_changed.emit()
 	set_weapon(Weapons.STARTING)
+	set_spell(Spells.STARTING)
 	Events.relics_changed.emit()
 	Events.xp_changed.emit(xp, xp_needed(), level)
 	Events.inventory_changed.emit(coins, health_potions, mana_potions)
@@ -2869,21 +2877,7 @@ func _on_body_entered(body: Node2D) -&gt; void:
 <p>A pickup is an <code>Area2D</code> that looks at the player's layer. It hops out of the dead enemy with a tween and only becomes collectable when it lands. Coins, health potions and mana potions are the same scene with a different <code>kind</code> and image.</p>
 
 <h2 id="hud--the-power-slash-and-mana">The power slash and mana</h2>
-<figure class="code"><figcaption><span>actors/player/player.gd  ·  _power_slash(), drink_health_potion(), drink_mana_potion()</span><button class="copy" type="button">Copy</button></figcaption><pre><code class="language-gdscript">func _power_slash() -&gt; void:
-	_cooldown = stats.power_cooldown
-	_slashing = true
-	mana -= stats.power_mana_cost
-	_announce_mana()
-	power_hitbox.damage = stats.slash_damage * Run.level * _damage_mod * stats.power_damage_multiplier
-	sprite.play("slash_idle")
-	sprite.frame = 0
-	power_ring.play(stats.power_radius)
-	Events.shake.emit(2.0)
-	Sfx.play(&amp;"power_slash")
-	_swing(power_shape)
-
-
-## Returns true if a potion was drunk. Nothing is wasted at full health.
+<figure class="code"><figcaption><span>actors/player/player.gd  ·  drink_health_potion(), drink_mana_potion()</span><button class="copy" type="button">Copy</button></figcaption><pre><code class="language-gdscript">## Returns true if a potion was drunk. Nothing is wasted at full health.
 func drink_health_potion() -&gt; bool:
 	if _dead or health.hp &gt;= health.max_hp or not Run.take_potion(Pickup.Kind.HEALTH_POTION):
 		return false
@@ -2903,7 +2897,164 @@ func drink_mana_potion() -&gt; bool:
 	_announce_mana()
 	_flash_once(MANA_COLOR, 0.8, 0.3)
 	return true</code></pre></figure>
-<p>Mana, the power slash and potions did not exist in the Unity prototype, which only had their art. The numbers (50 mana, 20 per power slash, 2 regained per second) are in <code>player_stats.tres</code>.</p>
+<p>Mana, the power slash and potions did not exist in the Unity prototype, which only had their art. The hero has 50 mana and regains 2 per second (<code>player_stats.tres</code>); what a mana attack costs and does is in the spell table, described next.</p>
+
+<h2 id="hud--spells-the-mana-attack-can-be-changed">Spells: the mana attack can be changed</h2>
+<figure class="code"><figcaption><span>items/spells.gd</span><button class="copy" type="button">Copy</button></figcaption><pre><code class="language-gdscript">class_name Spells
+## The mana attacks. The hero knows one at a time; it is cast with the power
+## slash button and paid for in mana. Every run starts with the Power Slash,
+## and every shop sells one of the ten others, which replaces it for the rest
+## of the run.
+##
+## "kind" says how the spell works:
+##   ring   a burst round the hero that hits everything inside "radius"
+##   bolt   "count" shots the way the hero faces, fanned over "arc" degrees
+##   storm  "count" shots in every direction
+##   seek   "count" shots, each at one of the nearest enemies
+##   mend   no attack: heals "heal" of the hero's maximum health
+## "damage" multiplies the hero's slash damage (per shot, for shots). "burn"
+## and "slow" are seconds of that effect on whatever is hit. "knockback"
+## multiplies how far a ring throws enemies. "look" is how shots are drawn
+## (0 bone, 1 fire, 2 blade). "color" is the colour of the scroll in the shop,
+## drawn by tools/aseprite/make_spells.lua, which reads this file: keep one
+## spell per line pair in this layout.
+
+const STARTING: StringName = &amp;"power_slash"
+
+const ALL := {
+	&amp;"power_slash": {"title": "Power Slash", "kind": "ring", "color": "e8b848", "price": 0, "cost": 20.0, "cooldown": 0.9,
+		"text": "A heavy burst all round you", "damage": 2.5, "radius": 42.0},
+	&amp;"fire_bolt": {"title": "Fire Bolt", "kind": "bolt", "color": "f08228", "price": 24, "cost": 10.0, "cooldown": 0.45,
+		"text": "A bolt of fire that burns what it hits", "damage": 1.6, "count": 1, "arc": 0.0, "speed": 300.0, "burn": 2.5, "look": 1},
+	&amp;"ice_lance": {"title": "Ice Lance", "kind": "bolt", "color": "a0dcff", "price": 26, "cost": 14.0, "cooldown": 0.6,
+		"text": "A fast, hard lance of ice that slows", "damage": 2.2, "count": 1, "arc": 0.0, "speed": 430.0, "slow": 2.0, "look": 2},
+	&amp;"spread_shot": {"title": "Spread Shot", "kind": "bolt", "color": "d8d0b0", "price": 26, "cost": 15.0, "cooldown": 0.6,
+		"text": "Three shots in a fan", "damage": 1.0, "count": 3, "arc": 36.0, "speed": 280.0, "look": 0},
+	&amp;"seeking_sparks": {"title": "Seeking Sparks", "kind": "seek", "color": "ffe65a", "price": 30, "cost": 18.0, "cooldown": 0.7,
+		"text": "Three sparks, each at a nearby enemy", "damage": 1.1, "count": 3, "speed": 320.0, "look": 1},
+	&amp;"frost_nova": {"title": "Frost Nova", "kind": "ring", "color": "58b4f0", "price": 28, "cost": 25.0, "cooldown": 1.2,
+		"text": "A wide burst of cold that slows", "damage": 1.2, "radius": 68.0, "slow": 3.0},
+	&amp;"flame_wave": {"title": "Flame Wave", "kind": "ring", "color": "e0462a", "price": 30, "cost": 24.0, "cooldown": 1.1,
+		"text": "A burst of fire that sets enemies alight", "damage": 1.5, "radius": 54.0, "burn": 3.0},
+	&amp;"shockwave": {"title": "Shockwave", "kind": "ring", "color": "b4b9c6", "price": 24, "cost": 16.0, "cooldown": 0.8,
+		"text": "A very wide blast that throws enemies back", "damage": 0.9, "radius": 84.0, "knockback": 2.2},
+	&amp;"blade_storm": {"title": "Blade Storm", "kind": "storm", "color": "8e6cd0", "price": 30, "cost": 25.0, "cooldown": 1.0,
+		"text": "Ten blades fly out in every direction", "damage": 1.0, "count": 10, "speed": 240.0, "look": 2},
+	&amp;"bone_hail": {"title": "Bone Hail", "kind": "storm", "color": "ece4d0", "price": 34, "cost": 35.0, "cooldown": 1.4,
+		"text": "Sixteen bones in every direction", "damage": 0.8, "count": 16, "speed": 200.0, "look": 0},
+	&amp;"mend": {"title": "Mend", "kind": "mend", "color": "4c9e60", "price": 32, "cost": 30.0, "cooldown": 1.5,
+		"text": "Heals a quarter of your health", "heal": 0.25},
+}
+
+
+static func title(id: StringName) -&gt; String:
+	return ALL[id]["title"]
+
+
+static func text(id: StringName) -&gt; String:
+	return ALL[id]["text"]
+
+
+static func icon(id: StringName) -&gt; Texture2D:
+	return load("res://assets/spells/%s.png" % id)
+
+
+## Every spell a shop may sell: all but the one the hero starts with.
+static func for_sale() -&gt; Array[StringName]:
+	var ids: Array[StringName] = []
+	for id: StringName in ALL:
+		if id != STARTING:
+			ids.append(id)
+	return ids</code></pre></figure>
+<figure class="code"><figcaption><span>actors/player/player.gd  ·  _cast(), _nearest_enemies(), _shoot()</span><button class="copy" type="button">Copy</button></figcaption><pre><code class="language-gdscript">## Casts the spell the hero knows (Spells.ALL): the mana attack.
+func _cast() -&gt; void:
+	_cooldown = _spell["cooldown"]
+	_slashing = true
+	mana -= float(_spell["cost"])
+	_announce_mana()
+	sprite.play("slash_idle")
+	sprite.frame = 0
+	Sfx.play(&amp;"power_slash")
+	var hit: float = stats.slash_damage * Run.level * _damage_mod * float(_spell.get("damage", 0.0))
+	match _spell["kind"]:
+		"ring":
+			power_hitbox.damage = hit
+			power_hitbox.knockback = stats.power_knockback * float(_spell.get("knockback", 1.0))
+			(power_shape.shape as CircleShape2D).radius = _spell["radius"]
+			power_ring.play(_spell["radius"])
+			Events.shake.emit(2.0)
+			_swing(power_shape)
+		"bolt":
+			var shots: int = _spell["count"]
+			for i in shots:
+				var share := 0.0 if shots == 1 else float(i) / (shots - 1) - 0.5
+				_shoot(facing.rotated(deg_to_rad(_spell["arc"]) * share), hit)
+		"storm":
+			for i in int(_spell["count"]):
+				_shoot(Vector2.from_angle(TAU * i / int(_spell["count"])), hit)
+			Events.shake.emit(1.5)
+		"seek":
+			var targets := _nearest_enemies(int(_spell["count"]))
+			for i in int(_spell["count"]):
+				# with fewer enemies than shots the spare ones go to the nearest again; with none, ahead
+				var aim := facing if targets.is_empty() else \
+					global_position.direction_to((targets[i % targets.size()] as Node2D).global_position)
+				_shoot(aim, hit)
+		"mend":
+			health.heal(health.max_hp * float(_spell["heal"]))
+			sparkles.burst(HEAL_COLOR)
+			_flash_once(HEAL_COLOR, 0.8, 0.3)
+
+
+## The living enemies closest to the hero, nearest first.
+func _nearest_enemies(most: int) -&gt; Array:
+	var living := get_tree().get_nodes_in_group("enemies").filter(func(enemy: Node) -&gt; bool:
+		return (enemy as Enemy).state != Enemy.State.DEAD and not (enemy as Enemy).is_dormant())
+	living.sort_custom(func(a: Node2D, b: Node2D) -&gt; bool:
+		return global_position.distance_squared_to(a.global_position) &lt; global_position.distance_squared_to(b.global_position))
+	return living.slice(0, most)
+
+
+## One shot of a spell. It is the enemies' projectile with its aim reversed:
+## it hits what enemies are hit by, and passes through the hero.
+func _shoot(direction: Vector2, damage: float) -&gt; void:
+	var shot: Projectile = SPELL_SHOT.instantiate()
+	shot.collision_mask = 1 | 16            # walls, and enemy hurtboxes
+	shot.velocity = direction * float(_spell["speed"])
+	shot.damage = damage
+	shot.look = int(_spell.get("look", Projectile.Look.BLADE)) as Projectile.Look
+	if _spell.has("burn"):
+		shot.inflicts = Status.Kind.BURN
+		shot.inflict_time = _spell["burn"]
+		shot.inflict_strength = 2.0 + Run.level
+	elif _spell.has("slow"):
+		shot.inflicts = Status.Kind.SLOW
+		shot.inflict_time = _spell["slow"]
+	get_parent().add_child(shot)
+	shot.global_position = global_position + Vector2(0.0, -12.0)</code></pre></figure>
+<p>The power slash is now one spell of eleven. The hero knows one at a time, cast with the same button and paid for in mana; every run starts with the Power Slash, and each shop sells one scroll that replaces it for the rest of the run.</p>
+<ul>
+  <li><b>Five kinds, eleven rows.</b> A spell's <code>kind</code> picks one of five small pieces of code: a ring round the hero, shots ahead, shots in every direction, shots that pick the nearest enemies, or a heal. Everything else (damage, size, count, speed, burn, slow, knockback, cost) is numbers in the row. Fire Bolt, Ice Lance and Spread Shot are the same code with different rows.</li>
+  <li><b>The hero's shots are the enemies' projectile.</b> One scene, with its collision mask set the other way round when the hero fires it: it looks for enemy hurtboxes instead of the player's. No second projectile script.</li>
+  <li><b>Seeking uses a group.</b> Every enemy adds itself to the group <code>enemies</code> when it enters the tree; <code>get_tree().get_nodes_in_group("enemies")</code> is then a list of all of them without anyone keeping one.</li>
+  <li><b>The scroll's shelf has its own random source</b>, seeded from the room's seed and the word "spell", so adding scrolls did not change what any seed's shop sold before.</li>
+</ul>
+<div class="table-wrap"><table>
+  <thead><tr><th>Spell</th><th>Kind</th><th>Mana</th><th>What it does</th></tr></thead>
+  <tbody>
+    <tr><td>Power Slash</td><td>ring</td><td class="num">20</td><td>A heavy burst all round the hero (the starting spell)</td></tr>
+    <tr><td>Fire Bolt</td><td>bolt</td><td class="num">10</td><td>One bolt ahead that burns</td></tr>
+    <tr><td>Ice Lance</td><td>bolt</td><td class="num">14</td><td>One fast, hard bolt that slows</td></tr>
+    <tr><td>Spread Shot</td><td>bolt</td><td class="num">15</td><td>Three shots in a fan</td></tr>
+    <tr><td>Seeking Sparks</td><td>seek</td><td class="num">18</td><td>Three sparks, each at a nearby enemy</td></tr>
+    <tr><td>Frost Nova</td><td>ring</td><td class="num">25</td><td>A wide burst that slows</td></tr>
+    <tr><td>Flame Wave</td><td>ring</td><td class="num">24</td><td>A burst that sets enemies alight</td></tr>
+    <tr><td>Shockwave</td><td>ring</td><td class="num">16</td><td>A very wide blast that throws enemies back</td></tr>
+    <tr><td>Blade Storm</td><td>storm</td><td class="num">25</td><td>Ten blades in every direction</td></tr>
+    <tr><td>Bone Hail</td><td>storm</td><td class="num">35</td><td>Sixteen bones in every direction</td></tr>
+    <tr><td>Mend</td><td>mend</td><td class="num">30</td><td>Heals a quarter of maximum health</td></tr>
+  </tbody>
+</table></div>
 
 <h2 id="hud--treasure-chest-and-shop">Treasure chest and shop</h2>
 <figure class="code"><figcaption><span>objects/treasure_chest.gd</span><button class="copy" type="button">Copy</button></figcaption><pre><code class="language-gdscript">class_name TreasureChest
@@ -2965,7 +3116,7 @@ extends Area2D
 
 signal bought(item: ShopItem)
 
-enum Kind { HEALTH_POTION, MANA_POTION, MAX_HP, MAX_MANA, WEAPON, GEAR }
+enum Kind { HEALTH_POTION, MANA_POTION, MAX_HP, MAX_MANA, WEAPON, GEAR, SPELL }
 
 const HEALTH_POTION_ART := preload("res://assets/items/health_potion.png")
 const MANA_POTION_ART := preload("res://assets/items/mana_potion.png")
@@ -2986,6 +3137,8 @@ const SHINE := preload("res://objects/shine_material.tres")
 
 ## For Kind.WEAPON: which one, a key of Weapons.ALL.
 var weapon_id: StringName = &amp;""
+## For Kind.SPELL: which one, a key of Spells.ALL.
+var spell_id: StringName = &amp;""
 
 ## For Kind.GEAR: which piece, a key of Gear.ALL, and whether it is a find
 ## (free) or for sale.
@@ -3002,6 +3155,9 @@ func _ready() -&gt; void:
 	if kind == Kind.WEAPON:
 		price = Weapons.ALL[weapon_id]["price"]
 		sprite.texture = Weapons.ALL[weapon_id]["icon"]
+	elif kind == Kind.SPELL:
+		price = Spells.ALL[spell_id]["price"]
+		sprite.texture = Spells.icon(spell_id)
 	elif kind == Kind.GEAR:
 		price = 0 if free else Gear.ALL[gear_id]["price"]
 		sprite.texture = Gear.icon(gear_id)
@@ -3024,14 +3180,17 @@ func _on_body_entered(body: Node2D) -&gt; void:
 	var player := body as Player
 	if player == null:
 		return
-	# the weapon already in hand is refused before any coins change hands
-	if (kind == Kind.WEAPON and Run.weapon == weapon_id) or not Run.spend_coins(price):
+	# the weapon already in hand, or the spell already known, is refused before any coins change hands
+	if (kind == Kind.WEAPON and Run.weapon == weapon_id) or (kind == Kind.SPELL and Run.spell == spell_id) \
+			or not Run.spend_coins(price):
 		Sfx.play(&amp;"deny")
 		price_label.modulate = CANNOT_AFFORD
 		create_tween().tween_property(price_label, "modulate", Color.WHITE, 0.6)
 		return
 	var amount: int = OFFERS[kind]["amount"] if OFFERS.has(kind) else 0
 	match kind:
+		Kind.SPELL:
+			Run.set_spell(spell_id)             # replaces the one known
 		Kind.GEAR:
 			Run.wear_gear(gear_id)              # worn at once, in place of what was in that slot
 		Kind.WEAPON:
@@ -3139,6 +3298,8 @@ func _perform_skill(skill: StringName) -&gt; void:
 				# to the far side of the player, at arm's length
 				var beyond := target.global_position + global_position.direction_to(target.global_position) * 64.0
 				global_position = room.keep_inside(beyond) if room else beyond
+				if room:                            # a step in from the wall
+					global_position = global_position.move_toward(room.global_position + Room.SIZE / 2.0, 20.0)
 				_set_flash(Color.WHITE, 1.0, 0.3)
 				Sfx.play(&amp;"dash")
 		&amp;"reinforce":
@@ -3194,8 +3355,25 @@ extends Boss
 ## raging), a rain of burning patches around the player, and a wide fan of
 ## fireballs. At three quarters, half and a quarter of his health he calls
 ## elite guards, and below half he rages: faster, and every move comes doubled.
+##
+## He also reads a player who repeats themselves. He watches what the player
+## does right after each of his moves (steps left, steps right, backs off,
+## closes in) and from which side they hit him. Nothing happens while the
+## player varies. But the same answer three times in a row is a habit:
+##  - the same dodge three times: his next move is aimed where that dodge
+##    leads, not where the player stands;
+##  - three hits in a row from the same side: he vanishes from there and
+##    answers with a fan of fire from across the room.
+## Either way he flashes violet as he does it, and then starts counting again,
+## so one changed habit is enough to throw him off.
 
 const MOVES: Array[StringName] = [&amp;"hellfire", &amp;"charge", &amp;"rain", &amp;"fan"]
+const HABIT := 3                    # the same thing this many times in a row is a habit
+const REACTION_TIME := 0.45         # seconds after a move at which the answer is read
+const STEP_THAT_COUNTS := 14.0      # pixels: less than this is standing still
+const READ_COLOR := Color(0.7, 0.3, 1.0)
+
+enum React { STAY, LEFT, RIGHT, AWAY, CLOSER }
 
 @export var ring_count := 14
 @export var ring_speed := 125.0
@@ -3216,14 +3394,93 @@ const MOVES: Array[StringName] = [&amp;"hellfire", &amp;"charge", &amp;"rain", &
 var _next_move := 0
 var _charges_left := 0
 var _calls_made := 0
+## What the player did after each of his last moves (newest last), and how far they went.
+var _reactions: Array[int] = []
+var _steps: Array[Vector2] = []
+## The side (0 right, 1 below, 2 left, 3 above) each of the last hits came from.
+var _hit_sides: Array[int] = []
+var _reading := false               # the move now being made is aimed by a habit
+## How many times he has acted on a habit. The checks read these.
+var dodges_read := 0
+var hits_read := 0
 
 
 func _ready() -&gt; void:
 	super()
 	health.changed.connect(_on_health_for_guards)
+	hurtbox.hit.connect(func(_damage: float, from: Vector2, _knockback: float) -&gt; void: note_hit_from(from))
+
+
+# ---------------------------------------------------------------- reading the player
+
+## Files one answer of the player: where they went in the moment after a move
+## that was aimed along `aim`.
+func note_reaction(step: Vector2, aim: Vector2) -&gt; void:
+	var kind := React.STAY
+	if step.length() &gt;= STEP_THAT_COUNTS:
+		var turn := rad_to_deg(aim.angle_to(step))
+		if absf(turn) &lt; 45.0:
+			kind = React.AWAY
+		elif absf(turn) &gt; 135.0:
+			kind = React.CLOSER
+		else:
+			kind = React.RIGHT if turn &gt; 0.0 else React.LEFT
+	_reactions.append(kind)
+	_steps.append(step)
+	if _reactions.size() &gt; HABIT:
+		_reactions.pop_front()
+		_steps.pop_front()
+
+
+## The dodge the player has made a habit of: the average step of the last
+## HABIT answers, if they were all the same kind. Zero when there is no habit
+## (or the habit is to stand still, which needs no prediction).
+func habit() -&gt; Vector2:
+	if _reactions.size() &lt; HABIT or _reactions[0] == React.STAY:
+		return Vector2.ZERO
+	var sum := Vector2.ZERO
+	for i in HABIT:
+		if _reactions[i] != _reactions[0]:
+			return Vector2.ZERO
+		sum += _steps[i]
+	return sum / HABIT
+
+
+func note_hit_from(from: Vector2) -&gt; void:
+	_hit_sides.append(posmod(roundi((from - global_position).angle() / (PI / 2.0)), 4))
+	if _hit_sides.size() &gt; HABIT:
+		_hit_sides.pop_front()
+
+
+## True when the last HABIT hits all came from the same side.
+func hit_habit() -&gt; bool:
+	return _hit_sides.size() == HABIT and _hit_sides.count(_hit_sides[0]) == HABIT
+
+
+## Reads what the player does in answer to the move that was just made.
+func _watch_the_answer() -&gt; void:
+	if not is_instance_valid(target):
+		return
+	var from := target.global_position
+	var aim := _aim
+	await get_tree().create_timer(REACTION_TIME, false, true).timeout
+	if is_inside_tree() and state != State.DEAD and is_instance_valid(target):
+		note_reaction(target.global_position - from, aim)
+
+
+## Where he expects the player to be: where they stand, or where their habit takes them.
+func _expected_spot() -&gt; Vector2:
+	return target.global_position + habit()
 
 
 func _choose_move(_distance: float) -&gt; bool:
+	if hit_habit():
+		# hit from the same side again and again: he will not stand there
+		_hit_sides.clear()
+		hits_read += 1
+		_begin(&amp;"answer", 0.3)
+		_set_flash(READ_COLOR, 0.9, 0.4)
+		return true
 	var move := MOVES[_next_move]
 	_next_move = (_next_move + 1) % MOVES.size()
 	match move:
@@ -3236,11 +3493,35 @@ func _choose_move(_distance: float) -&gt; bool:
 			_begin(move, 0.5)
 		&amp;"fan":
 			_begin(move, 0.45)
+	if habit() != Vector2.ZERO:
+		# the same dodge three times: aim where it leads. The warning on the
+		# floor shows the new aim, so it can still be seen and avoided.
+		_aim = global_position.direction_to(_expected_spot())
+		_face(_aim)
+		_set_flash(READ_COLOR, 0.9, 0.5)
+		dodges_read += 1
+		_reading = true
 	return true
 
 
 func _perform(move_name: StringName) -&gt; void:
+	var read_spot := _expected_spot() if _reading and is_instance_valid(target) else Vector2.INF
+	if _reading:
+		_reading = false
+		_reactions.clear()                  # he acted on the habit; now he counts again
+		_steps.clear()
+	_watch_the_answer()
 	match move_name:
+		&amp;"answer":
+			# to the far side of the room from where he was being hit, then fire back
+			if room and is_instance_valid(target):
+				var away := target.global_position.direction_to(global_position)
+				global_position = room.keep_inside(target.global_position + away * 190.0)
+				# a step in from the wall, or his shots would start inside it
+				global_position = global_position.move_toward(room.global_position + Room.SIZE / 2.0, 36.0)
+				_aim = global_position.direction_to(target.global_position)
+				Sfx.play(&amp;"dash")
+			_shoot_spread(fan_count, 70.0, fan_speed, Projectile.Look.FIRE)
 		&amp;"hellfire":
 			# each ring is turned half a step against the one before: where
 			# there was a gap there is now a fireball
@@ -3249,11 +3530,15 @@ func _perform(move_name: StringName) -&gt; void:
 					await get_tree().create_timer(ring_gap, false, true).timeout
 				if state == State.DEAD:
 					return
-				_shoot_ring(ring_count, ring_speed, Projectile.Look.FIRE, 0.5 * (i % 2))
+				# a read ring is turned so that one fireball flies straight at the expected spot
+				var turn := 0.5 * (i % 2)
+				if read_spot != Vector2.INF and i == 0:
+					turn = global_position.direction_to(read_spot).angle() / TAU * ring_count
+				_shoot_ring(ring_count, ring_speed, Projectile.Look.FIRE, turn)
 		&amp;"charge":
 			_charge(charge_speed, charge_time, 0.5 if _charges_left == 0 else 0.15)
 		&amp;"rain":
-			_rain()
+			_rain(read_spot)
 		&amp;"fan":
 			_shoot_spread(fan_count, 80.0, fan_speed, Projectile.Look.FIRE)
 			if raging:
@@ -3272,15 +3557,17 @@ func _after_move(move_name: StringName) -&gt; bool:
 
 ## One patch under the player, the rest scattered round them. Each shows a
 ## ring first, so there is always time to step out.
-func _rain() -&gt; void:
+func _rain(read_spot := Vector2.INF) -&gt; void:
 	if room == null or not is_instance_valid(target):
 		return
+	# a read rain falls where the habit takes the player
+	var centre := read_spot if read_spot != Vector2.INF else target.global_position
 	for i in (patches_raging if raging else patches):
 		var patch: FirePatch = FIRE_PATCH.instantiate()
 		patch.damage = attack_damage() * 0.3
 		patch.burn_time = stats.inflict_time
 		patch.burn_strength = stats.inflict_strength + level
-		var where := target.global_position
+		var where := centre
 		if i &gt; 0:
 			where += Vector2.from_angle(randf() * TAU) * randf_range(30.0, patch_spread)
 		room.add_to_floor(patch, room.keep_inside(where) - room.global_position)
@@ -3326,6 +3613,101 @@ func spawn_enemy(scene: PackedScene, local_pos: Vector2, as_elite := false) -&gt
 	enemies.append(enemy)
 	sorted.add_child(enemy)
 	return enemy</code></pre></figure>
+
+<h2 id="bosses--a-boss-that-reads-you">A boss that reads you</h2>
+<figure class="code"><figcaption><span>actors/enemies/demon_king.gd  ·  note_reaction(), habit(), note_hit_from(), hit_habit(), _watch_the_answer(), _choose_move()</span><button class="copy" type="button">Copy</button></figcaption><pre><code class="language-gdscript">## Files one answer of the player: where they went in the moment after a move
+## that was aimed along `aim`.
+func note_reaction(step: Vector2, aim: Vector2) -&gt; void:
+	var kind := React.STAY
+	if step.length() &gt;= STEP_THAT_COUNTS:
+		var turn := rad_to_deg(aim.angle_to(step))
+		if absf(turn) &lt; 45.0:
+			kind = React.AWAY
+		elif absf(turn) &gt; 135.0:
+			kind = React.CLOSER
+		else:
+			kind = React.RIGHT if turn &gt; 0.0 else React.LEFT
+	_reactions.append(kind)
+	_steps.append(step)
+	if _reactions.size() &gt; HABIT:
+		_reactions.pop_front()
+		_steps.pop_front()
+
+
+## The dodge the player has made a habit of: the average step of the last
+## HABIT answers, if they were all the same kind. Zero when there is no habit
+## (or the habit is to stand still, which needs no prediction).
+func habit() -&gt; Vector2:
+	if _reactions.size() &lt; HABIT or _reactions[0] == React.STAY:
+		return Vector2.ZERO
+	var sum := Vector2.ZERO
+	for i in HABIT:
+		if _reactions[i] != _reactions[0]:
+			return Vector2.ZERO
+		sum += _steps[i]
+	return sum / HABIT
+
+
+func note_hit_from(from: Vector2) -&gt; void:
+	_hit_sides.append(posmod(roundi((from - global_position).angle() / (PI / 2.0)), 4))
+	if _hit_sides.size() &gt; HABIT:
+		_hit_sides.pop_front()
+
+
+## True when the last HABIT hits all came from the same side.
+func hit_habit() -&gt; bool:
+	return _hit_sides.size() == HABIT and _hit_sides.count(_hit_sides[0]) == HABIT
+
+
+## Reads what the player does in answer to the move that was just made.
+func _watch_the_answer() -&gt; void:
+	if not is_instance_valid(target):
+		return
+	var from := target.global_position
+	var aim := _aim
+	await get_tree().create_timer(REACTION_TIME, false, true).timeout
+	if is_inside_tree() and state != State.DEAD and is_instance_valid(target):
+		note_reaction(target.global_position - from, aim)
+
+
+func _choose_move(_distance: float) -&gt; bool:
+	if hit_habit():
+		# hit from the same side again and again: he will not stand there
+		_hit_sides.clear()
+		hits_read += 1
+		_begin(&amp;"answer", 0.3)
+		_set_flash(READ_COLOR, 0.9, 0.4)
+		return true
+	var move := MOVES[_next_move]
+	_next_move = (_next_move + 1) % MOVES.size()
+	match move:
+		&amp;"hellfire":
+			_begin(move, 0.7, Telegraph.RING)
+		&amp;"charge":
+			_charges_left = (charges_raging if raging else charges) - 1
+			_begin(move, 0.5, Telegraph.LANE, charge_speed * charge_time)
+		&amp;"rain":
+			_begin(move, 0.5)
+		&amp;"fan":
+			_begin(move, 0.45)
+	if habit() != Vector2.ZERO:
+		# the same dodge three times: aim where it leads. The warning on the
+		# floor shows the new aim, so it can still be seen and avoided.
+		_aim = global_position.direction_to(_expected_spot())
+		_face(_aim)
+		_set_flash(READ_COLOR, 0.9, 0.5)
+		dodges_read += 1
+		_reading = true
+	return true</code></pre></figure>
+<p>The Demon King watches for one thing: repetition. Half a second after each of his moves he looks at where the player went and files it as one of five answers: stayed, stepped to his left, to his right, backed away, closed in. He also notes which of four sides each hit on him came from. While the player varies, none of this does anything.</p>
+<ul>
+  <li><b>The same dodge three times in a row</b> is a habit. His next move is aimed where that dodge leads, at the average of the three steps, instead of where the player stands. The fan flies there, the lane of his charge points there, the rain of fire falls there.</li>
+  <li><b>Three hits in a row from the same side</b> and he vanishes from that spot and answers with a fan of fire from across the room.</li>
+  <li><b>He flashes violet when he does either</b>, and the usual warning on the floor shows the new aim, so a read move can still be seen and avoided.</li>
+  <li><b>Then he forgets.</b> After acting on a habit he starts counting from nothing, and one different dodge breaks a count. A player who mixes it up is never read.</li>
+</ul>
+<aside class="lens backend"><b>Backend lens</b><p>This is a three-element sliding window and an equality test, not machine learning. It feels clever because it punishes exactly the thing players do without noticing. Keeping the rule that small is also what makes it testable: the checks feed him steps and hits by hand and assert when a habit exists and when it does not.</p></aside>
+<aside class="lens gamer"><b>Gamer lens</b><p>A boss that adapts is only fun if the player can tell that it happened and can do something about it. Hence the flash, the visible aim, and the short memory. A boss that silently tracked everything would just feel unfair.</p></aside>
 
 <h2 id="bosses--sections-a-look-and-a-tune-every-five-floors">Sections: a look and a tune every five floors</h2>
 <figure class="shot"><img src="shots/section.png" width="640" height="360" loading="lazy" alt="The same room art on floor 6, repainted for The Mossy Cellars."><figcaption>The same room art on floor 6, repainted for The Mossy Cellars.</figcaption></figure>
@@ -4128,6 +4510,7 @@ func _unhandled_input(event: InputEvent) -&gt; void:
 func pause() -&gt; void:
 	get_tree().paused = true
 	info_label.text = "Floor %d    Seed %d    Time %s" % [Run.floor_num, Run.run_seed, Save.time_text(Run.time)]
+	info_label.text += "\nMana attack  %s: %s" % [Spells.title(Run.spell), Spells.text(Run.spell)]
 	for slot in Gear.SLOTS:
 		var worn := Run.worn(slot)
 		if worn != &amp;"":
@@ -4403,7 +4786,7 @@ func to_data() -&gt; Dictionary:
 		worn_names[String(slot)] = String(gear_worn[slot])
 	return {"seed": run_seed, "floor": floor_num, "level": level, "xp": xp, "coins": coins,
 		"health_potions": health_potions, "mana_potions": mana_potions, "kills": kills, "time": time,
-		"daily": daily, "weapon": String(weapon), "relics": relic_names, "offered": offered_names,
+		"daily": daily, "weapon": String(weapon), "spell": String(spell), "relics": relic_names, "offered": offered_names,
 		"endless": endless, "banked": banked, "gear": worn_names, "gear_seen": seen_names, "bosses": bosses, "elites": elites,
 		"coins_collected": coins_collected, "secrets": secrets, "chests": chests, "gear_found": gear_found}
 
@@ -4463,6 +4846,8 @@ func restore(data: Dictionary) -&gt; void:
 	Events.gear_changed.emit()
 	var weapon_id := StringName(str(data.get("weapon", "")))
 	set_weapon(weapon_id if Weapons.ALL.has(weapon_id) else Weapons.STARTING)
+	var spell_id := StringName(str(data.get("spell", "")))
+	set_spell(spell_id if Spells.ALL.has(spell_id) else Spells.STARTING)
 	Events.relics_changed.emit()
 	Events.xp_changed.emit(xp, xp_needed(), level)
 	Events.inventory_changed.emit(coins, health_potions, mana_potions)</code></pre></figure>
@@ -5189,9 +5574,16 @@ func _apply_relics() -&gt; void:
 	var burn_time := Run.bonus(&amp;"slash_burn_time")
 	slash_hitbox.inflicts = Status.Kind.BURN if burn_time &gt; 0.0 else Status.Kind.NONE
 	slash_hitbox.inflict_time = burn_time
-	var slow_time := Run.bonus(&amp;"power_slow_time")
+	# a ring spell slows for as long as the spell or the relics say, whichever
+	# is longer; a ring of fire burns instead
+	_spell = Spells.ALL[Run.spell]
+	var slow_time := maxf(Run.bonus(&amp;"power_slow_time"), float(_spell.get("slow", 0.0)))
 	power_hitbox.inflicts = Status.Kind.SLOW if slow_time &gt; 0.0 else Status.Kind.NONE
-	power_hitbox.inflict_time = slow_time</code></pre></figure>
+	power_hitbox.inflict_time = slow_time
+	if _spell.has("burn") and _spell["kind"] == "ring":
+		power_hitbox.inflicts = Status.Kind.BURN
+		power_hitbox.inflict_time = _spell["burn"]
+		power_hitbox.inflict_strength = 2.0 + Run.level</code></pre></figure>
 <p>The player reads all modifiers once, when the relics change, into plain variables. The physics step then uses those variables; it never walks the relic list.</p>
 <aside class="lens backend"><b>Backend lens</b><p>Relics are feature flags with values, resolved into a cached config whenever the set changes. The alternative, one class per relic with hooks (<code>on_hit</code>, <code>on_kill</code>), is more flexible and what larger games do; it is also far more code. A table was enough for effects that are all "change a number" or "add an effect to a hit".</p></aside>
 <div class="table-wrap"><table>
@@ -6547,7 +6939,7 @@ func _on_hatch_taken(target: Vector2) -&gt; void:
 static func daily_seed() -&gt; int:
 	return absi(hash("floor-master " + Time.get_date_string_from_system(true)))</code></pre></figure>
 <p>The seed is a hash of today's date in UTC, so everyone playing on the same day gets the same dungeon. The best result of the day is kept locally (<code>Save._record_daily</code>): a win beats any loss, a faster win beats a slower one, and among losses the deeper floor counts. There is no online leaderboard; that would need a server.</p>
-<aside class="lens try"><b>Try it</b><p>Add a relic. In <code>items/relics.gd</code> add a row <code>&amp;"giant_strength": {"title": "Giant Strength", "text": "The power slash reaches further", "color": Color(0.9, 0.6, 0.3), "mul": {"power_radius": 1.5}}</code>. Then in <code>player.gd</code>, where <code>_power_slash</code> uses <code>stats.power_radius</code>, multiply it by <code>Run.mod(&amp;"power_radius")</code>. Give it to yourself with <code>Run.add_relic(&amp;"giant_strength")</code> from any <code>_ready</code>.</p></aside>
+<aside class="lens try"><b>Try it</b><p>Add a relic. In <code>items/relics.gd</code> add a row <code>&amp;"giant_strength": {"title": "Giant Strength", "text": "The power slash reaches further", "color": Color(0.9, 0.6, 0.3), "mul": {"power_radius": 1.5}}</code>. Then in <code>player.gd</code>, in <code>_cast()</code>, where a ring spell sets its radius from <code>_spell["radius"]</code>, multiply it by <code>Run.mod(&amp;"power_radius")</code>, for the hit shape and for <code>power_ring.play()</code>. Pick it up in a basement and every ring spell reaches half as far again.</p></aside>
 
 
 </section>
@@ -7267,7 +7659,7 @@ void fragment() {
 <section class="chapter" id="testing" data-part="Working practices" data-title="Checking the game">
 <div class="eyebrow">Working practices</div>
 <h1>Checking the game</h1>
-<p class="lede">Every phase of this game was checked by a script before it was called done: 697 checks in 19 scenes, run from the command line with no window. They found real bugs that playing would have taken hours to hit, and they are why later phases could change early code without fear.</p>
+<p class="lede">Every phase of this game was checked by a script before it was called done: 758 checks in 21 scenes, run from the command line with no window. They found real bugs that playing would have taken hours to hit, and they are why later phases could change early code without fear.</p>
 <div class="uses"><b>Godot features used</b><span>--headless</span><span>--fixed-fps</span><span>Input.action_press()</span><span>physics_frame</span><span>get_tree().quit()</span><span>viewport screenshots</span></div>
 
 <h2 id="testing--a-check-is-a-scene">A check is a scene</h2>
