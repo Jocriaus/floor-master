@@ -35,6 +35,13 @@ material("grass", "5ca050", "386c34", "88c878")
 material("sea", "3878b0", "245080", "68a8d8")
 material("night_sky", "2c2c58", "1c1c3c", "484880")
 material("snow", "e8eef8", "b0bcd0", "ffffff")
+material("moss", "6aa84f", "3f6e33", "9ccf7a")
+material("cap", "c0443a", "862a24", "e8705e")
+material("obsidian", "2e2642", "18121f", "6c5a96")
+material("toxic", "9ad23c", "5e8a1e", "d2ff7a")
+material("lava", "f06a1e", "b03a10", "ffc048")
+material("rock", "5a4a44", "3a2e2a", "7e6a60")
+material("clay", "b5653a", "8a4526", "d98a55")
 
 
 # ---------------------------------------------------------------- furniture
@@ -347,6 +354,337 @@ def painting(scene, width=72, height=36):
     return image
 
 
+# ---------------------------------------------------------------- new furniture
+def broken_table(k=1.2):
+    """A table smashed in two: the halves seen from above, one sunk lower, a leg broken off."""
+    p = Pen(52, 46, k, 1, 1)
+    p.poly([(0, 4), (20, 2), (23, 8), (19, 12), (24, 17), (21, 24), (0, 26)], BASE["wood"])
+    p.poly([(29, 9), (49, 13), (47, 35), (25, 33), (29, 27), (26, 22), (30, 16)], BASE["wood"])
+    p.rect(2, 27, 5, 33, BASE["leather"])                # legs still under the halves
+    p.rect(42, 36, 45, 41, BASE["leather"])
+    p.poly([(6, 37), (21, 41), (20, 44), (5, 40)], BASE["leather"])      # the leg that broke off
+    d = shaded(p)
+    for y in (9, 17):
+        d.line(1, y + 0.5, 19, y - 0.5, rgb("a56a34"))
+    for y in (18, 26):
+        d.line(28, y + 0.5, 46, y + 2.5, rgb("a56a34"))
+    for x, y in ((24, 3), (26, 6), (25, 28), (23, 35), (14, 32)):          # splinters on the floor
+        d.rect(x, y, x + 1, y, lit("wood"))
+    d.line(5, 37.5, 9, 35.5, BASE["wood"])               # the splintered end of the leg
+    return p.finish()
+
+
+# ---------------------------------------------------------------- the lower sections: two props each
+def mushrooms(k=1.25):
+    p = Pen(26, 22, k, 1, 1)
+    for x0, y0, w, h in ((0, 6, 11, 7), (9, 0, 14, 9), (16, 9, 8, 6)):
+        stem_x = x0 + w // 2 - 1
+        p.rect(stem_x, y0 + h - 1, stem_x + 2, 19, BASE["cream"])
+        p.ell(x0, y0, x0 + w, y0 + h, BASE["cap"])
+    d = shaded(p)
+    for x, y in ((3, 8), (6, 7), (12, 2), (16, 3), (19, 5), (13, 5), (19, 11)):
+        d.rect(x, y, x + 1, y, BASE["cream"])
+    d.rect(0, 19, 24, 20, BASE["moss"])
+    return p.finish()
+
+
+def mossy_log(k=1.2):
+    p = Pen(44, 20, k, 1, 1)
+    p.rect(4, 4, 38, 17, BASE["wood"])
+    p.ell(34, 4, 42, 17, BASE["wood"])                   # the cut end
+    p.ell(0, 4, 8, 17, BASE["wood"])
+    d = shaded(p)
+    d.ell(35, 6, 41, 15, lit("wood"))
+    d.ell(37, 8, 39, 13, None, dark("wood"))
+    for x in range(8, 34, 6):
+        d.line(x, 9.5, x + 4, 9.5, dark("wood"))
+    d.poly([(6, 4), (14, 1), (22, 4), (30, 2), (36, 4), (36, 7), (6, 7)], BASE["moss"])     # moss over the top
+    d.rect(12, 7, 13, 10, BASE["moss"])
+    d.rect(26, 7, 27, 11, BASE["moss"])
+    return p.finish()
+
+
+def ice_crystal(k=1.2):
+    p = Pen(26, 36, k, 1, 1)
+    p.poly([(7, 33), (5, 10), (10, 0), (14, 10), (13, 33)], BASE["glass"])
+    p.poly([(0, 33), (0, 20), (4, 14), (7, 22), (7, 33)], BASE["glass"])
+    p.poly([(13, 33), (14, 18), (19, 12), (23, 20), (22, 33)], BASE["glass"])
+    p.rect(0, 31, 23, 34, BASE["snow"])
+    d = shaded(p)
+    d.line(9.5, 3, 9.5, 30, lit("glass"))
+    d.line(18.5, 15, 17.5, 30, lit("glass"))
+    d.line(3, 18, 3, 30, lit("glass"))
+    return p.finish()
+
+
+def coffin(k=1.2):
+    p = Pen(24, 44, k, 1, 1)
+    p.poly([(6, 0), (16, 0), (21, 10), (17, 41), (5, 41), (1, 10)], BASE["stone"])
+    d = shaded(p)
+    d.poly([(7, 3), (15, 3), (18, 11), (15, 38), (7, 38), (4, 11)], rgb("72788a"))
+    d.rect(10, 9, 12, 26, BASE["snow"])                  # a cross on the lid, rimed with frost
+    d.rect(6, 13, 16, 15, BASE["snow"])
+    d.line(2, 10.5, 21, 10.5, dark("stone"))
+    return p.finish()
+
+
+def puddle(width=44, height=18):
+    """Water on the floor: flat, edged in its own dark tone."""
+    image = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+    d = ImageDraw.Draw(image)
+    d.ellipse((0, 2, width * 0.65, height - 1), fill=dark("sea"))
+    d.ellipse((width * 0.4, 0, width - 1, height - 4), fill=dark("sea"))
+    d.ellipse((1, 3, width * 0.65 - 1, height - 2), fill=BASE["sea"])
+    d.ellipse((width * 0.4 + 1, 1, width - 2, height - 5), fill=BASE["sea"])
+    for x, y in ((8, 7), (24, 5), (30, 9)):
+        d.line((x, y, x + 5, y), fill=lit("sea"))
+    return image
+
+
+def barnacle_urn(k=1.25):
+    p = Pen(22, 28, k, 1, 1)
+    p.ell(0, 6, 19, 25, BASE["clay"])
+    p.rect(6, 1, 13, 8, BASE["clay"])
+    p.rect(4, 0, 15, 2, BASE["clay"])
+    d = shaded(p)
+    for x, y in ((3, 12), (5, 16), (14, 10), (15, 18), (8, 21), (11, 14)):
+        d.ell(x, y, x + 2, y + 2, BASE["cream"])        # barnacles
+    for x in (2, 9, 16):                                 # weed hanging from the rim
+        d.line(x + 0.5, 1, x + 1.5, 13, BASE["green"])
+    return p.finish()
+
+
+def anvil(k=1.25):
+    p = Pen(30, 24, k, 1, 1)
+    p.poly([(0, 2), (20, 2), (27, 4), (20, 8), (18, 8), (17, 11), (8, 11), (7, 8), (0, 8)], BASE["iron"])
+    p.rect(9, 11, 16, 14, BASE["iron"])
+    p.rect(5, 14, 20, 21, BASE["wood"])                  # the stump it sits on
+    d = shaded(p)
+    d.rect(1, 2, 19, 3, lit("iron"))
+    d.ell(6, 15, 19, 18, None, dark("wood"))
+    d.rect(23, 4, 24, 5, BASE["lava"])                   # still hot at the horn
+    return p.finish()
+
+
+def lava_crack(width=50, height=22):
+    """A crack in the floor with fire below: flat, glowing."""
+    image = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+    d = ImageDraw.Draw(image)
+    path = [(0, 12), (10, 8), (18, 13), (27, 6), (36, 11), (49, 7)]
+    d.line(path, fill=dark("rock"), width=7)
+    d.line(path, fill=dark("lava"), width=4)
+    d.line(path, fill=BASE["lava"], width=2)
+    d.line([(18, 13), (21, 20)], fill=dark("lava"), width=2)
+    d.line([(36, 11), (40, 2)], fill=dark("lava"), width=2)
+    for x, y in ((10, 8), (27, 6)):
+        d.point((x, y), fill=lit("lava"))
+    return image
+
+
+def skull_pile(k=1.2):
+    p = Pen(32, 24, k, 1, 1)
+    spots = ((0, 11), (9, 12), (18, 11), (4, 4), (13, 3), (22, 5))
+    for x, y in spots:
+        p.ell(x, y, x + 9, y + 9, BASE["bone"])
+    d = shaded(p)
+    for x, y in spots:
+        d.ell(x + 1, y + 1, x + 8, y + 8, BASE["bone"])
+        d.rect(x + 2, y + 3, x + 3, y + 5, BLACK)
+        d.rect(x + 6, y + 3, x + 7, y + 5, BLACK)
+        d.rect(x + 4.5, y + 6, x + 4.5, y + 7, INK)
+    return p.finish()
+
+
+def sarcophagus(k=1.2):
+    p = Pen(26, 46, k, 1, 1)
+    p.rect(0, 0, 23, 43, BASE["stone"])
+    d = shaded(p)
+    d.rect(2, 2, 21, 41, BASE["bone"])                   # the lid: a carved figure
+    d.ell(7, 4, 16, 13, lit("bone"))
+    d.rect(10, 7, 10, 8, dark("bone"))
+    d.rect(13, 7, 13, 8, dark("bone"))
+    d.rect(6, 15, 17, 36, BASE["bone"])
+    d.line(11.5, 15, 11.5, 36, dark("bone"))
+    d.rect(5, 20, 18, 22, BASE["gold"])                  # crossed arms, in gold
+    d.rect(2, 38, 21, 41, BASE["gold"])
+    return p.finish()
+
+
+def toxic_barrel(k=1.25):
+    p = Pen(24, 30, k, 1, 1)
+    p.rect(0, 2, 21, 27, BASE["iron"])
+    p.ell(0, 0, 21, 5, BASE["iron"])
+    p.poly([(4, 2), (17, 2), (15, 10), (13, 6), (11, 13), (9, 7), (6, 9)], BASE["toxic"])     # ooze over the rim
+    d = shaded(p)
+    d.rect(0, 15, 21, 17, BASE["toxic"])                 # the warning band
+    d.rect(9, 18, 12, 21, BASE["cream"])                 # a skull mark
+    d.rect(9, 19, 9, 19, BLACK)
+    d.rect(12, 19, 12, 19, BLACK)
+    d.rect(0, 25, 21, 25, dark("iron"))
+    return p.finish()
+
+
+def sludge(width=46, height=18):
+    image = puddle(width, height)
+    pixels = image.load()
+    swap = {dark("sea"): dark("toxic"), BASE["sea"]: BASE["toxic"], lit("sea"): lit("toxic")}
+    for y in range(height):
+        for x in range(width):
+            if pixels[x, y] in swap:
+                pixels[x, y] = swap[pixels[x, y]]
+    ImageDraw.Draw(image).ellipse((10, 5, 14, 9), outline=dark("toxic"))      # a bubble
+    return image
+
+
+def cage(k=1.2):
+    p = Pen(24, 40, k, 1, 1)
+    p.ell(1, 0, 20, 8, BASE["iron"])                     # the dome
+    p.rect(0, 34, 21, 37, BASE["iron"])                  # the floor of it
+    for x in (1, 6, 11, 16, 20):
+        p.rect(x, 4, x + 1, 34, BASE["iron"])
+    d = shaded(p)
+    d.ell(4, 2, 17, 6, dark("iron"))
+    d.ell(6, 26, 13, 33, BASE["bone"])                   # what is left of the last guest
+    d.rect(8, 29, 8, 30, BLACK)
+    d.rect(11, 29, 11, 30, BLACK)
+    for x in (1, 6, 11, 16, 20):
+        d.rect(x, 26, x + 1, 34, BASE["iron"])
+    return p.finish()
+
+
+def candle_stand(k=1.2):
+    p = Pen(18, 42, k, 1, 1)
+    p.rect(7, 10, 8, 37, BASE["iron"])
+    p.rect(1, 9, 14, 10, BASE["iron"])
+    p.rect(3, 37, 12, 39, BASE["iron"])
+    for x in (1, 6.5, 12):
+        p.rect(x, 3, x + 2, 9, BASE["wine"])
+        p.poly([(x, 2), (x + 1, -1), (x + 2, 2), (x + 1, 3)], BASE["flame"])
+    d = shaded(p)
+    for x in (1, 6.5, 12):
+        d.rect(x + 1, 9, x + 1, 12, BASE["wine"])        # wax running down
+    return p.finish()
+
+
+def obsidian_spire(k=1.2):
+    p = Pen(22, 42, k, 1, 1)
+    p.poly([(4, 39), (7, 8), (11, 0), (14, 12), (18, 39)], BASE["obsidian"])
+    p.poly([(0, 39), (2, 24), (6, 30), (6, 39)], BASE["obsidian"])
+    p.poly([(15, 39), (17, 22), (20, 28), (20, 39)], BASE["obsidian"])
+    d = shaded(p)
+    d.line(10, 4, 8.5, 34, lit("obsidian"))
+    d.rect(11, 18, 11, 20, BASE["gold"])                 # flecks of gold in the glass
+    d.rect(9, 28, 9, 28, BASE["gold"])
+    return p.finish()
+
+
+def gold_statue(k=1.2):
+    """A winged gargoyle in gold, crouched on a plinth."""
+    p = Pen(30, 36, k, 1, 1)
+    p.poly([(0, 6), (8, 12), (8, 22), (2, 18)], BASE["gold"])            # wings
+    p.poly([(27, 6), (19, 12), (19, 22), (25, 18)], BASE["gold"])
+    p.ell(8, 2, 19, 13, BASE["gold"])                    # head
+    p.poly([(9, 4), (7, -1), (11, 3)], BASE["gold"])     # horns
+    p.poly([(18, 4), (20, -1), (16, 3)], BASE["gold"])
+    p.rect(9, 12, 18, 25, BASE["gold"])                  # body
+    p.rect(3, 26, 24, 33, BASE["obsidian"])              # plinth
+    d = shaded(p)
+    d.rect(10, 6, 11, 7, BASE["red"])                    # ruby eyes
+    d.rect(16, 6, 17, 7, BASE["red"])
+    d.line(11, 10.5, 16, 10.5, dark("gold"))
+    d.line(13.5, 14, 13.5, 24, dark("gold"))
+    return p.finish()
+
+
+def demon_statue(k=1.2):
+    p = Pen(28, 42, k, 1, 1)
+    p.ell(6, 4, 21, 18, BASE["stone"])                   # head
+    p.poly([(7, 8), (1, 0), (9, 5)], BASE["bone"])       # horns
+    p.poly([(20, 8), (26, 0), (18, 5)], BASE["bone"])
+    p.rect(5, 17, 22, 32, BASE["stone"])                 # body
+    p.rect(1, 18, 5, 29, BASE["stone"])                  # arms
+    p.rect(22, 18, 26, 29, BASE["stone"])
+    p.rect(2, 32, 25, 39, BASE["rock"])                  # plinth
+    d = shaded(p)
+    d.rect(9, 9, 11, 11, BASE["lava"])                   # eyes that glow
+    d.rect(16, 9, 18, 11, BASE["lava"])
+    d.line(10, 14.5, 17, 14.5, INK)
+    d.rect(11, 14, 11, 16, BASE["bone"])                 # fangs
+    d.rect(16, 14, 16, 16, BASE["bone"])
+    d.line(13.5, 18, 13.5, 31, dark("stone"))
+    d.line(4, 34.5, 23, 34.5, dark("rock"))
+    return p.finish()
+
+
+def brimstone(k=1.2):
+    p = Pen(30, 20, k, 1, 1)
+    for x0, y0, x1, y1 in ((0, 8, 12, 17), (9, 3, 21, 16), (17, 7, 28, 17)):
+        p.ell(x0, y0, x1, y1, BASE["rock"])
+    d = shaded(p)
+    d.line(3, 12, 8, 14, BASE["lava"])                   # cracks with fire inside
+    d.line(12, 7, 15, 12, BASE["lava"])
+    d.line(15, 12, 19, 11, BASE["lava"])
+    d.line(21, 11, 25, 14, BASE["lava"])
+    d.rect(14, 9, 14, 9, lit("lava"))
+    return p.finish()
+
+
+# name, picture, section number (Run.section_of + 1), what it is in a room
+SECTION_PROPS = [
+    ("mushrooms", mushrooms, 2, "decoration"), ("mossy_log", mossy_log, 2, "obstacle"),
+    ("ice_crystal", ice_crystal, 3, "obstacle"), ("coffin", coffin, 3, "obstacle"),
+    ("puddle", puddle, 4, "on the floor"), ("barnacle_urn", barnacle_urn, 4, "breaks"),
+    ("lava_crack", lava_crack, 5, "on the floor"), ("anvil", anvil, 5, "obstacle"),
+    ("skull_pile", skull_pile, 6, "obstacle"), ("sarcophagus", sarcophagus, 6, "obstacle"),
+    ("sludge", sludge, 7, "on the floor"), ("toxic_barrel", toxic_barrel, 7, "breaks"),
+    ("cage", cage, 8, "obstacle"), ("candle_stand", candle_stand, 8, "obstacle"),
+    ("obsidian_spire", obsidian_spire, 9, "obstacle"), ("gold_statue", gold_statue, 9, "obstacle"),
+    ("demon_statue", demon_statue, 10, "obstacle"), ("brimstone", brimstone, 10, "obstacle"),
+]
+SECTION_NAMES = {2: "The Mossy Cellars", 3: "The Frozen Crypt", 4: "The Sunken Vaults", 5: "The Ember Depths",
+                 6: "The Bone Catacombs", 7: "The Poison Sewers", 8: "The Blood Keep", 9: "The Obsidian Throne",
+                 10: "The Demon's Gate"}
+
+
+def sections_strip(scale, width):
+    """One panel per section, coloured like its floor, with its two props on it."""
+    panels = []
+    for number in range(2, 11):
+        things = [(n, draw()) for n, draw, section, kind in SECTION_PROPS if section == number]
+        tall = max(t.size[1] for _, t in things) * scale
+        panel_width = sum(max(t.size[0] * scale, len(n) * 9) for n, t in things) + 30 * len(things) + 20
+        panel_width = max(panel_width, 230)
+        tones = style.PALETTE["floor"]
+        panel = Image.new("RGBA", (panel_width, tall + 70), rgb(tones[0]))
+        draw = ImageDraw.Draw(panel)
+        style.label(draw, (10, 8), ("%d  " % number) + SECTION_NAMES[number].upper(), 11, (232, 184, 72, 255))
+        x = 14
+        for name, thing in things:
+            scaled = style.big(thing, scale)
+            panel.alpha_composite(scaled, (x, 30 + tall - scaled.size[1]))
+            style.label(draw, (x, 40 + tall), name.upper().replace("_", " "), 10, (210, 212, 226, 255))
+            x += max(scaled.size[0], len(name) * 9) + 30
+        panels.append(panel)
+    rows, row, used = [], [], 0
+    for panel in panels:
+        if used + panel.size[0] + 12 > width:
+            rows.append(row)
+            row, used = [], 0
+        row.append(panel)
+        used += panel.size[0] + 12
+    rows.append(row)
+    height = sum(max(p.size[1] for p in r) + 12 for r in rows)
+    strip = Image.new("RGBA", (width, height), (26, 28, 38, 255))
+    y = 0
+    for r in rows:
+        x = 0
+        for panel in r:
+            strip.alpha_composite(panel, (x, y))
+            x += panel.size[0] + 12
+        y += max(p.size[1] for p in r) + 12
+    return strip
+
+
 # ---------------------------------------------------------------- everything, with the picture it replaces
 PROPS = [
     # name, new picture, the file it replaces, how much the game enlarges that file today (x, y)
@@ -430,9 +768,12 @@ def review_sheet():
     small = [e for e in PROPS if not e[0].startswith("rug") and not e[0].startswith("table") and e[0] != "hatch"]
     large = [e for e in PROPS if e[0].startswith("table") or e[0] == "hatch"]
     rugs = [e for e in PROPS if e[0].startswith("rug")]
+    broken = style.lineup([broken_table(), knight()], 2, 30)
     strips = [("1   FURNITURE AND DECORATION: TODAY ON THE LEFT, NEW ON THE RIGHT   (2x)", pairs_strip(small, 2, 1900)),
               ("2   TABLES AND THE HATCH   (2x)", pairs_strip(large, 2, 1900)),
-              ("3   RUGS   (1x)", pairs_strip(rugs, 1, 1900))]
+              ("3   NEW: A BROKEN TABLE, AND THE ARMOUR STATUE (AND THE HAUNTED ARMOUR) NOW HOLDING A SWORD   (2x)", broken),
+              ("4   NEW: TWO PROPS FOR EACH LOWER SECTION, SHOWN ON THAT SECTION'S FLOOR COLOUR   (2x)", sections_strip(2, 1900)),
+              ("5   RUGS   (1x)", pairs_strip(rugs, 1, 1900))]
     master = [creatures.picture(e) for e in creatures.ENEMIES if e[0] == "floor_master"]
     height = 110 + sum(s.size[1] + 50 for _, s in strips) + 330
     sheet = Image.new("RGBA", (1960, height), (26, 28, 38, 255))
@@ -444,7 +785,7 @@ def review_sheet():
         style.label(draw, (30, y), title, 18)
         sheet.alpha_composite(strip, (30, y + 30))
         y += strip.size[1] + 50
-    style.label(draw, (30, y), "4   THE FLOOR MASTER: TODAY (THE HERO ENLARGED, WITH A GLOW) AND THE NEW DRAWING, FOUR DIRECTIONS   (2x)", 18)
+    style.label(draw, (30, y), "6   THE FLOOR MASTER: TODAY (THE HERO ENLARGED, WITH A GLOW) AND THE NEW DRAWING, FOUR DIRECTIONS   (2x)", 18)
     entry = next(e for e in creatures.ENEMIES if e[0] == "floor_master")
     hero = style.hero()
     old = hero.resize((round(hero.size[0] * 1.5), round(hero.size[1] * 1.5)), Image.NEAREST)
@@ -465,6 +806,11 @@ def main():
         picture.save(os.path.join(OUT, name + ".png"))
         old = today(path, enlarged)
         print("%-22s today %3d x %3d   new %3d x %3d" % (name, old.size[0], old.size[1], picture.size[0], picture.size[1]))
+    broken_table().save(os.path.join(OUT, "broken_table.png"))
+    for name, draw, section, kind in SECTION_PROPS:
+        picture = draw()
+        picture.save(os.path.join(OUT, name + ".png"))
+        print("%-22s section %2d  %-12s %3d x %3d" % (name, section, kind, picture.size[0], picture.size[1]))
     review_sheet()
     print("wrote docs/design/style_props.png")
 

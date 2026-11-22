@@ -412,9 +412,13 @@ def floor_master(direction, frame, k=1.5, look=None):
 
 
 # ---------------------------------------------------------------- the two that pose as furniture
+material("steel", "c8d0dc", "8890a0", "f4f8ff")
+
+
 def haunted_armour(direction="front", frame=0, k=1.3):
-    """A suit of armour on a plinth. It stands still as a statue, so one picture serves every direction."""
-    p = Pen(32, 52, k, 1, 1)
+    """A suit of armour on a plinth, a sword held point down at its side. It
+    stands still as a statue, so one picture serves every direction."""
+    p = Pen(34, 52, k, 1, 1)
     iron = BASE["iron"]
     p.ell(11, 0, 18, 7, BASE["red"])                     # plume
     p.ell(7, 4, 22, 19, iron)                            # helmet
@@ -422,12 +426,16 @@ def haunted_armour(direction="front", frame=0, k=1.3):
     p.ell(18, 17, 27, 25, iron)
     p.rect(8, 18, 21, 33, iron)                          # chest
     p.rect(3, 23, 7, 35, iron)                           # arms
-    p.rect(22, 23, 26, 35, iron)
+    p.rect(22, 23, 26, 31, iron)                         # the right arm is bent to hold the sword
     p.rect(9, 34, 13, 45, iron)                          # legs
     p.rect(16, 34, 20, 45, iron)
     p.rect(7, 44, 13, 47, iron)                          # boots
     p.rect(16, 44, 22, 47, iron)
-    p.rect(3, 47, 26, 50, BASE["stone"])                 # the plinth
+    p.rect(3, 47, 30, 50, BASE["stone"])                 # the plinth
+    p.rect(27, 29, 28, 33, BASE["leather"])              # the sword: grip, guard, blade
+    p.rect(25, 33, 30, 34, BASE["gold"])
+    p.poly([(26.5, 35), (29.5, 35), (29.5, 45), (28, 47.5), (26.5, 45)], BASE["steel"])
+    p.ell(26.5, 27, 28.5, 29, BASE["gold"])              # pommel
     d = shaded(p)
     d.rect(10, 10, 19, 11, BLACK)                        # the visor
     d.rect(14, 9, 15, 16, BLACK)
@@ -436,7 +444,9 @@ def haunted_armour(direction="front", frame=0, k=1.3):
     d.line(14.5, 19, 14.5, 29, dark("iron"))
     d.line(8, 23.5, 21, 23.5, dark("iron"))
     d.rect(2, 34, 7, 36, dark("iron"))                   # gauntlets
-    d.rect(22, 34, 27, 36, dark("iron"))
+    d.rect(22, 30, 27, 33, dark("iron"))                 # the right gauntlet, closed round the grip
+    d.rect(27, 30, 28, 32, BASE["leather"])
+    d.line(28, 36, 28, 45, lit("steel"))                 # the fuller of the blade
     return p.finish()
 
 
