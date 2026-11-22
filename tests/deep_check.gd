@@ -260,7 +260,8 @@ func _demon_king_and_endless() -> void:
 		and Save.records["best_floor"] == 50 and Save.records["kills"] >= 300 and Save.history.size() == 1 and Save.history[0]["won"])
 	var date: String = Save.history[0]["date"]
 	var kills_then: int = Save.records["kills"]
-	_check("beating him unlocks the halo", Save.newly_unlocked.has(&"halo"))
+	_check("beating him unlocks the hero's circlet, garb and boots", Save.newly_unlocked.has(&"hero_circlet")
+		and Save.newly_unlocked.has(&"hero_garb") and Save.newly_unlocked.has(&"hero_boots"))
 	_check("the victory screen offers to go deeper, and that is where the focus is", screen.deeper_button.visible and screen.deeper_button.has_focus())
 
 	# on into the endless floors

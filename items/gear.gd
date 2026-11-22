@@ -15,6 +15,9 @@ class_name Gear
 ## The last fifteen rows are outfits, five per slot: no effect at all, chosen on the hero page
 ## once unlocked, and worn from the start of a run until real gear replaces them.
 ##
+## Three of the outfits are a set, the hero's circlet, garb and boots: all
+## three are the reward for beating the Demon King.
+##
 ## Looks: "shape" and "colors" (main, trim) are what tools/aseprite/make_gear.lua
 ## draws the picture from. It reads this file, so keep one piece per line pair
 ## in exactly this layout. A head piece's picture is also the hat on the hero;
@@ -150,7 +153,7 @@ const ALL := {
 		"text": "Looks only", "outfit": true, "unlock": ["runs", 2]},
 	&"pumpkin_cap": {"slot": &"head", "title": "Pumpkin Cap", "shape": "cap", "colors": ["f08c28", "50a03c"], "price": 0,
 		"text": "Looks only", "outfit": true, "unlock": ["kills", 50]},
-	&"halo": {"slot": &"head", "title": "Halo", "shape": "band", "colors": ["fff0a0", "ffffff"], "price": 0,
+	&"hero_circlet": {"slot": &"head", "title": "Hero's Circlet", "shape": "band", "colors": ["e8b848", "d63c46"], "price": 0,
 		"text": "Looks only", "outfit": true, "unlock": ["wins", 1]},
 	&"royal_robe": {"slot": &"body", "title": "Royal Robe", "shape": "cloak", "colors": ["783cb4", "ecbe46"], "price": 0,
 		"text": "Looks only", "outfit": true, "unlock": ["bosses", 15]},
@@ -160,8 +163,8 @@ const ALL := {
 		"text": "Looks only", "outfit": true, "unlock": ["runs", 7]},
 	&"ghost_sheet": {"slot": &"body", "title": "Ghost Sheet", "shape": "cloak", "colors": ["f0f0f5", "b4b4c8"], "price": 0,
 		"text": "Looks only", "outfit": true, "unlock": ["secrets", 2]},
-	&"festival_coat": {"slot": &"body", "title": "Festival Coat", "shape": "shirt", "colors": ["d246b4", "ffe65a"], "price": 0,
-		"text": "Looks only", "outfit": true, "unlock": ["coins", 2500]},
+	&"hero_garb": {"slot": &"body", "title": "Hero's Garb", "shape": "cloak", "colors": ["1f7a8c", "e8b848"], "price": 0,
+		"text": "Looks only", "outfit": true, "unlock": ["wins", 1]},
 	&"bunny_slippers": {"slot": &"feet", "title": "Bunny Slippers", "shape": "boot", "colors": ["f5aac8", "ffffff"], "price": 0,
 		"text": "Looks only", "outfit": true, "unlock": ["elites", 30]},
 	&"clown_shoes": {"slot": &"feet", "title": "Clown Shoes", "shape": "boot", "colors": ["e63232", "ffe65a"], "price": 0,
@@ -170,8 +173,8 @@ const ALL := {
 		"text": "Looks only", "outfit": true, "unlock": ["best_floor", 25]},
 	&"snow_boots": {"slot": &"feet", "title": "Snow Boots", "shape": "greave", "colors": ["e6f0ff", "8cb4f0"], "price": 0,
 		"text": "Looks only", "outfit": true, "unlock": ["relics", 30]},
-	&"lucky_socks": {"slot": &"feet", "title": "Lucky Socks", "shape": "boot", "colors": ["46b464", "ffffff"], "price": 0,
-		"text": "Looks only", "outfit": true, "unlock": ["chests", 15]},
+	&"hero_boots": {"slot": &"feet", "title": "Hero's Boots", "shape": "greave", "colors": ["5a3a24", "e8b848"], "price": 0,
+		"text": "Looks only", "outfit": true, "unlock": ["wins", 1]},
 }
 
 

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bl3bv2i3l38q1"
-path="res://.godot/imported/halo.png-b715b7d1adebc9ebc3d3e3b2ad976f7b.ctex"
+uid="uid://cbc7xya46slsp"
+path="res://.godot/imported/hero_boots.png-f76c51a79185ba7390a8ff553d4046f8.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/gear/halo.png"
-dest_files=["res://.godot/imported/halo.png-b715b7d1adebc9ebc3d3e3b2ad976f7b.ctex"]
+source_file="res://assets/gear/hero_boots.png"
+dest_files=["res://.godot/imported/hero_boots.png-f76c51a79185ba7390a8ff553d4046f8.ctex"]
 
 [params]
 

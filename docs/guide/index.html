@@ -5073,7 +5073,7 @@ func _apply_relics() -&gt; void:
 <h2 id="mechanics--gear-found-in-a-run-unlocked-for-good">Gear: found in a run, unlocked for good</h2>
 <figure class="shot"><img src="shots/gear_shop.png" width="640" height="360" loading="lazy" alt="A shop on floor 1. The fifth item is a piece of gear. The hero already wears a hat, a cloak and boots found earlier."><figcaption>A shop on floor 1. The fifth item is a piece of gear. The hero already wears a hat, a cloak and boots found earlier.</figcaption></figure>
 <p>The hero has three slots: head, body and feet. Every run starts with all three empty. Gear is found in treasure chests (every second chest holds a piece) and sold in shops, is put on the moment it is taken, replaces whatever was in that slot, and is gone when the run ends. Each piece improves one number: health, mana, damage, speed, the dash, coins, experience, or an effect on a hit.</p>
-<p>What lasts between runs is <i>which</i> gear can turn up. There are 48 pieces, 16 per slot. One per slot is available from the start; the other 45 are each unlocked by something the player achieves: reaching a floor, beating a number of bosses, opening chests, finding secrets, and for one of them beating the Demon King. Another 15 pieces, five per slot, are outfits: they change nothing but the look, are unlocked the same way, and are chosen on the hero page to be worn from the start of a run.</p>
+<p>What lasts between runs is <i>which</i> gear can turn up. There are 48 pieces, 16 per slot. One per slot is available from the start; the other 45 are each unlocked by something the player achieves: reaching a floor, beating a number of bosses, opening chests, finding secrets. Beating the Demon King unlocks a set of three looks: the hero's circlet, garb and boots. Another 15 pieces, five per slot, are outfits: they change nothing but the look, are unlocked the same way, and are chosen on the hero page to be worn from the start of a run.</p>
 <figure class="code"><figcaption><span>items/gear.gd</span><button class="copy" type="button">Copy</button></figcaption><pre><code class="language-gdscript">class_name Gear
 ## Gear: what the hero wears on head, body and feet.
 ##
@@ -5090,6 +5090,9 @@ func _apply_relics() -&gt; void:
 ##
 ## The last fifteen rows are outfits, five per slot: no effect at all, chosen on the hero page
 ## once unlocked, and worn from the start of a run until real gear replaces them.
+##
+## Three of the outfits are a set, the hero's circlet, garb and boots: all
+## three are the reward for beating the Demon King.
 ##
 ## Looks: "shape" and "colors" (main, trim) are what tools/aseprite/make_gear.lua
 ## draws the picture from. It reads this file, so keep one piece per line pair
@@ -5226,7 +5229,7 @@ const ALL := {
 		"text": "Looks only", "outfit": true, "unlock": ["runs", 2]},
 	&amp;"pumpkin_cap": {"slot": &amp;"head", "title": "Pumpkin Cap", "shape": "cap", "colors": ["f08c28", "50a03c"], "price": 0,
 		"text": "Looks only", "outfit": true, "unlock": ["kills", 50]},
-	&amp;"halo": {"slot": &amp;"head", "title": "Halo", "shape": "band", "colors": ["fff0a0", "ffffff"], "price": 0,
+	&amp;"hero_circlet": {"slot": &amp;"head", "title": "Hero's Circlet", "shape": "band", "colors": ["e8b848", "d63c46"], "price": 0,
 		"text": "Looks only", "outfit": true, "unlock": ["wins", 1]},
 	&amp;"royal_robe": {"slot": &amp;"body", "title": "Royal Robe", "shape": "cloak", "colors": ["783cb4", "ecbe46"], "price": 0,
 		"text": "Looks only", "outfit": true, "unlock": ["bosses", 15]},
@@ -5236,8 +5239,8 @@ const ALL := {
 		"text": "Looks only", "outfit": true, "unlock": ["runs", 7]},
 	&amp;"ghost_sheet": {"slot": &amp;"body", "title": "Ghost Sheet", "shape": "cloak", "colors": ["f0f0f5", "b4b4c8"], "price": 0,
 		"text": "Looks only", "outfit": true, "unlock": ["secrets", 2]},
-	&amp;"festival_coat": {"slot": &amp;"body", "title": "Festival Coat", "shape": "shirt", "colors": ["d246b4", "ffe65a"], "price": 0,
-		"text": "Looks only", "outfit": true, "unlock": ["coins", 2500]},
+	&amp;"hero_garb": {"slot": &amp;"body", "title": "Hero's Garb", "shape": "cloak", "colors": ["1f7a8c", "e8b848"], "price": 0,
+		"text": "Looks only", "outfit": true, "unlock": ["wins", 1]},
 	&amp;"bunny_slippers": {"slot": &amp;"feet", "title": "Bunny Slippers", "shape": "boot", "colors": ["f5aac8", "ffffff"], "price": 0,
 		"text": "Looks only", "outfit": true, "unlock": ["elites", 30]},
 	&amp;"clown_shoes": {"slot": &amp;"feet", "title": "Clown Shoes", "shape": "boot", "colors": ["e63232", "ffe65a"], "price": 0,
@@ -5246,8 +5249,8 @@ const ALL := {
 		"text": "Looks only", "outfit": true, "unlock": ["best_floor", 25]},
 	&amp;"snow_boots": {"slot": &amp;"feet", "title": "Snow Boots", "shape": "greave", "colors": ["e6f0ff", "8cb4f0"], "price": 0,
 		"text": "Looks only", "outfit": true, "unlock": ["relics", 30]},
-	&amp;"lucky_socks": {"slot": &amp;"feet", "title": "Lucky Socks", "shape": "boot", "colors": ["46b464", "ffffff"], "price": 0,
-		"text": "Looks only", "outfit": true, "unlock": ["chests", 15]},
+	&amp;"hero_boots": {"slot": &amp;"feet", "title": "Hero's Boots", "shape": "greave", "colors": ["5a3a24", "e8b848"], "price": 0,
+		"text": "Looks only", "outfit": true, "unlock": ["wins", 1]},
 }
 
 

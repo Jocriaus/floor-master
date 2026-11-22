@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bj2r8mget17kd"
-path="res://.godot/imported/festival_coat.png-351739771de004d616a2529f7b88e2fb.ctex"
+uid="uid://col17hmmenalm"
+path="res://.godot/imported/hero_garb.png-899c86f42b05e59dcd0595288aeb0008.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/gear/festival_coat.png"
-dest_files=["res://.godot/imported/festival_coat.png-351739771de004d616a2529f7b88e2fb.ctex"]
+source_file="res://assets/gear/hero_garb.png"
+dest_files=["res://.godot/imported/hero_garb.png-899c86f42b05e59dcd0595288aeb0008.ctex"]
 
 [params]
 

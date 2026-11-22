@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cgsp01kjlsupa"
-path="res://.godot/imported/lucky_socks.png-7e19fe9a8cd76ee8b104366f0b6cc910.ctex"
+uid="uid://5uhihkj05sss"
+path="res://.godot/imported/hero_circlet.png-7fbacc735e05893a2fa0245e616c111d.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/gear/lucky_socks.png"
-dest_files=["res://.godot/imported/lucky_socks.png-7e19fe9a8cd76ee8b104366f0b6cc910.ctex"]
+source_file="res://assets/gear/hero_circlet.png"
+dest_files=["res://.godot/imported/hero_circlet.png-7fbacc735e05893a2fa0245e616c111d.ctex"]
 
 [params]
 

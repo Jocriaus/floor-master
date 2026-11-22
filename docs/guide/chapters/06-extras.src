@@ -31,7 +31,7 @@
 <h2>Gear: found in a run, unlocked for good</h2>
 :::shot gear_shop A shop on floor 1. The fifth item is a piece of gear. The hero already wears a hat, a cloak and boots found earlier.
 <p>The hero has three slots: head, body and feet. Every run starts with all three empty. Gear is found in treasure chests (every second chest holds a piece) and sold in shops, is put on the moment it is taken, replaces whatever was in that slot, and is gone when the run ends. Each piece improves one number: health, mana, damage, speed, the dash, coins, experience, or an effect on a hit.</p>
-<p>What lasts between runs is <i>which</i> gear can turn up. There are 48 pieces, 16 per slot. One per slot is available from the start; the other 45 are each unlocked by something the player achieves: reaching a floor, beating a number of bosses, opening chests, finding secrets, and for one of them beating the Demon King. Another 15 pieces, five per slot, are outfits: they change nothing but the look, are unlocked the same way, and are chosen on the hero page to be worn from the start of a run.</p>
+<p>What lasts between runs is <i>which</i> gear can turn up. There are 48 pieces, 16 per slot. One per slot is available from the start; the other 45 are each unlocked by something the player achieves: reaching a floor, beating a number of bosses, opening chests, finding secrets. Beating the Demon King unlocks a set of three looks: the hero's circlet, garb and boots. Another 15 pieces, five per slot, are outfits: they change nothing but the look, are unlocked the same way, and are chosen on the hero page to be worn from the start of a run.</p>
 :::src items/gear.gd
 <h3>Unlocking without storing anything</h3>
 :::src items/gear.gd#unlock_text,is_unlocked,unlocked,next_find

@@ -67,7 +67,7 @@ func _table() -> void:
 			rows_ok = false
 			print("      bad row: %s" % id)
 		var key := "%s %s" % [unlock[0], unlock[1]]
-		if unlock[0] != "start" and conditions.has(key):
+		if unlock[0] != "start" and unlock[0] != "wins" and conditions.has(key):       # the hero's set shares its deed
 			doubled += 1
 		conditions[key] = true
 	_check("every piece has a slot, a picture, colours and a known unlock condition; gear has an effect and a price, outfits have neither", rows_ok)
@@ -88,7 +88,7 @@ func _table() -> void:
 					print("      %s uses an effect the game does not read: %s" % [id, key])
 	_check("every effect is one the game reads", keys_ok)
 	_check("an unlock condition reads as a sentence", Gear.unlock_text(&"iron_helm") == "Reach floor 2"
-		and Gear.unlock_text(&"leather_cap") == "Always available" and Gear.unlock_text(&"halo") == "Beat the Demon King")
+		and Gear.unlock_text(&"leather_cap") == "Always available" and Gear.unlock_text(&"hero_circlet") == "Beat the Demon King")
 
 
 func _unlocking() -> void:
@@ -100,9 +100,10 @@ func _unlocking() -> void:
 	Save.records["best_floor"] = 8
 	_check("a higher number unlocks everything below it too", Gear.is_unlocked(&"iron_helm") and Gear.is_unlocked(&"chainmail")
 		and Gear.is_unlocked(&"ember_circlet") and Gear.is_unlocked(&"ember_cloak"))
-	_check("the halo needs the Demon King beaten", not Gear.is_unlocked(&"halo"))
+	_check("the hero's set needs the Demon King beaten", not Gear.is_unlocked(&"hero_circlet"))
 	Save.records["wins"] = 1
-	_check("and is unlocked once he is", Gear.is_unlocked(&"halo"))
+	_check("and all three pieces are unlocked once he is", Gear.is_unlocked(&"hero_circlet") and Gear.is_unlocked(&"hero_garb")
+		and Gear.is_unlocked(&"hero_boots"))
 	var everything := _clean_records.duplicate(true)
 	for key: String in ["runs", "wins", "best_floor", "best_level", "kills", "bosses", "elites", "coins", "relics", "secrets", "chests", "gear"]:
 		everything[key] = 100000
@@ -391,7 +392,7 @@ func _outfits_and_page() -> void:
 	_check("the look is kept in the settings file", Save.outfit == {&"head": &"party_hat"})
 	var file := ConfigFile.new()
 	file.load(Save.settings_path)
-	file.set_value("hero", "outfit", {"head": "halo", "body": "crown", "feet": "golden_socks", "hands": "party_hat"})
+	file.set_value("hero", "outfit", {"head": "hero_circlet", "body": "crown", "feet": "golden_socks", "hands": "party_hat"})
 	file.save(Save.settings_path)
 	Save._load_settings()
 	_check("a tampered file cannot choose a locked look, real gear, or a piece that does not exist", Save.outfit.is_empty(), str(Save.outfit))
