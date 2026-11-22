@@ -8,6 +8,7 @@ enum Device { KEYBOARD, CONTROLLER }
 ## touch the player's real settings and records.
 static var settings_path := "user://settings.cfg"
 static var records_path := "user://records.cfg"
+static var run_path := "user://run.cfg"
 ## The actions the player may rebind, in the order the settings screen lists them.
 const REMAPPABLE: Array[StringName] = [
 	&"move_up", &"move_down", &"move_left", &"move_right",
@@ -53,6 +54,10 @@ var lighting := true
 ## The player's hero: a name, and an index into LOOKS.
 var hero_name := ""
 var hero_look := 0
+## The gear the player owns for good (keys of Gear.ALL, in the order it was
+## found) and the piece worn in each slot (slot -> key).
+var gear_owned: Array[StringName] = []
+var gear_worn := {}
 var master_volume := 1.0
 var music_volume := 0.7
 var sfx_volume := 1.0
@@ -69,11 +74,15 @@ func _ready() -> void:
 	if DisplayServer.get_name() == "headless":
 		settings_path = "user://check_settings.cfg"
 		records_path = "user://check_records.cfg"
+		run_path = "user://check_run.cfg"
+		clear_run()                         # no check may find a run an earlier check left behind
 	for action in REMAPPABLE:
 		_defaults[action] = InputMap.action_get_events(action)
 	_load_settings()
 	_load_records()
 	if DisplayServer.get_name() == "headless":
+		gear_owned.clear()                  # the checks start bare, whatever an earlier check left in the file
+		gear_worn.clear()
 		hit_pause = false                   # the checks count frames; they switch it on when they test it
 	apply_display_and_sound()
 
@@ -181,6 +190,83 @@ static func event_from_data(data: Dictionary) -> InputEvent:
 	return null
 
 
+# ---------------------------------------------------------------- the run in progress
+
+## Writes the run as it stands. The game calls this when a floor begins, so
+## Continue brings the player back to the start of the floor they had reached.
+func save_run(player: Player) -> void:
+	var file := ConfigFile.new()
+	var data := Run.to_data()
+	for key: String in data:
+		file.set_value("run", key, data[key])
+	file.set_value("hero", "hp", player.health.hp)
+	file.set_value("hero", "max_hp", player.health.max_hp)
+	file.set_value("hero", "mana", player.mana)
+	file.set_value("hero", "max_mana", player.max_mana)
+	file.save(run_path)
+
+
+func has_run() -> bool:
+	return not load_run().is_empty()
+
+
+## The saved run as {"run": ..., "hero": ...}, or an empty dictionary when
+## there is none or the file is not usable.
+func load_run() -> Dictionary:
+	var file := ConfigFile.new()
+	if file.load(run_path) != OK or not file.has_section_key("run", "seed") or not file.has_section_key("hero", "max_hp"):
+		return {}
+	var result := {"run": {}, "hero": {}}
+	for section: String in result:
+		for key in file.get_section_keys(section):
+			result[section][key] = file.get_value(section, key)
+	for key: String in ["hp", "max_hp", "mana", "max_mana"]:
+		var value: Variant = result["hero"].get(key)
+		if not (value is float or value is int) or float(value) < 0.0:
+			return {}
+	if float(result["hero"]["hp"]) <= 0.0 or float(result["hero"]["max_hp"]) <= 0.0:
+		return {}
+	return result
+
+
+## Called when a run ends, won or lost: a finished run cannot be continued.
+func clear_run() -> void:
+	if FileAccess.file_exists(run_path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(run_path))
+
+
+# ---------------------------------------------------------------- gear
+
+## Adds a piece to what the player owns, puts it on if that slot is empty, and
+## writes the file at once: gear must survive even a run that is never finished.
+## Returns false for a piece already owned.
+func own_gear(id: StringName) -> bool:
+	if not Gear.ALL.has(id) or gear_owned.has(id):
+		return false
+	gear_owned.append(id)
+	var slot: StringName = Gear.ALL[id]["slot"]
+	if not gear_worn.has(slot):
+		gear_worn[slot] = id
+	save_settings()
+	Events.gear_gained.emit(id)
+	Events.gear_changed.emit()
+	return true
+
+
+## Puts an owned piece on, or with an empty name leaves the slot bare.
+func wear(slot: StringName, id: StringName) -> void:
+	if id == &"":
+		gear_worn.erase(slot)
+	elif gear_owned.has(id) and Gear.ALL[id]["slot"] == slot:
+		gear_worn[slot] = id
+	Events.gear_changed.emit()
+
+
+## The piece worn in a slot, or an empty name.
+func worn(slot: StringName) -> StringName:
+	return gear_worn.get(slot, &"")
+
+
 func look() -> Dictionary:
 	return LOOKS[clampi(hero_look, 0, LOOKS.size() - 1)]
 
@@ -222,6 +308,14 @@ func save_settings() -> void:
 	file.set_value("display", "lighting", lighting)
 	file.set_value("hero", "name", hero_name)
 	file.set_value("hero", "look", hero_look)
+	var owned_names: Array[String] = []
+	for id in gear_owned:
+		owned_names.append(String(id))
+	file.set_value("gear", "owned", owned_names)
+	var worn_names := {}
+	for slot: StringName in gear_worn:
+		worn_names[String(slot)] = String(gear_worn[slot])
+	file.set_value("gear", "worn", worn_names)
 	file.set_value("sound", "master_volume", master_volume)
 	file.set_value("sound", "music_volume", music_volume)
 	file.set_value("sound", "sfx_volume", sfx_volume)
@@ -243,6 +337,7 @@ func _load_settings() -> void:
 	lighting = bool(file.get_value("display", "lighting", true))
 	hero_name = str(file.get_value("hero", "name", "")).left(14)
 	hero_look = clampi(int(file.get_value("hero", "look", 0)), 0, LOOKS.size() - 1)
+	_load_gear(file)
 	master_volume = clampf(float(file.get_value("sound", "master_volume", 1.0)), 0.0, 1.0)
 	music_volume = clampf(float(file.get_value("sound", "music_volume", 0.7)), 0.0, 1.0)
 	sfx_volume = clampf(float(file.get_value("sound", "sfx_volume", 1.0)), 0.0, 1.0)
@@ -263,6 +358,26 @@ func _load_settings() -> void:
 		InputMap.action_erase_events(action)
 		for event in events:
 			InputMap.action_add_event(action, event)
+
+
+## Only names the gear table knows are taken from the file, and only owned
+## pieces can be worn, so an edited or outdated file cannot break a run.
+func _load_gear(file: ConfigFile) -> void:
+	gear_owned.clear()
+	gear_worn.clear()
+	var owned: Variant = file.get_value("gear", "owned", [])
+	if owned is Array:
+		for entry: Variant in owned:
+			var id := StringName(str(entry))
+			if Gear.ALL.has(id) and not gear_owned.has(id):
+				gear_owned.append(id)
+	var worn_names: Variant = file.get_value("gear", "worn", {})
+	if worn_names is Dictionary:
+		for key: Variant in worn_names:
+			var slot := StringName(str(key))
+			var id := StringName(str(worn_names[key]))
+			if Gear.SLOTS.has(slot) and gear_owned.has(id) and Gear.ALL[id]["slot"] == slot:
+				gear_worn[slot] = id
 
 
 # ---------------------------------------------------------------- records

@@ -276,7 +276,7 @@ func _hero_checks() -> void:
 		home.preview.is_playing() and home._look_buttons.size() == 6 and home.records_label.text.contains("Best floor")
 		and home.records_label.text.contains("Today's daily   not played"), home.records_label.text.replace("\n", " | "))
 	home._look_buttons[2].pressed.emit()
-	_check("choosing Frost recolours the preview", Save.hero_look == 2 and is_equal_approx(home._material.get_shader_parameter("hue_shift"), 0.5)
+	_check("choosing Frost recolours the preview", Save.hero_look == 2 and is_equal_approx((home.preview.materials[&"head"] as ShaderMaterial).get_shader_parameter("hue_shift"), 0.5)
 		and home._look_buttons[2].button_pressed and not home._look_buttons[0].button_pressed)
 	home.name_edit.text = "  Kiri  "
 	home.back_button.pressed.emit()
@@ -291,7 +291,7 @@ func _hero_checks() -> void:
 	var player: Player = PLAYER.instantiate()
 	add_child(player)
 	await _frames(2)
-	_check("the hero in the game wears the chosen colours", is_equal_approx(player._flash.get_shader_parameter("hue_shift"), 0.5))
+	_check("the hero in the game wears the chosen colours", is_equal_approx((player.sprite.materials[&"head"] as ShaderMaterial).get_shader_parameter("hue_shift"), 0.5))
 	player.free()
 
 

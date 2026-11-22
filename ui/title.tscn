@@ -72,6 +72,12 @@ horizontal_alignment = 1
 custom_minimum_size = Vector2(0, 10)
 layout_mode = 2
 
+[node name="ContinueButton" type="Button" parent="Menu"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+text = "Continue"
+
 [node name="NewRunButton" type="Button" parent="Menu"]
 unique_name_in_owner = true
 layout_mode = 2

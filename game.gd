@@ -42,7 +42,12 @@ var _light := ShaderMaterial.new()
 func _ready() -> void:
 	# the title screen leaves the wanted seed in Run.next_seed; RUN_SEED is for the checks
 	var seed_text := OS.get_environment("RUN_SEED")
-	Run.start_new(int(seed_text) if seed_text != "" else Run.next_seed)
+	var saved := Save.load_run() if Run.continuing else {}
+	Run.continuing = false                  # one use: the next run from here is a new one
+	if saved.is_empty():
+		Run.start_new(int(seed_text) if seed_text != "" else Run.next_seed)
+	else:
+		Run.restore(saved["run"])
 	# the wipe between floors: the Fade rectangle is always there, its shader decides how much shows
 	_wipe.shader = TRANSITION
 	_wipe.set_shader_parameter(&"progress", 0.0)
@@ -62,10 +67,16 @@ func _ready() -> void:
 	Events.player_hit.connect(func(_damage: float) -> void: shake(4.0))
 	Events.enemy_died.connect(func(_enemy: Enemy) -> void: shake(1.5))
 	Events.damage_dealt.connect(_on_damage_dealt)
+	if not saved.is_empty():
+		var hero: Dictionary = saved["hero"]
+		player.restore(hero["hp"], hero["max_hp"], hero["mana"], hero["max_mana"])
 	start_floor()
 
 
 func start_floor() -> void:
+	# written before the floor is built: building hands out the floor's relics,
+	# and a continued run must be handed the same ones
+	Save.save_run(player)                   # Continue returns to the start of this floor
 	layout = DungeonGenerator.generate(Run.run_seed, Run.floor_num)
 	var start := dungeon.build(layout, Run.run_seed, Run.floor_num)
 	player.global_position = start.global_position + Vector2(320, 200)
@@ -151,6 +162,7 @@ func _end_run(won: bool) -> void:
 	if run_over:
 		return
 	run_over = true
+	Save.clear_run()
 	pause_menu.allowed = false
 	var new_best := Save.record_run(won)
 	Events.run_ended.emit(won)
@@ -158,6 +170,7 @@ func _end_run(won: bool) -> void:
 
 
 func _on_player_died() -> void:
+	Save.clear_run()                        # at once: closing the game now must not undo the death
 	pause_menu.allowed = false
 	await get_tree().create_timer(RESULT_DELAY).timeout
 	_end_run(false)

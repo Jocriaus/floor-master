@@ -46,6 +46,8 @@ func _ready() -> void:
 	Events.player_status_changed.connect(_on_status_changed)
 	Events.relics_changed.connect(_show_relics)
 	Events.relic_gained.connect(_on_relic_gained)
+	Events.gear_gained.connect(func(id: StringName) -> void:
+		show_toast("%s\n%s\nYours to keep" % [Gear.title(id), Gear.text(id)]))
 	Events.weapon_changed.connect(_on_weapon_changed)
 	Events.levelled_up.connect(func(level: int) -> void: show_toast("Level %d\nHealth and mana restored" % level))
 	weapon_icon.texture = Weapons.ALL[Run.weapon]["icon"]

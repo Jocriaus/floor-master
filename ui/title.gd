@@ -10,6 +10,7 @@ const FOG := preload("res://ui/fog.gdshader")
 
 var fog: ColorRect
 @onready var seed_edit: LineEdit = %SeedEdit
+@onready var continue_button: Button = %ContinueButton
 @onready var new_run_button: Button = %NewRunButton
 @onready var daily_button: Button = %DailyButton
 @onready var settings_button: Button = %SettingsButton
@@ -24,6 +25,13 @@ func _ready() -> void:
 	get_tree().paused = false                   # in case we arrived from the pause menu
 	_dress_up()
 	new_run_button.pressed.connect(_on_new_run_pressed)
+	continue_button.pressed.connect(_on_continue_pressed)
+	var saved := Save.load_run()
+	continue_button.visible = not saved.is_empty()
+	if continue_button.visible:
+		var run: Dictionary = saved["run"]
+		continue_button.text = "Continue  (floor %d, level %d)" % [int(run.get("floor", 1)), int(run.get("level", 1))]
+		continue_button.tooltip_text = "Back to the start of the floor you reached"
 	seed_edit.text_submitted.connect(func(_text: String) -> void: _on_new_run_pressed())
 	daily_button.pressed.connect(_on_daily_pressed)
 	daily_button.tooltip_text = "The same dungeon for everyone today"
@@ -42,7 +50,7 @@ func _ready() -> void:
 	records_label.text = _records_text()
 	%VersionLabel.text = "v" + str(ProjectSettings.get_setting("application/config/version", "1.0.0"))
 	Music.play(&"title")
-	new_run_button.grab_focus()
+	(continue_button if continue_button.visible else new_run_button).grab_focus()
 
 
 ## The two shaders of this screen: fog over the moving dungeon behind the menu
@@ -94,12 +102,19 @@ func _records_text() -> String:
 
 func _on_daily_pressed() -> void:
 	Run.next_seed = Run.daily_seed()
+	Run.continuing = false
 	Run.daily = true
+	get_tree().change_scene_to_file(GAME)
+
+
+func _on_continue_pressed() -> void:
+	Run.continuing = true
 	get_tree().change_scene_to_file(GAME)
 
 
 func _on_new_run_pressed() -> void:
 	Run.next_seed = seed_from_text(seed_edit.text)
+	Run.continuing = false
 	Run.daily = false
 	get_tree().change_scene_to_file(GAME)
 

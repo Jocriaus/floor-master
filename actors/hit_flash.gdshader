@@ -1,7 +1,7 @@
 shader_type canvas_item;
 // The shader on every character sprite (player, enemies, bosses). It does five
 // separate things, each switched by its own uniform, in this order:
-//   recolour  ->  glow  ->  shimmer  ->  flash  ->  dissolve
+//   recolour  ->  dye  ->  glow  ->  shimmer  ->  flash  ->  dissolve
 // With every uniform at its default the sprite is drawn exactly as its texture.
 
 // Flash: blends the sprite towards one flat colour. White for a hit, red for a wind-up.
@@ -14,6 +14,10 @@ uniform vec4 glow_color : source_color = vec4(0.0, 0.0, 0.0, 0.0);
 // full turn), saturation below 1 washes it out. The player's chosen look uses these.
 uniform float hue_shift = 0.0;
 uniform float saturation = 1.0;
+// Dye: repaints cloth and leather in dye_color, keeping light and shade, and
+// leaves skin alone. Gear uses it on one layer of the hero (body or feet).
+uniform float dye : hint_range(0.0, 1.0) = 0.0;
+uniform vec4 dye_color : source_color = vec4(1.0, 1.0, 1.0, 1.0);
 // Shimmer: a bright band that keeps travelling across the sprite. Elites use it.
 uniform float shimmer : hint_range(0.0, 1.0) = 0.0;
 uniform vec3 shimmer_color : source_color = vec3(1.0, 0.92, 0.55);
@@ -49,7 +53,13 @@ void fragment() {
 	// TEXTURE_PIXEL_SIZE is the size of one of its pixels in UV
 	vec2 art_pixel = floor(UV / TEXTURE_PIXEL_SIZE);
 
-	vec3 lit = mix(recolour(tex.rgb), glow_color.rgb, glow_color.a);
+	vec3 lit = recolour(tex.rgb);
+	// the two skin colours of the art, and the black outline, stay as they are
+	float skin = step(distance(tex.rgb, vec3(0.973, 0.816, 0.722)), 0.06) + step(distance(tex.rgb, vec3(0.847, 0.627, 0.471)), 0.06);
+	float brightness = dot(tex.rgb, vec3(0.299, 0.587, 0.114));
+	float dyed = dye * (1.0 - min(skin, 1.0)) * step(0.12, brightness);
+	lit = mix(lit, dye_color.rgb * min(brightness * 1.5 + 0.1, 1.0), dyed);
+	lit = mix(lit, glow_color.rgb, glow_color.a);
 
 	// a diagonal band, a few art pixels wide, moving with TIME
 	float band = sin((art_pixel.x + art_pixel.y) * 0.45 - TIME * 5.0);

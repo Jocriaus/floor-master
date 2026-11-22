@@ -20,6 +20,9 @@ var daily := false
 ## The weapon in hand: a key of Weapons.ALL.
 var weapon: StringName = Weapons.STARTING
 var time := 0.0               # seconds played, pauses not counted
+## Set by the title screen's Continue button: the play scene then picks up the
+## saved run instead of starting a new one.
+var continuing := false
 
 
 func _ready() -> void:
@@ -42,6 +45,53 @@ func start_new(seed_override := -1) -> void:
 	Events.relics_changed.emit()
 	Events.xp_changed.emit(xp, xp_needed(), level)
 	Events.inventory_changed.emit(coins, health_potions, mana_potions)
+
+
+## Everything a saved run needs from here, as plain data for the save file.
+func to_data() -> Dictionary:
+	var relic_names: Array[String] = []
+	for id in relics:
+		relic_names.append(String(id))
+	var offered_names: Array[String] = []
+	for id in _offered:
+		offered_names.append(String(id))
+	return {"seed": run_seed, "floor": floor_num, "level": level, "xp": xp, "coins": coins,
+		"health_potions": health_potions, "mana_potions": mana_potions, "kills": kills, "time": time,
+		"daily": daily, "weapon": String(weapon), "relics": relic_names, "offered": offered_names}
+
+
+## Puts a saved run back. Whatever the file says is brought into range, and
+## names the tables do not know are dropped.
+func restore(data: Dictionary) -> void:
+	run_seed = int(data.get("seed", 0))
+	floor_num = clampi(int(data.get("floor", 1)), 1, FINAL_FLOOR)
+	level = maxi(int(data.get("level", 1)), 1)
+	xp = clampi(int(data.get("xp", 0)), 0, xp_needed() - 1)
+	coins = maxi(int(data.get("coins", 0)), 0)
+	health_potions = maxi(int(data.get("health_potions", 0)), 0)
+	mana_potions = maxi(int(data.get("mana_potions", 0)), 0)
+	kills = maxi(int(data.get("kills", 0)), 0)
+	time = maxf(float(data.get("time", 0.0)), 0.0)
+	daily = bool(data.get("daily", false))
+	relics.clear()
+	_offered.clear()
+	for entry: Variant in _as_array(data.get("relics")):
+		var id := StringName(str(entry))
+		if Relics.ALL.has(id) and not relics.has(id):
+			relics.append(id)
+	for entry: Variant in _as_array(data.get("offered")):
+		var id := StringName(str(entry))
+		if Relics.ALL.has(id) and not _offered.has(id):
+			_offered.append(id)
+	var weapon_id := StringName(str(data.get("weapon", "")))
+	set_weapon(weapon_id if Weapons.ALL.has(weapon_id) else Weapons.STARTING)
+	Events.relics_changed.emit()
+	Events.xp_changed.emit(xp, xp_needed(), level)
+	Events.inventory_changed.emit(coins, health_potions, mana_potions)
+
+
+func _as_array(value: Variant) -> Array:
+	return value if value is Array else []
 
 
 ## XP needed to go from the current level to the next (Unity: level * 100).
@@ -111,17 +161,19 @@ func add_relic(id: StringName) -> void:
 	Events.relics_changed.emit()
 
 
-## All "mul" values of the held relics for this name, multiplied. 1 if none.
+## All "mul" values of the held relics and the worn gear for this name,
+## multiplied. 1 if none.
 func mod(key: StringName) -> float:
-	var total := 1.0
+	var total := Gear.mul(key)
 	for id in relics:
 		total *= float(Relics.ALL[id].get("mul", {}).get(key, 1.0))
 	return total
 
 
-## All "add" values of the held relics for this name, summed. 0 if none.
+## All "add" values of the held relics and the worn gear for this name,
+## summed. 0 if none.
 func bonus(key: StringName) -> float:
-	var total := 0.0
+	var total := Gear.add(key)
 	for id in relics:
 		total += float(Relics.ALL[id].get("add", {}).get(key, 0.0))
 	return total

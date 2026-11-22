@@ -1,7 +1,6 @@
 class_name Player
 extends CharacterBody2D
 
-const FLASH_SHADER := preload("res://actors/hit_flash.gdshader")
 const HEAL_COLOR := Color(0.45, 1.0, 0.5)
 const MANA_COLOR := Color(0.45, 0.65, 1.0)
 const DASH_ALPHA := 0.55            # how see-through the player is while dashing
@@ -24,8 +23,6 @@ var _dead := false
 var _dash_left := 0.0               # seconds of the current dash still to go
 var _dash_cooldown := 0.0
 var _dash_dir := Vector2.DOWN
-var _flash := ShaderMaterial.new()
-var _flash_tween: Tween
 var _mana_shown := -1               # the whole number of mana last announced
 # relic effects, worked out once whenever the relics change instead of every frame
 var _speed_mod := 1.0
@@ -36,7 +33,7 @@ var _heal_on_kill := 0.0
 var _weapon: Dictionary = Weapons.ALL[Weapons.STARTING]
 var _knock := Vector2.ZERO
 
-@onready var sprite: AnimatedSprite2D = $AnimatedSprite2D
+@onready var sprite: HeroSprite = $AnimatedSprite2D
 @onready var health: Health = $Health
 @onready var status: Status = $Status
 @onready var hurtbox: Hurtbox = $Hurtbox
@@ -51,8 +48,8 @@ var _knock := Vector2.ZERO
 
 func _ready() -> void:
 	add_to_group("player")
-	health.max_hp = stats.max_hp
-	health.hp = stats.max_hp
+	health.max_hp = stats.max_hp + Gear.add(&"max_hp")
+	health.hp = health.max_hp
 	max_mana = stats.max_mana
 	mana = max_mana
 	slash_hitbox.knockback = stats.slash_knockback
@@ -69,14 +66,20 @@ func _ready() -> void:
 	Events.relics_changed.connect(_apply_relics)
 	Events.relic_gained.connect(_on_relic_gained)
 	Events.enemy_died.connect(_on_enemy_died)
+	Events.gear_gained.connect(_on_gear_gained)
+	Events.gear_changed.connect(_on_gear_changed)
 	Events.weapon_changed.connect(func(_id: StringName) -> void: _apply_relics())
-	var look: Dictionary = Save.look()              # the colours chosen on the hero screen
-	_flash.set_shader_parameter(&"hue_shift", look["hue"])
-	_flash.set_shader_parameter(&"saturation", look["saturation"])
-	_flash.shader = FLASH_SHADER
-	sprite.material = _flash
 	sprite.play("idle")
 	_apply_relics()
+
+
+## Puts back the health and mana of a continued run.
+func restore(hp: float, new_max_hp: float, new_mana: float, new_max_mana: float) -> void:
+	health.max_hp = new_max_hp
+	health.hp = minf(hp, new_max_hp)
+	max_mana = new_max_mana
+	mana = minf(new_mana, new_max_mana)
+	announce()
 
 
 ## Tells listeners (the HUD) the current health and mana. Called when a floor starts.
@@ -241,6 +244,20 @@ func _apply_relics() -> void:
 	power_hitbox.inflict_time = slow_time
 
 
+## A piece found or bought during a run works from that moment if it went
+## straight on (its slot was bare).
+func _on_gear_gained(id: StringName) -> void:
+	var extra_hp: float = Gear.ALL[id].get("add", {}).get("max_hp", 0.0)
+	if extra_hp > 0.0 and Save.gear_worn.values().has(id):
+		raise_max_hp(extra_hp)
+	sparkles.burst(GOLD)
+
+
+## The picture dresses itself (HeroSprite); here only the numbers change.
+func _on_gear_changed() -> void:
+	_apply_relics()
+
+
 func _on_relic_gained(id: StringName) -> void:
 	var extra_hp: float = Relics.ALL[id].get("add", {}).get("max_hp", 0.0)
 	if extra_hp > 0.0:
@@ -259,12 +276,7 @@ func _announce_mana() -> void:
 
 
 func _flash_once(color: Color, amount: float, time: float) -> void:
-	if _flash_tween:
-		_flash_tween.kill()
-	_flash.set_shader_parameter(&"flash_color", color)
-	_flash.set_shader_parameter(&"amount", amount)
-	_flash_tween = create_tween()
-	_flash_tween.tween_property(_flash, "shader_parameter/amount", 0.0, time)
+	sprite.flash(color, amount, time)
 
 
 func _update_animation(input: Vector2) -> void:
@@ -292,7 +304,7 @@ func _on_health_changed(hp: float, max_hp: float) -> void:
 
 
 func _on_status_changed() -> void:
-	sprite.self_modulate = status.tint()
+	sprite.tint(status.tint())
 	Events.player_status_changed.emit(status)
 
 

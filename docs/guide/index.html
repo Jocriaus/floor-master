@@ -171,7 +171,7 @@ figure.shot.editor .row img { min-width: 0; flex: 0 1 auto; }
 <aside class="lens note"><b>Note</b><p><b>Every code listing is the game's own code.</b> Listings titled with a file path are copied out of the project when this page is built, so they match what runs. The few short snippets without a path are illustrations and say so.</p></aside>
 
 <h2 id="overview--the-game-in-one-paragraph">The game in one paragraph</h2>
-<p>You start a run and a dungeon floor is built from a seed. Each room fills one screen. Walk into a room with enemies and the doors lock until they are all dead. You gain XP, coins, potions and relics, find a treasure room, a shop and a hidden basement, and fight a boss at the far end of the floor. Its stairs lead down. There are five floors and five bosses. Die, and the result screen shows how far you got; your records and settings are kept.</p>
+<p>You start a run and a dungeon floor is built from a seed. Each room fills one screen. Walk into a room with enemies and the doors lock until they are all dead. You gain XP, coins, potions and relics, find a treasure room, a shop and a hidden basement, and fight a boss at the far end of the floor. Its stairs lead down. There are five floors and five bosses. Die, and the result screen shows how far you got; your records, settings and gear are kept. Close the game in the middle of a run and the title screen offers to continue it.</p>
 
 <h2 id="overview--what-you-ll-be-able-to-do-after-it">What you'll be able to do after it</h2>
 <ul>
@@ -203,6 +203,8 @@ figure.shot.editor .row img { min-width: 0; flex: 0 1 auto; }
     <tr><td>Settings and records on disk</td><td><code>ConfigFile</code>, <code>user://</code></td><td><a href="#menus">Menus and saving</a></td></tr>
     <tr><td>Sound effects and music</td><td><code>AudioStreamPlayer</code>, audio buses, autoloads</td><td><a href="#audio">Sound and music</a></td></tr>
     <tr><td>Dash, relics, breakable props, a secret basement</td><td>Data tables, composition, deterministic seeds</td><td><a href="#mechanics">Extra mechanics</a></td></tr>
+    <tr><td>Gear that is kept between runs and shows on the hero</td><td>A data table, <code>ConfigFile</code>, three layered <code>AnimatedSprite2D</code>, a shader uniform per layer</td><td><a href="#mechanics">Extra mechanics</a></td></tr>
+    <tr><td>Continue a run after closing the game</td><td><code>ConfigFile</code>, plain-data snapshots, validation on load</td><td><a href="#menus">Menus and saving</a></td></tr>
     <tr><td>Weapons with their own attack animations</td><td>Sprite sheets made in Aseprite, drawn with <code>_draw()</code></td><td><a href="#art-feel">Art and game feel</a></td></tr>
     <tr><td>Damage numbers, screen shake, hit-pause</td><td>Object pooling, <code>Camera2D.offset</code>, <code>Engine.time_scale</code></td><td><a href="#art-feel">Art and game feel</a></td></tr>
     <tr><td>Automatic checks of all of the above</td><td>Headless runs, simulated input, scenes as tests</td><td><a href="#testing">Checking the game</a></td></tr>
@@ -216,7 +218,7 @@ autoload/              Events, Run, Save, Sfx, Music: the five globals
 actors/                health, hurtbox, hitbox, status; player/; enemies/ (10 enemies, 5 bosses)
 dungeon/               generator, builder, room, door, spawn points, enemy pools, room templates
 objects/               props, pickups, chest, shop item, stairs, relic, fire patch
-items/                 relics.gd and weapons.gd: the two data tables
+items/                 relics.gd, weapons.gd and gear.gd: the three data tables
 ui/                    HUD, minimap, title, hero page, pause, settings, result screen, theme
 assets/                images, fonts
 audio/                 sound effects and music
@@ -1024,6 +1026,8 @@ signal hatch_taken(target: Vector2)
 signal damage_dealt(at: Vector2, amount: float, to_player: bool)
 signal shake(strength: float)
 signal weapon_changed(id: StringName)
+signal gear_gained(id: StringName)
+signal gear_changed
 signal inventory_changed(coins: int, health_potions: int, mana_potions: int)</code></pre></figure>
 
 <h2 id="setup--importing-the-art">Importing the art</h2>
@@ -1570,6 +1574,7 @@ func pick(rng: RandomNumberGenerator) -&gt; PackedScene:
 ## options, and keeps the enemy spawn points for when the player walks in.
 func _fill_from_template() -&gt; void:
 	var layout := template.instantiate()
+	var small_things: Array[Prop] = []   # placed last, once every table is in
 	for point: SpawnPoint in layout.get_children():
 		if point.kind == SpawnPoint.Kind.ENEMY:
 			layout.remove_child(point)
@@ -1581,7 +1586,11 @@ func _fill_from_template() -&gt; void:
 		# a plain chest as furniture beside the real one (or the goods) only confuses
 		if (data["type"] == "treasure" or data["type"] == "shop") and scene.resource_path.ends_with("props/chest.tscn"):
 			continue
-		var prop: Prop = scene.instantiate()
+		# a chest as furniture is a small treasure chest
+		var is_chest := scene.resource_path.ends_with("props/chest.tscn")
+		var prop: Prop = (TREASURE_CHEST if is_chest else scene).instantiate()
+		if is_chest:
+			_make_small(prop as TreasureChest)
 		prop.position = point.position + Vector2(0.0, prop.base_offset)
 		# furniture must never seal a door, and a boss needs an open arena:
 		# it is too wide for the gaps the path grid finds between columns
@@ -1593,11 +1602,15 @@ func _fill_from_template() -&gt; void:
 			continue
 		if prop is Breakable:
 			(prop as Breakable).broken.connect(_on_prop_broken)
-		if prop.on_floor:
+		if prop.tabletop:
+			small_things.append(prop)
+		elif prop.on_floor:
 			_keep_off_the_wall(prop)
 			floor_layer.add_child(prop)
 		else:
 			sorted.add_child(prop)
+	for thing in small_things:
+		_put_down(thing)
 	layout.queue_free()</code></pre></figure>
 <ul>
   <li>The template is instantiated only to read its spawn points, then freed. Enemy points are kept for later; prop points are replaced by a prop at once.</li>
@@ -1614,6 +1627,28 @@ func _fill_from_template() -&gt; void:
   <li>Things that must never be sorted use <code>z_index</code> instead: the background at -10, rugs at -5, the front wall strips at 10.</li>
 </ul>
 <aside class="lens note"><b>Note</b><p>Tables caused a visible bug late in the project. A prop's collider normally covers only the bottom 60% of its art, so the player can stand "behind" a barrel and be partly hidden. The three tables are 195 pixels tall and seen from above; with a 60% collider the player could walk into the top part and end up drawn <i>under the tabletop</i>. Tables now have a collider over their whole surface. The rule: an upright object is solid at its base, a flat object is solid all over.</p></aside>
+<h2 id="rooms--where-a-prop-stands">Where a prop stands</h2>
+<p>Y-sort compares one number per object: the Y of its node. For that to look right the node must sit where the object <i>touches the floor</i>. Two more bugs came from getting that wrong, and both were reported from play with a screenshot.</p>
+<ul>
+  <li><b>Empty space under the art.</b> The chair pictures are 32 pixels tall but painted only on the top 24; the table pictures have 18 to 23 empty rows at the bottom. The props were placed with their node at the bottom of the <i>image</i>, so the game believed a chair stood 8 pixels lower than it looked, and drew it over a player standing in front of it. Every prop's <code>base_offset</code> now puts the node at the bottom of the <i>paint</i>, and a check reads each image with <code>get_used_rect()</code> and compares.</li>
+  <li><b>Things that lie flat.</b> A broken glass on the floor was sorted like a standing object, so it was drawn over the player's face whenever the player stood just above it. Glasses and plates are marked <code>tabletop</code>: on a table they become a child of the table (drawn right after it, sorted as one object); with no table under them they go on the floor layer, under every actor.</li>
+</ul>
+<figure class="code"><figcaption><span>dungeon/room.gd  ·  _put_down()</span><button class="copy" type="button">Copy</button></figcaption><pre><code class="language-gdscript">## A glass, plate or candle. On a table it becomes the table's child, so it is
+## drawn right after the table and the two sort against actors as one object.
+## With no table under it, it lies on the floor (a candle stands there).
+func _put_down(thing: Prop) -&gt; void:
+	var centre := thing.position - Vector2(0.0, thing.base_offset)
+	for child in sorted.get_children():
+		var table := child as Prop
+		if table and table.solid and _solid_rect(table).grow(6.0).has_point(centre):
+			thing.position -= table.position
+			table.add_child(thing)
+			return
+	if thing.on_floor:
+		floor_layer.add_child(thing)       # after the rugs, so on top of them
+	else:
+		sorted.add_child(thing)</code></pre></figure>
+<aside class="lens backend"><b>Backend lens</b><p>The lesson is the usual one about derived data. "Bottom of the image" was a stand-in for "where it touches the floor", true for most pictures and silently false for some. The fix was to measure the real thing (the painted rows) and to add a check that measures it again for every prop.</p></aside>
 
 <h2 id="rooms--doors-made-from-the-room-image">Doors made from the room image</h2>
 <p>The room art has no door openings: every wall is solid brick. A door is built from what the art does have:</p>
@@ -2286,7 +2321,9 @@ func _build_path_grid() -&gt; void:
 ## The route from one point to another around walls and solid props, as global
 ## positions. Empty if there is none; callers then head straight for the target.
 func find_path(from_global: Vector2, to_global: Vector2) -&gt; PackedVector2Array:
-	var points := astar.get_point_path(to_grid(from_global), to_grid(to_global))
+	# someone brushing against a table stands in a cell the grid calls solid, and
+	# a search from or to a solid cell finds nothing: use the nearest free cells
+	var points := astar.get_point_path(_free_cell(to_grid(from_global)), _free_cell(to_grid(to_global)))
 	for i in points.size():
 		points[i] += global_position
 	return points
@@ -2295,7 +2332,7 @@ func find_path(from_global: Vector2, to_global: Vector2) -&gt; PackedVector2Arra
 func to_grid(global_pos: Vector2) -&gt; Vector2i:
 	var local := global_pos - global_position
 	return Vector2i(clampi(int(local.x / CELL), 0, GRID.x - 1), clampi(int(local.y / CELL), 0, GRID.y - 1))</code></pre></figure>
-<figure class="code"><figcaption><span>actors/enemies/enemy.gd  ·  _chase_direction()</span><button class="copy" type="button">Copy</button></figcaption><pre><code class="language-gdscript">## Unit vector towards the target: straight for flyers, along the path grid for walkers.
+<figure class="code"><figcaption><span>actors/enemies/enemy.gd  ·  _chase_direction(), _path_direction()</span><button class="copy" type="button">Copy</button></figcaption><pre><code class="language-gdscript">## Unit vector towards the target: straight for flyers, along the path grid for walkers.
 func _chase_direction(delta: float) -&gt; Vector2:
 	var goal := target.global_position
 	if stats.flies or room == null:
@@ -2304,6 +2341,27 @@ func _chase_direction(delta: float) -&gt; Vector2:
 			_weave_time += delta
 			return (straight + straight.orthogonal() * sin(_weave_time * 5.0) * stats.weave).normalized()
 		return straight
+	var wanted := _path_direction(delta, goal)
+	# pressed against a corner or another enemy: turn aside for a moment,
+	# the other way each time, then search for a route again
+	if global_position.distance_to(_last_position) &lt; move_speed() * delta * 0.3:
+		_stuck_time += delta
+	else:
+		_stuck_time = 0.0
+	_last_position = global_position
+	if _stuck_time &gt;= STUCK_AFTER:
+		_stuck_time = 0.0
+		_sidestep_time = SIDESTEP_TIME
+		_sidestep_side = -_sidestep_side
+		_repath_in = SIDESTEP_TIME
+	if _sidestep_time &gt; 0.0:
+		_sidestep_time -= delta
+		return wanted.rotated(_sidestep_side * PI * 0.45)
+	return wanted
+
+
+## Unit vector along the route around the furniture.
+func _path_direction(delta: float, goal: Vector2) -&gt; Vector2:
 	_repath_in -= delta
 	if _repath_in &lt;= 0.0:
 		_repath_in = REPATH_TIME
@@ -2311,10 +2369,19 @@ func _chase_direction(delta: float) -&gt; Vector2:
 		_path_index = 1                     # point 0 is the middle of the cell we already stand in
 	while _path_index &lt; _path.size() - 1 and global_position.distance_to(_path[_path_index]) &lt; WAYPOINT_REACHED:
 		_path_index += 1
+	# skip ahead while the waypoint after this one is nearer than this one: the
+	# walker was knocked forward along its route and need not go back
+	while _path_index &lt; _path.size() - 2 and global_position.distance_squared_to(_path[_path_index + 1]) 			&lt; _path[_path_index].distance_squared_to(_path[_path_index + 1]):
+		_path_index += 1
 	# no route, or the last stretch: the final waypoint is a cell centre, the target itself is better
 	if _path_index &gt;= _path.size() - 1:
 		return global_position.direction_to(goal)
 	return global_position.direction_to(_path[_path_index])</code></pre></figure>
+<p>Two details keep walkers from getting stuck, both found by watching a skeleton stand still behind a chair:</p>
+<ul>
+  <li><b>A search from or to a solid cell finds nothing.</b> A cell is solid if furniture touches any part of it, so a player brushing against a table stands in a "solid" cell, and so does an enemy that was knocked against one. <code>AStarGrid2D</code> then returns an empty path and the enemy used to walk in a straight line into the furniture. <code>find_path</code> now moves both ends to the nearest free cell first (<code>_free_cell</code>).</li>
+  <li><b>A walker that hardly moves turns aside.</b> If it covers less than 30% of its speed for 0.3 seconds (a corner, another enemy in the way), it steers about 80 degrees to one side for a moment, the other side next time, and then searches again.</li>
+</ul>
 <ul>
   <li>The grid is built once per room, and rebuilt only when a barrel or crate is smashed. The Unity prototype rescanned its path graph <i>every frame</i>.</li>
   <li>An enemy asks for a new path every 0.4 seconds, not every frame. Each starts at a random point in that interval so a group's searches are spread over several frames.</li>
@@ -2626,6 +2693,8 @@ Run    ──emit──▶ Events.xp_changed ─────────▶ HUD<
 	Events.player_status_changed.connect(_on_status_changed)
 	Events.relics_changed.connect(_show_relics)
 	Events.relic_gained.connect(_on_relic_gained)
+	Events.gear_gained.connect(func(id: StringName) -&gt; void:
+		show_toast("%s\n%s\nYours to keep" % [Gear.title(id), Gear.text(id)]))
 	Events.weapon_changed.connect(_on_weapon_changed)
 	Events.levelled_up.connect(func(level: int) -&gt; void: show_toast("Level %d\nHealth and mana restored" % level))
 	weapon_icon.texture = Weapons.ALL[Run.weapon]["icon"]
@@ -2821,7 +2890,8 @@ func drink_mana_potion() -&gt; bool:
 <h2 id="hud--treasure-chest-and-shop">Treasure chest and shop</h2>
 <figure class="code"><figcaption><span>objects/treasure_chest.gd</span><button class="copy" type="button">Copy</button></figcaption><pre><code class="language-gdscript">class_name TreasureChest
 extends Prop
-## The chest in a treasure room. Slash it once and the loot jumps out.
+## A chest. Slash it once and the loot jumps out. The numbers below are the
+## treasure room's; the chests that furnish other rooms get smaller ones.
 
 signal opened(chest: TreasureChest)
 
@@ -2831,6 +2901,9 @@ const OPENED_TINT := Color(0.45, 0.45, 0.5)
 @export var coins_max := 14
 ## How many separate coin pickups the coins are split into.
 @export var coin_piles := 4
+@export_range(0.0, 1.0) var health_potion_chance := 1.0
+## How often a piece of gear the player does not own yet comes out as well.
+@export_range(0.0, 1.0) var gear_chance := 0.35
 @export_range(0.0, 1.0) var mana_potion_chance := 0.5
 
 var is_open := false
@@ -2856,13 +2929,25 @@ func _on_hit(_damage: float, _from: Vector2, _knockback: float) -&gt; void:
 	tween.parallel().tween_property(self, "modulate", OPENED_TINT, 0.2)
 	opened.emit(self)</code></pre></figure>
 <p>The chest is a prop with a hurtbox on the enemy layer, so "open the chest" is "hit it with your weapon" and needed no interaction system. It emits <code>opened</code>; the room, which owns the random generator, decides the loot.</p>
+<p>The chests that stand in ordinary rooms as furniture are the same scene with smaller numbers: the room swaps them in while it furnishes itself and sets 1 to 3 coins, a small chance of a potion and no gear. One scene, two sets of exported numbers, no second script.</p>
+<figure class="code"><figcaption><span>dungeon/room.gd  ·  _make_small()</span><button class="copy" type="button">Copy</button></figcaption><pre><code class="language-gdscript">## The chests that furnish ordinary rooms hold pocket money, not a treasure.
+func _make_small(chest: TreasureChest) -&gt; void:
+	chest.coins_min = 1
+	chest.coins_max = 3
+	chest.coin_piles = 1
+	chest.health_potion_chance = 0.1
+	chest.gear_chance = 0.0
+	chest.mana_potion_chance = 0.1
+	chest.opened.connect(_on_chest_opened)</code></pre></figure>
 <figure class="code"><figcaption><span>objects/shop_item.gd</span><button class="copy" type="button">Copy</button></figcaption><pre><code class="language-gdscript">class_name ShopItem
 extends Area2D
 ## Something for sale in a shop room. Walk into it with enough coins to buy it.
+## A piece of gear that jumped out of a treasure chest is the same thing with
+## no price.
 
 signal bought(item: ShopItem)
 
-enum Kind { HEALTH_POTION, MANA_POTION, MAX_HP, MAX_MANA, WEAPON }
+enum Kind { HEALTH_POTION, MANA_POTION, MAX_HP, MAX_MANA, WEAPON, GEAR }
 
 const HEALTH_POTION_ART := preload("res://assets/items/health_potion.png")
 const MANA_POTION_ART := preload("res://assets/items/mana_potion.png")
@@ -2884,6 +2969,11 @@ const SHINE := preload("res://objects/shine_material.tres")
 ## For Kind.WEAPON: which one, a key of Weapons.ALL.
 var weapon_id: StringName = &amp;""
 
+## For Kind.GEAR: which piece, a key of Gear.ALL, and whether it is a find
+## (free) or for sale.
+var gear_id: StringName = &amp;""
+var free := false
+
 var price := 0
 
 @onready var sprite: Sprite2D = $Sprite2D
@@ -2894,6 +2984,11 @@ func _ready() -&gt; void:
 	if kind == Kind.WEAPON:
 		price = Weapons.ALL[weapon_id]["price"]
 		sprite.texture = Weapons.ALL[weapon_id]["icon"]
+	elif kind == Kind.GEAR:
+		price = 0 if free else Gear.ALL[gear_id]["price"]
+		sprite.texture = Gear.icon(gear_id)
+		price_label.visible = not free
+		$PriceCoin.visible = not free
 	else:
 		var offer: Dictionary = OFFERS[kind]
 		price = offer["price"]
@@ -2911,14 +3006,17 @@ func _on_body_entered(body: Node2D) -&gt; void:
 	var player := body as Player
 	if player == null:
 		return
-	# the weapon already in hand is refused before any coins change hands
-	if (kind == Kind.WEAPON and Run.weapon == weapon_id) or not Run.spend_coins(price):
+	# the weapon already in hand, or gear already owned, is refused before any coins change hands
+	if (kind == Kind.WEAPON and Run.weapon == weapon_id) or (kind == Kind.GEAR and Save.gear_owned.has(gear_id)) \
+			or not Run.spend_coins(price):
 		Sfx.play(&amp;"deny")
 		price_label.modulate = CANNOT_AFFORD
 		create_tween().tween_property(price_label, "modulate", Color.WHITE, 0.6)
 		return
-	var amount: int = OFFERS[kind]["amount"] if kind != Kind.WEAPON else 0
+	var amount: int = OFFERS[kind]["amount"] if OFFERS.has(kind) else 0
 	match kind:
+		Kind.GEAR:
+			Save.own_gear(gear_id)              # kept for good, and worn if that slot was bare
 		Kind.WEAPON:
 			Run.set_weapon(weapon_id)           # replaces the one in hand
 		Kind.HEALTH_POTION:
@@ -2929,7 +3027,7 @@ func _on_body_entered(body: Node2D) -&gt; void:
 			player.raise_max_hp(amount)
 		Kind.MAX_MANA:
 			player.raise_max_mana(amount)
-	Sfx.play(&amp;"buy")
+	Sfx.play(&amp;"relic" if free else &amp;"buy")
 	bought.emit(self)
 	queue_free()</code></pre></figure>
 <p>Shop goods are bought by walking into them. <code>Run.spend_coins</code> returns whether the purchase went through, so the check and the payment are one step.</p>
@@ -3308,6 +3406,9 @@ func _on_stairs_taken() -&gt; void:
 
 
 func start_floor() -&gt; void:
+	# written before the floor is built: building hands out the floor's relics,
+	# and a continued run must be handed the same ones
+	Save.save_run(player)                   # Continue returns to the start of this floor
 	layout = DungeonGenerator.generate(Run.run_seed, Run.floor_num)
 	var start := dungeon.build(layout, Run.run_seed, Run.floor_num)
 	player.global_position = start.global_position + Vector2(320, 200)
@@ -3351,12 +3452,14 @@ static func seed_from_text(text: String) -&gt; int:
 
 func _on_new_run_pressed() -&gt; void:
 	Run.next_seed = seed_from_text(seed_edit.text)
+	Run.continuing = false
 	Run.daily = false
 	get_tree().change_scene_to_file(GAME)
 
 
 func _on_daily_pressed() -&gt; void:
 	Run.next_seed = Run.daily_seed()
+	Run.continuing = false
 	Run.daily = true
 	get_tree().change_scene_to_file(GAME)</code></pre></figure>
 
@@ -3648,6 +3751,14 @@ func _swap_if_taken(new_event: InputEvent) -&gt; void:
 	file.set_value("display", "lighting", lighting)
 	file.set_value("hero", "name", hero_name)
 	file.set_value("hero", "look", hero_look)
+	var owned_names: Array[String] = []
+	for id in gear_owned:
+		owned_names.append(String(id))
+	file.set_value("gear", "owned", owned_names)
+	var worn_names := {}
+	for slot: StringName in gear_worn:
+		worn_names[String(slot)] = String(gear_worn[slot])
+	file.set_value("gear", "worn", worn_names)
 	file.set_value("sound", "master_volume", master_volume)
 	file.set_value("sound", "music_volume", music_volume)
 	file.set_value("sound", "sfx_volume", sfx_volume)
@@ -3669,6 +3780,7 @@ func _load_settings() -&gt; void:
 	lighting = bool(file.get_value("display", "lighting", true))
 	hero_name = str(file.get_value("hero", "name", "")).left(14)
 	hero_look = clampi(int(file.get_value("hero", "look", 0)), 0, LOOKS.size() - 1)
+	_load_gear(file)
 	master_volume = clampf(float(file.get_value("sound", "master_volume", 1.0)), 0.0, 1.0)
 	music_volume = clampf(float(file.get_value("sound", "music_volume", 0.7)), 0.0, 1.0)
 	sfx_volume = clampf(float(file.get_value("sound", "sfx_volume", 1.0)), 0.0, 1.0)
@@ -3752,11 +3864,138 @@ slash=[{"type": "mouse", "button": 1}, {"type": "key", "code": 74}, {"type": "jo
   </tbody>
 </table></div>
 
+<h2 id="menus--continue-a-run-that-survives-closing-the-game">Continue: a run that survives closing the game</h2>
+<p>The title screen shows a Continue button when a run is in progress. The run is written to <code>user://run.cfg</code> each time a floor begins, and deleted the moment the run ends, so Continue returns you to the start of the floor you had reached with everything you carried when you arrived.</p>
+<figure class="code"><figcaption><span>autoload/run.gd  ·  to_data(), restore()</span><button class="copy" type="button">Copy</button></figcaption><pre><code class="language-gdscript">## Everything a saved run needs from here, as plain data for the save file.
+func to_data() -&gt; Dictionary:
+	var relic_names: Array[String] = []
+	for id in relics:
+		relic_names.append(String(id))
+	var offered_names: Array[String] = []
+	for id in _offered:
+		offered_names.append(String(id))
+	return {"seed": run_seed, "floor": floor_num, "level": level, "xp": xp, "coins": coins,
+		"health_potions": health_potions, "mana_potions": mana_potions, "kills": kills, "time": time,
+		"daily": daily, "weapon": String(weapon), "relics": relic_names, "offered": offered_names}
+
+
+## Puts a saved run back. Whatever the file says is brought into range, and
+## names the tables do not know are dropped.
+func restore(data: Dictionary) -&gt; void:
+	run_seed = int(data.get("seed", 0))
+	floor_num = clampi(int(data.get("floor", 1)), 1, FINAL_FLOOR)
+	level = maxi(int(data.get("level", 1)), 1)
+	xp = clampi(int(data.get("xp", 0)), 0, xp_needed() - 1)
+	coins = maxi(int(data.get("coins", 0)), 0)
+	health_potions = maxi(int(data.get("health_potions", 0)), 0)
+	mana_potions = maxi(int(data.get("mana_potions", 0)), 0)
+	kills = maxi(int(data.get("kills", 0)), 0)
+	time = maxf(float(data.get("time", 0.0)), 0.0)
+	daily = bool(data.get("daily", false))
+	relics.clear()
+	_offered.clear()
+	for entry: Variant in _as_array(data.get("relics")):
+		var id := StringName(str(entry))
+		if Relics.ALL.has(id) and not relics.has(id):
+			relics.append(id)
+	for entry: Variant in _as_array(data.get("offered")):
+		var id := StringName(str(entry))
+		if Relics.ALL.has(id) and not _offered.has(id):
+			_offered.append(id)
+	var weapon_id := StringName(str(data.get("weapon", "")))
+	set_weapon(weapon_id if Weapons.ALL.has(weapon_id) else Weapons.STARTING)
+	Events.relics_changed.emit()
+	Events.xp_changed.emit(xp, xp_needed(), level)
+	Events.inventory_changed.emit(coins, health_potions, mana_potions)</code></pre></figure>
+<figure class="code"><figcaption><span>autoload/save.gd  ·  save_run(), load_run(), clear_run()</span><button class="copy" type="button">Copy</button></figcaption><pre><code class="language-gdscript">## Writes the run as it stands. The game calls this when a floor begins, so
+## Continue brings the player back to the start of the floor they had reached.
+func save_run(player: Player) -&gt; void:
+	var file := ConfigFile.new()
+	var data := Run.to_data()
+	for key: String in data:
+		file.set_value("run", key, data[key])
+	file.set_value("hero", "hp", player.health.hp)
+	file.set_value("hero", "max_hp", player.health.max_hp)
+	file.set_value("hero", "mana", player.mana)
+	file.set_value("hero", "max_mana", player.max_mana)
+	file.save(run_path)
+
+
+## The saved run as {"run": ..., "hero": ...}, or an empty dictionary when
+## there is none or the file is not usable.
+func load_run() -&gt; Dictionary:
+	var file := ConfigFile.new()
+	if file.load(run_path) != OK or not file.has_section_key("run", "seed") or not file.has_section_key("hero", "max_hp"):
+		return {}
+	var result := {"run": {}, "hero": {}}
+	for section: String in result:
+		for key in file.get_section_keys(section):
+			result[section][key] = file.get_value(section, key)
+	for key: String in ["hp", "max_hp", "mana", "max_mana"]:
+		var value: Variant = result["hero"].get(key)
+		if not (value is float or value is int) or float(value) &lt; 0.0:
+			return {}
+	if float(result["hero"]["hp"]) &lt;= 0.0 or float(result["hero"]["max_hp"]) &lt;= 0.0:
+		return {}
+	return result
+
+
+## Called when a run ends, won or lost: a finished run cannot be continued.
+func clear_run() -&gt; void:
+	if FileAccess.file_exists(run_path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(run_path))</code></pre></figure>
+<figure class="code"><figcaption><span>game.gd  ·  _ready()</span><button class="copy" type="button">Copy</button></figcaption><pre><code class="language-gdscript">func _ready() -&gt; void:
+	# the title screen leaves the wanted seed in Run.next_seed; RUN_SEED is for the checks
+	var seed_text := OS.get_environment("RUN_SEED")
+	var saved := Save.load_run() if Run.continuing else {}
+	Run.continuing = false                  # one use: the next run from here is a new one
+	if saved.is_empty():
+		Run.start_new(int(seed_text) if seed_text != "" else Run.next_seed)
+	else:
+		Run.restore(saved["run"])
+	# the wipe between floors: the Fade rectangle is always there, its shader decides how much shows
+	_wipe.shader = TRANSITION
+	_wipe.set_shader_parameter(&amp;"progress", 0.0)
+	fade.material = _wipe
+	fade.modulate.a = 1.0
+	# torchlight: a full-screen rectangle that darkens everything far from the player
+	_light.shader = LIGHT
+	_light.set_shader_parameter(&amp;"darkness", DARKNESS["start"])
+	_light.set_shader_parameter(&amp;"light_at", Vector2(0.5, 0.5))
+	darkness.material = _light
+	darkness.color = Color.WHITE
+	Events.room_entered.connect(_on_room_entered)
+	Events.player_died.connect(_on_player_died)
+	Events.stairs_taken.connect(_on_stairs_taken)
+	Events.hatch_taken.connect(_on_hatch_taken)
+	Events.shake.connect(shake)
+	Events.player_hit.connect(func(_damage: float) -&gt; void: shake(4.0))
+	Events.enemy_died.connect(func(_enemy: Enemy) -&gt; void: shake(1.5))
+	Events.damage_dealt.connect(_on_damage_dealt)
+	if not saved.is_empty():
+		var hero: Dictionary = saved["hero"]
+		player.restore(hero["hp"], hero["max_hp"], hero["mana"], hero["max_mana"])
+	start_floor()</code></pre></figure>
+<ul>
+  <li><b>What is saved is small</b> because the dungeon is not in it. The seed and the floor number rebuild the same map, the same furniture and the same enemies; only what the player changed has to be stored: level, XP, coins, potions, relics, weapon, time, health and mana.</li>
+  <li><b>When</b> matters more than how. Saving at the start of a floor means no half-cleared rooms to describe, and no way to save in the middle of a boss fight. The price is that leaving in the middle of a floor loses that floor's progress.</li>
+  <li><b>The save is written before the floor is built.</b> Building a floor hands out its relics and remembers which were handed out. Saved after building, a continued run rebuilt the floor, saw that relic as taken and put a different one in the basement. The check that caught it compares the basement's relic before and after continuing.</li>
+  <li><b>Death deletes the file at once</b>, before the result screen appears, so closing the window on the death animation does not undo the death.</li>
+  <li><b>Loading validates.</b> The floor is clamped to 1 to 5, counts cannot be negative, relic and weapon names must exist in their tables, and a file with a dead hero or text where a number belongs is treated as no run at all.</li>
+</ul>
+<aside class="lens backend"><b>Backend lens</b><p>This is a snapshot, not an event log, and it is deliberately taken at a quiet point where the state is small and consistent: the same reason you checkpoint a job between stages and not in the middle of one. <code>Run.continuing</code> is a one-shot flag the title sets and the play scene clears, the equivalent of passing a parameter to the next page.</p></aside>
+<div class="table-wrap"><table>
+  <thead><tr><th>When to save a run</th><th>Player gets</th><th>Cost</th></tr></thead>
+  <tbody>
+    <tr class="chosen"><td>At the start of each floor (chosen)</td><td>Back to the start of the floor</td><td>Tiny file, nothing about rooms to store; a floor can be retried by quitting, but never after dying</td></tr>
+    <tr><td>On every room cleared</td><td>Back to the last cleared room</td><td>Must store which rooms are cleared, what was picked up, opened and broken</td></tr>
+    <tr><td>Everything, on quit</td><td>Exactly where they left</td><td>Every enemy, projectile and timer needs saving and restoring; many ways to load a broken state</td></tr>
+  </tbody>
+</table></div>
+
 <h2 id="menus--the-hero-page">The hero page</h2>
-<figure class="shot"><img src="shots/hero.png" width="640" height="360" loading="lazy" alt="The hero page with the Violet colour scheme chosen."><figcaption>The hero page with the Violet colour scheme chosen.</figcaption></figure>
-<figure class="code"><figcaption><span>ui/home.gd  ·  _ready(), _choose_look(), _show_look()</span><button class="copy" type="button">Copy</button></figcaption><pre><code class="language-gdscript">func _ready() -&gt; void:
-	_material.shader = FLASH_SHADER
-	preview.material = _material
+<figure class="shot"><img src="shots/hero.png" width="640" height="360" loading="lazy" alt="The hero page: Violet colours, a wizard hat, the green cloak and red boots."><figcaption>The hero page: Violet colours, a wizard hat, the green cloak and red boots.</figcaption></figure>
+<figure class="code"><figcaption><span>ui/home.gd  ·  _ready(), _choose_look(), _show_look(), _build_gear_rows(), _next_piece(), _show_gear()</span><button class="copy" type="button">Copy</button></figcaption><pre><code class="language-gdscript">func _ready() -&gt; void:
 	preview.play(&amp;"walk_down")
 	for i in Save.LOOKS.size():
 		var button := Button.new()
@@ -3765,6 +4004,7 @@ slash=[{"type": "mouse", "button": 1}, {"type": "key", "code": 74}, {"type": "jo
 		button.pressed.connect(_choose_look.bind(i))
 		look_grid.add_child(button)
 		_look_buttons.append(button)
+	_build_gear_rows()
 	back_button.pressed.connect(close)
 	name_edit.text_submitted.connect(func(_text: String) -&gt; void: back_button.grab_focus())
 
@@ -3776,12 +4016,51 @@ func _choose_look(index: int) -&gt; void:
 
 ## Recolours the preview the same way the game recolours the player.
 func _show_look() -&gt; void:
-	var look: Dictionary = Save.look()
-	_material.set_shader_parameter(&amp;"hue_shift", look["hue"])
-	_material.set_shader_parameter(&amp;"saturation", look["saturation"])
+	preview.dress()
 	for i in _look_buttons.size():
-		_look_buttons[i].set_pressed_no_signal(i == Save.hero_look)</code></pre></figure>
-<p>The preview is an ordinary <code>AnimatedSprite2D</code> inside the UI. The six colour schemes are two numbers each (a hue turn and a saturation) handed to the character's shader, which the game then uses for the player too.</p>
+		_look_buttons[i].set_pressed_no_signal(i == Save.hero_look)
+
+
+## One row per slot: a button that steps through the owned pieces of that slot
+## (and "Nothing"), and under it what the worn piece does.
+func _build_gear_rows() -&gt; void:
+	for slot in Gear.SLOTS:
+		var button := Button.new()
+		button.custom_minimum_size = Vector2(150, 0)
+		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		button.expand_icon = false
+		button.pressed.connect(_next_piece.bind(slot))
+		gear_box.add_child(button)
+		var effect := Label.new()
+		effect.modulate = Color(0.7, 0.72, 0.8)
+		gear_box.add_child(effect)
+		_gear_buttons[slot] = button
+		_gear_texts[slot] = effect
+	_gear_count = Label.new()
+	_gear_count.custom_minimum_size = Vector2(150, 0)
+	_gear_count.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_gear_count.modulate = Color(0.95, 0.78, 0.3)
+	gear_box.add_child(_gear_count)
+
+
+func _next_piece(slot: StringName) -&gt; void:
+	var choices: Array[StringName] = [&amp;""]
+	for id in Gear.in_slot(slot):
+		if Save.gear_owned.has(id):
+			choices.append(id)
+	Save.wear(slot, choices[(choices.find(Save.worn(slot)) + 1) % choices.size()])
+	_show_gear()
+
+
+func _show_gear() -&gt; void:
+	for slot in Gear.SLOTS:
+		var id := Save.worn(slot)
+		var button: Button = _gear_buttons[slot]
+		button.text = "%s: %s" % [Gear.SLOT_TITLES[slot], Gear.title(id) if id != &amp;"" else "Nothing"]
+		button.icon = Gear.icon(id) if id != &amp;"" else null
+		(_gear_texts[slot] as Label).text = Gear.text(id) if id != &amp;"" else "-"
+	_gear_count.text = "Owned %d of %d. Sold in shops, hidden in treasure chests." % [Save.gear_owned.size(), Gear.ALL.size()]</code></pre></figure>
+<p>The preview is the same <code>HeroSprite</code> node the game uses for the player, inside the UI, so whatever the page shows is what the dungeon will show. The six colour schemes are two numbers each (a hue turn and a saturation) handed to the character's shader. The gear column has one button per slot; pressing it steps through the owned pieces of that slot and "Nothing". How gear works is in <a href="#mechanics">Extra mechanics</a>.</p>
 
 <h2 id="menus--exporting-a-build">Exporting a build</h2>
 <figure class="shot editor"><img src="editor/dialog_export.png" width="1148" height="630" style="max-width:min(100%,765px)" loading="lazy" alt="The export dialog with this project's Windows preset."><figcaption>The export dialog with this project's Windows preset.</figcaption></figure>
@@ -3791,7 +4070,7 @@ func _show_look() -&gt; void:
   <li>Export Project, or from a terminal: <code>godot --headless --path . --export-release "Windows Desktop" build/FloorMaster.exe</code>.</li>
 </ol>
 <p>The preset excludes <code>tests/*</code> and <code>tools/*</code> and embeds the data in the executable, so the build is one file of about 105 MB, most of it the engine.</p>
-<p>The game's version is one project setting, Application → Config → Version (<code>1.0.0</code>). The title screen reads it with <code>ProjectSettings.get_setting("application/config/version")</code> and shows it in the corner, so the number on screen can never disagree with the build. The export preset repeats it as the file and product version that Windows shows in the file's properties.</p>
+<p>The game's version is one project setting, Application → Config → Version (<code>1.1.0</code>). The title screen reads it with <code>ProjectSettings.get_setting("application/config/version")</code> and shows it in the corner, so the number on screen can never disagree with the build. The export preset repeats it as the file and product version that Windows shows in the file's properties.</p>
 <aside class="lens note"><b>Note</b><p>Before exporting a build to keep, run the checks. Every check in <code>tests/</code> passed on the build this manual describes; the commands are in <a href="#testing">Checking the game</a>.</p></aside>
 <aside class="lens try"><b>Try it</b><p>Play once, quit, and open <code>settings.cfg</code> and <code>records.cfg</code> in a text editor (Project → Open User Data Folder). Change <code>best_floor</code> to 99 and look at the hero page. Then put a word where a number should be and confirm the game shrugs it off.</p></aside>
 
@@ -4066,17 +4345,19 @@ static func color(id: StringName) -&gt; Color:
 	Events.relics_changed.emit()
 
 
-## All "mul" values of the held relics for this name, multiplied. 1 if none.
+## All "mul" values of the held relics and the worn gear for this name,
+## multiplied. 1 if none.
 func mod(key: StringName) -&gt; float:
-	var total := 1.0
+	var total := Gear.mul(key)
 	for id in relics:
 		total *= float(Relics.ALL[id].get("mul", {}).get(key, 1.0))
 	return total
 
 
-## All "add" values of the held relics for this name, summed. 0 if none.
+## All "add" values of the held relics and the worn gear for this name,
+## summed. 0 if none.
 func bonus(key: StringName) -&gt; float:
-	var total := 0.0
+	var total := Gear.add(key)
 	for id in relics:
 		total += float(Relics.ALL[id].get("add", {}).get(key, 0.0))
 	return total
@@ -4121,6 +4402,459 @@ func _apply_relics() -&gt; void:
     <tr><td>JSON or CSV loaded at start</td><td>Data produced by designers or other tools</td><td>No types until you check them yourself</td></tr>
   </tbody>
 </table></div>
+
+<h2 id="mechanics--gear-what-you-keep">Gear: what you keep</h2>
+<figure class="shot"><img src="shots/gear_shop.png" width="640" height="360" loading="lazy" alt="A shop on floor 1. The fifth item is a piece of gear the player does not own yet."><figcaption>A shop on floor 1. The fifth item is a piece of gear the player does not own yet.</figcaption></figure>
+<p>A relic lasts one run. A piece of gear is owned for good: bought in a shop for coins, or found in a treasure room's chest (about one chest in three holds one). There are three slots, head, body and feet, and one piece can be worn in each. Gear is chosen on the hero page and a new piece goes straight on if its slot is bare.</p>
+<figure class="code"><figcaption><span>items/gear.gd</span><button class="copy" type="button">Copy</button></figcaption><pre><code class="language-gdscript">class_name Gear
+## Gear: pieces the hero owns for good. A relic lasts one run; a piece of gear,
+## once bought in a shop or found in a treasure chest, is kept in the save file
+## and can be worn in every run after that, one piece per slot.
+##
+## Effects use the same names as relics ("mul" multiplies, "add" adds), and
+## Run.mod() and Run.bonus() count the worn gear in, so no other code needs to
+## know that gear exists.
+##
+## Gear shows on the hero, whose picture is three layers (HeroSprite): a head
+## piece is a hat drawn over the head, and a body or feet piece dyes its layer
+## in the piece's "dye" colour.
+
+const SLOTS: Array[StringName] = [&amp;"head", &amp;"body", &amp;"feet"]
+const SLOT_TITLES := {&amp;"head": "Head", &amp;"body": "Body", &amp;"feet": "Feet"}
+## Where a head piece sits, measured from the middle of the hero's sprite.
+const HAT_OFFSET := Vector2(0, -19)
+
+const ALL := {
+	&amp;"leather_cap": {"slot": &amp;"head", "title": "Leather Cap", "text": "+10 maximum health", "price": 20,
+		"add": {"max_hp": 10.0}},
+	&amp;"iron_helm": {"slot": &amp;"head", "title": "Iron Helm", "text": "Take 8% less damage", "price": 40,
+		"mul": {"damage_taken": 0.92}},
+	&amp;"wizard_hat": {"slot": &amp;"head", "title": "Wizard Hat", "text": "Mana returns 30% faster", "price": 35,
+		"mul": {"mana_regen": 1.3}},
+	&amp;"crown": {"slot": &amp;"head", "title": "Crown", "text": "Enemies drop 25% more coins", "price": 55,
+		"mul": {"coins": 1.25}},
+	&amp;"cloak": {"slot": &amp;"body", "title": "Traveller's Cloak", "text": "Move 6% faster", "price": 30,
+		"dye": Color(0.3, 0.62, 0.38), "mul": {"speed": 1.06}},
+	&amp;"chainmail": {"slot": &amp;"body", "title": "Chainmail", "text": "+25 maximum health", "price": 45,
+		"dye": Color(0.62, 0.66, 0.74), "add": {"max_hp": 25.0}},
+	&amp;"leather_boots": {"slot": &amp;"feet", "title": "Leather Boots", "text": "Dash again 15% sooner", "price": 30,
+		"dye": Color(0.34, 0.2, 0.12), "mul": {"dash_cooldown": 0.85}},
+	&amp;"duelist_boots": {"slot": &amp;"feet", "title": "Duelist Boots", "text": "Slashes hit 10% harder", "price": 50,
+		"dye": Color(0.72, 0.16, 0.2), "mul": {"slash_damage": 1.1}},
+}
+
+
+static func title(id: StringName) -&gt; String:
+	return ALL[id]["title"]
+
+
+static func text(id: StringName) -&gt; String:
+	return ALL[id]["text"]
+
+
+static func icon(id: StringName) -&gt; Texture2D:
+	return load("res://assets/gear/%s.png" % id)
+
+
+## The pieces of one slot, in table order.
+static func in_slot(slot: StringName) -&gt; Array[StringName]:
+	var ids: Array[StringName] = []
+	for id: StringName in ALL:
+		if ALL[id]["slot"] == slot:
+			ids.append(id)
+	return ids
+
+
+## All "mul" values of the worn pieces for this name, multiplied. 1 if none.
+static func mul(key: StringName) -&gt; float:
+	var total := 1.0
+	for id: StringName in Save.gear_worn.values():
+		total *= float(ALL[id].get("mul", {}).get(key, 1.0))
+	return total
+
+
+## All "add" values of the worn pieces for this name, summed. 0 if none.
+static func add(key: StringName) -&gt; float:
+	var total := 0.0
+	for id: StringName in Save.gear_worn.values():
+		total += float(ALL[id].get("add", {}).get(key, 0.0))
+	return total
+
+
+## A piece the player does not own yet, or an empty name when there is none.
+static func next_unowned(rng: RandomNumberGenerator) -&gt; StringName:
+	var open: Array[StringName] = []
+	for id: StringName in ALL:
+		if not Save.gear_owned.has(id):
+			open.append(id)
+	if open.is_empty():
+		return &amp;""
+	return open[rng.randi() % open.size()]</code></pre></figure>
+<p>The table has the same shape as the relic table and uses the same effect names, and that is the whole integration: <code>Run.mod()</code> and <code>Run.bonus()</code> start from the worn gear and then go through the relics, so the player, the room and everything else that already asked those two functions gets gear for free.</p>
+<figure class="code"><figcaption><span>autoload/run.gd  ·  mod(), bonus()</span><button class="copy" type="button">Copy</button></figcaption><pre><code class="language-gdscript">## All "mul" values of the held relics and the worn gear for this name,
+## multiplied. 1 if none.
+func mod(key: StringName) -&gt; float:
+	var total := Gear.mul(key)
+	for id in relics:
+		total *= float(Relics.ALL[id].get("mul", {}).get(key, 1.0))
+	return total
+
+
+## All "add" values of the held relics and the worn gear for this name,
+## summed. 0 if none.
+func bonus(key: StringName) -&gt; float:
+	var total := Gear.add(key)
+	for id in relics:
+		total += float(Relics.ALL[id].get("add", {}).get(key, 0.0))
+	return total</code></pre></figure>
+<figure class="code"><figcaption><span>autoload/save.gd  ·  own_gear(), wear(), worn(), _load_gear()</span><button class="copy" type="button">Copy</button></figcaption><pre><code class="language-gdscript">## Adds a piece to what the player owns, puts it on if that slot is empty, and
+## writes the file at once: gear must survive even a run that is never finished.
+## Returns false for a piece already owned.
+func own_gear(id: StringName) -&gt; bool:
+	if not Gear.ALL.has(id) or gear_owned.has(id):
+		return false
+	gear_owned.append(id)
+	var slot: StringName = Gear.ALL[id]["slot"]
+	if not gear_worn.has(slot):
+		gear_worn[slot] = id
+	save_settings()
+	Events.gear_gained.emit(id)
+	Events.gear_changed.emit()
+	return true
+
+
+## Puts an owned piece on, or with an empty name leaves the slot bare.
+func wear(slot: StringName, id: StringName) -&gt; void:
+	if id == &amp;"":
+		gear_worn.erase(slot)
+	elif gear_owned.has(id) and Gear.ALL[id]["slot"] == slot:
+		gear_worn[slot] = id
+	Events.gear_changed.emit()
+
+
+## The piece worn in a slot, or an empty name.
+func worn(slot: StringName) -&gt; StringName:
+	return gear_worn.get(slot, &amp;"")
+
+
+## Only names the gear table knows are taken from the file, and only owned
+## pieces can be worn, so an edited or outdated file cannot break a run.
+func _load_gear(file: ConfigFile) -&gt; void:
+	gear_owned.clear()
+	gear_worn.clear()
+	var owned: Variant = file.get_value("gear", "owned", [])
+	if owned is Array:
+		for entry: Variant in owned:
+			var id := StringName(str(entry))
+			if Gear.ALL.has(id) and not gear_owned.has(id):
+				gear_owned.append(id)
+	var worn_names: Variant = file.get_value("gear", "worn", {})
+	if worn_names is Dictionary:
+		for key: Variant in worn_names:
+			var slot := StringName(str(key))
+			var id := StringName(str(worn_names[key]))
+			if Gear.SLOTS.has(slot) and gear_owned.has(id) and Gear.ALL[id]["slot"] == slot:
+				gear_worn[slot] = id</code></pre></figure>
+<ul>
+  <li><b>Owning writes the file at once.</b> Gear bought on floor 2 must still be there if the run is never finished, so <code>own_gear</code> saves immediately instead of waiting for the result screen.</li>
+  <li><b>The shop rolls its gear last.</b> Which piece is offered depends on what this player owns, and that differs from player to player. Rolled last, it cannot change anything else the seed decides, so two players with the same seed still get the same potions, weapon and enemies. A check builds the same shop for a player with no gear, some gear and all gear, and compares everything else.</li>
+  <li><b>For sale and found are one scene.</b> The piece that jumps out of a chest is a <code>ShopItem</code> with <code>free = true</code> and its price tag hidden.</li>
+  <li><b>The file is not trusted.</b> Only names the table knows are loaded, and a piece can only be worn if it is owned and belongs in that slot. Typing <code>crown</code> into the save file by hand does give you a crown; typing <code>golden_socks</code> gives you nothing and breaks nothing.</li>
+</ul>
+<aside class="lens gamer"><b>Gamer lens</b><p>This is the "meta progression" of a roguelite: something small that a lost run still leaves you with. The numbers are kept low on purpose (6% speed, 10 health) so gear changes how a run feels without deciding it. Note that it also applies in the daily run, so daily results are only strictly comparable between players with the same gear.</p></aside>
+
+<h2 id="mechanics--the-hero-in-three-layers">The hero in three layers</h2>
+<p>For gear to show, the hero's picture had to stop being one picture. Each of the 13 sprite sheets is cut into three: head, body and feet, in <code>assets/player/parts/</code>. Laid over each other they give the original back exactly; separately, each can be recoloured or redrawn without touching the others.</p>
+<figure class="code"><figcaption><span>tools/split_player_parts.py</span><button class="copy" type="button">Copy</button></figcaption><pre><code class="language-python">"""Cuts the hero's sprite sheets into three layers: head, body and feet.
+
+    python tools/split_player_parts.py
+
+For every assets/player/character_sprite_&lt;name&gt;.png it writes
+assets/player/parts/character_sprite_&lt;name&gt;_head.png, _body.png and _feet.png,
+each the same size as the original with only that part's pixels. Laid over
+each other the three give the original picture back exactly. The game shows
+them as three sprites, so gear can recolour one part and an artist can redraw
+one part without touching the others.
+
+How a pixel is given to a part: hair colours are always head; the shirt and
+scarf colours are always body, and the first row they appear on is where the
+body starts; shoe colours below that are feet; skin and the neutral greys go
+by height (face and goggles above the body line, hands below it). Outline
+pixels join whichever part they touch most closely.
+
+It also writes the three SpriteFrames files the game loads, by copying
+actors/player/player_frames.tres with the pictures swapped."""
+import glob
+import os
+import re
+from collections import deque
+from PIL import Image
+
+ROOT = os.path.join(os.path.dirname(__file__), "..")
+SHEETS = os.path.join(ROOT, "assets", "player")
+OUT = os.path.join(SHEETS, "parts")
+FRAMES = os.path.join(ROOT, "actors", "player")
+FRAME = 64
+PARTS = ("head", "body", "feet")
+
+HAIR = {(223, 113, 38), (215, 87, 0), (237, 138, 69), (106, 43, 0)}
+SHIRT = {(155, 173, 183), (188, 200, 207), (172, 50, 50)}
+SHOES = {(143, 86, 59), (101, 63, 47), (65, 46, 42), (79, 59, 55)}
+OUTLINE = {(0, 0, 0), (28, 28, 28), (120, 64, 64)}
+
+
+def classify(frame):
+    """Returns {(x, y): part index} for every painted pixel of one frame."""
+    px = frame.load()
+    painted = [(x, y) for y in range(FRAME) for x in range(FRAME) if px[x, y][3] &gt; 0]
+    shirt_rows = [y for x, y in painted if px[x, y][:3] in SHIRT]
+    body_top = min(shirt_rows) if shirt_rows else FRAME
+    part = {}
+    for x, y in painted:
+        colour = px[x, y][:3]
+        if colour in OUTLINE:
+            continue
+        if colour in HAIR:
+            part[x, y] = 0
+        elif colour in SHIRT:
+            part[x, y] = 1
+        elif colour in SHOES and y &gt;= body_top + 3:
+            part[x, y] = 2
+        else:
+            part[x, y] = 0 if y &lt; body_top else 1
+    # outlines: spread the parts outwards through the outline pixels
+    queue = deque(part.keys())
+    todo = {p for p in painted if p not in part}
+    while queue and todo:
+        x, y = queue.popleft()
+        for near in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+            if near in todo:
+                todo.discard(near)
+                part[near] = part[x, y]
+                queue.append(near)
+    for p in todo:                      # a frame of nothing but outline: by height
+        part[p] = 0 if p[1] &lt; body_top else 1
+    return part
+
+
+def split(path):
+    sheet = Image.open(path).convert("RGBA")
+    layers = [Image.new("RGBA", sheet.size, (0, 0, 0, 0)) for _ in PARTS]
+    for i in range(sheet.size[0] // FRAME):
+        frame = sheet.crop((i * FRAME, 0, (i + 1) * FRAME, FRAME))
+        for (x, y), index in classify(frame).items():
+            layers[index].putpixel((i * FRAME + x, y), frame.getpixel((x, y)))
+    name = os.path.splitext(os.path.basename(path))[0]
+    for part, layer in zip(PARTS, layers):
+        layer.save(os.path.join(OUT, "%s_%s.png" % (name, part)))
+    return name
+
+
+def write_frames(part):
+    text = open(os.path.join(FRAMES, "player_frames.tres"), encoding="utf-8").read()
+    text = re.sub(r' uid="uid://[a-z0-9]+"', "", text)
+    text = re.sub(r'res://assets/player/(character_sprite_\w+)\.png',
+                  lambda m: "res://assets/player/parts/%s_%s.png" % (m.group(1), part), text)
+    with open(os.path.join(FRAMES, "player_frames_%s.tres" % part), "w", encoding="utf-8", newline="\n") as out:
+        out.write(text)
+
+
+if __name__ == "__main__":
+    os.makedirs(OUT, exist_ok=True)
+    for sheet_path in sorted(glob.glob(os.path.join(SHEETS, "character_sprite_*.png"))):
+        print("split", split(sheet_path))
+    for part_name in PARTS:
+        write_frames(part_name)
+        print("wrote player_frames_%s.tres" % part_name)</code></pre></figure>
+<p>The cut is made by colour, not by a straight line, because the head bobs and the hair hangs down beside the body in the side views. Hair colours are always head, shirt colours always body, shoe colours below the shirt are feet, and skin goes by height: face above the first shirt row, hands below it. Outline pixels join whichever part they touch. A check lays the three parts back together and compares every pixel with the original, and fails if any pixel is in two parts.</p>
+<figure class="code"><figcaption><span>actors/player/hero_sprite.gd</span><button class="copy" type="button">Copy</button></figcaption><pre><code class="language-gdscript">class_name HeroSprite
+extends AnimatedSprite2D
+## The hero's picture, built from three layers: feet, body and head, each its
+## own sprite sheet (assets/player/parts/, cut by tools/split_player_parts.py).
+## The layers play the same animation in step, so to the rest of the game this
+## is one AnimatedSprite2D: call play() on it as usual.
+##
+## Layers are what lets gear show. A body piece dyes the body layer, boots dye
+## the feet layer, and a head piece is a hat drawn on top of the head layer.
+## The game's hero and the preview on the hero page are both this node.
+
+const SHADER := preload("res://actors/hit_flash.gdshader")
+const PARTS: Array[StringName] = [&amp;"feet", &amp;"body", &amp;"head"]      # drawn in this order
+const FRAMES := {
+	&amp;"feet": preload("res://actors/player/player_frames_feet.tres"),
+	&amp;"body": preload("res://actors/player/player_frames_body.tres"),
+	&amp;"head": preload("res://actors/player/player_frames_head.tres"),
+}
+
+var layers := {}                       # part -&gt; the AnimatedSprite2D showing it (feet: this node)
+var materials := {}                    # part -&gt; its ShaderMaterial
+var hat := Sprite2D.new()
+
+var _flash_tween: Tween
+
+
+func _ready() -&gt; void:
+	sprite_frames = FRAMES[&amp;"feet"]    # in the editor the scene shows the whole hero; in the game this node is the feet
+	for part in PARTS:
+		var layer: AnimatedSprite2D = self
+		if part != &amp;"feet":
+			layer = AnimatedSprite2D.new()
+			layer.sprite_frames = FRAMES[part]
+			add_child(layer)
+		var material_of_part := ShaderMaterial.new()
+		material_of_part.shader = SHADER
+		layer.material = material_of_part
+		layers[part] = layer
+		materials[part] = material_of_part
+	hat.position = Gear.HAT_OFFSET
+	add_child(hat)
+	animation_changed.connect(_keep_in_step)
+	frame_changed.connect(_keep_in_step)
+	Events.gear_changed.connect(dress)
+	set_shader_value(&amp;"amount", 0.0)
+	dress()
+	_keep_in_step()
+
+
+## The body and head show whatever frame the feet are on.
+func _keep_in_step() -&gt; void:
+	for part: StringName in [&amp;"body", &amp;"head"]:
+		var layer: AnimatedSprite2D = layers[part]
+		layer.animation = animation
+		layer.frame = frame
+	# the side views do not have the head in the middle of the frame
+	var facing := String(animation)
+	hat.position.x = -3.0 if facing.contains("left") else 3.0 if facing.contains("right") else 0.0
+
+
+## Applies the chosen colour scheme and everything worn.
+func dress() -&gt; void:
+	var look: Dictionary = Save.look()
+	set_shader_value(&amp;"hue_shift", look["hue"])
+	set_shader_value(&amp;"saturation", look["saturation"])
+	for part: StringName in [&amp;"body", &amp;"feet"]:
+		var id := Save.worn(part)
+		var dyed: bool = id != &amp;"" and Gear.ALL[id].has("dye")
+		(materials[part] as ShaderMaterial).set_shader_parameter(&amp;"dye", 1.0 if dyed else 0.0)
+		if dyed:
+			(materials[part] as ShaderMaterial).set_shader_parameter(&amp;"dye_color", Gear.ALL[id]["dye"])
+	var head := Save.worn(&amp;"head")
+	hat.texture = Gear.icon(head) if head != &amp;"" else null
+
+
+## Sets one shader value on all three layers.
+func set_shader_value(parameter: StringName, value: Variant) -&gt; void:
+	for part in PARTS:
+		(materials[part] as ShaderMaterial).set_shader_parameter(parameter, value)
+
+
+## The whole hero blinks towards a colour and back.
+func flash(color: Color, amount: float, time: float) -&gt; void:
+	if _flash_tween:
+		_flash_tween.kill()
+	set_shader_value(&amp;"flash_color", color)
+	_flash_tween = create_tween()
+	_flash_tween.tween_method(func(value: float) -&gt; void: set_shader_value(&amp;"amount", value), amount, 0.0, time)
+
+
+## A tint over every layer (burning, slowed).
+func tint(color: Color) -&gt; void:
+	for part in PARTS:
+		(layers[part] as AnimatedSprite2D).self_modulate = color</code></pre></figure>
+<ul>
+  <li><b>One node to the outside.</b> <code>HeroSprite</code> is an <code>AnimatedSprite2D</code> that shows the feet and owns two more for body and head. Its <code>animation_changed</code> and <code>frame_changed</code> signals copy the animation and frame to the other two, so the player script still calls <code>sprite.play("walk_left")</code> and knows nothing about layers.</li>
+  <li><b>A material per layer.</b> All three use the character shader, each with its own <code>ShaderMaterial</code>, so a value can be set on one layer (a dye) or on all three (the hit flash, the colour scheme).</li>
+  <li><b>Head pieces are hats.</b> A hat is a fourth sprite on top, nudged 3 pixels sideways in the side views, where the head is not in the middle of the frame.</li>
+</ul>
+<p>Body and feet pieces use a new stage of the character shader, the dye. It replaces the colour of cloth and leather with the piece's colour while keeping light and shade, and leaves the two skin colours and the black outline alone, so the cloak turns the shirt green and not the hands:</p>
+<figure class="code"><figcaption><span>actors/hit_flash.gdshader</span><button class="copy" type="button">Copy</button></figcaption><pre><code class="language-glsl">shader_type canvas_item;
+// The shader on every character sprite (player, enemies, bosses). It does five
+// separate things, each switched by its own uniform, in this order:
+//   recolour  -&gt;  dye  -&gt;  glow  -&gt;  shimmer  -&gt;  flash  -&gt;  dissolve
+// With every uniform at its default the sprite is drawn exactly as its texture.
+
+// Flash: blends the sprite towards one flat colour. White for a hit, red for a wind-up.
+uniform float amount : hint_range(0.0, 1.0) = 0.0;
+uniform vec4 flash_color : source_color = vec4(1.0, 1.0, 1.0, 1.0);
+// Glow: a lasting blend towards glow_color by its alpha. Unlike a tint (which
+// multiplies and so cannot brighten black art) this shows on any sprite.
+uniform vec4 glow_color : source_color = vec4(0.0, 0.0, 0.0, 0.0);
+// Recolour: hue_shift turns every colour round the colour wheel (0 to 1 is one
+// full turn), saturation below 1 washes it out. The player's chosen look uses these.
+uniform float hue_shift = 0.0;
+uniform float saturation = 1.0;
+// Dye: repaints cloth and leather in dye_color, keeping light and shade, and
+// leaves skin alone. Gear uses it on one layer of the hero (body or feet).
+uniform float dye : hint_range(0.0, 1.0) = 0.0;
+uniform vec4 dye_color : source_color = vec4(1.0, 1.0, 1.0, 1.0);
+// Shimmer: a bright band that keeps travelling across the sprite. Elites use it.
+uniform float shimmer : hint_range(0.0, 1.0) = 0.0;
+uniform vec3 shimmer_color : source_color = vec3(1.0, 0.92, 0.55);
+// Dissolve: 0 draws everything, 1 nothing. In between, art pixels vanish one by
+// one in a random order, each glowing for a moment before it goes. Death uses it.
+uniform float dissolve : hint_range(0.0, 1.0) = 0.0;
+uniform vec3 ember_color : source_color = vec3(1.0, 0.75, 0.3);
+
+varying vec4 tint;
+
+vec3 recolour(vec3 colour) {
+	// a rotation around the grey axis of the colour cube
+	const vec3 axis = vec3(0.57735);
+	float angle = hue_shift * 6.2831853;
+	vec3 turned = colour * cos(angle) + cross(axis, colour) * sin(angle) + axis * dot(axis, colour) * (1.0 - cos(angle));
+	float grey = dot(turned, vec3(0.299, 0.587, 0.114));
+	return mix(vec3(grey), turned, saturation);
+}
+
+// A fixed pseudo-random number from 0 to 1 for a position: the same position
+// always gives the same number, which is what a shader needs instead of randf().
+float random_at(vec2 where) {
+	return fract(sin(dot(where, vec2(127.1, 311.7))) * 43758.5453);
+}
+
+void vertex() {
+	tint = COLOR;
+}
+
+void fragment() {
+	vec4 tex = texture(TEXTURE, UV);
+	// which pixel of the art this is: UV runs 0..1 over the texture, and
+	// TEXTURE_PIXEL_SIZE is the size of one of its pixels in UV
+	vec2 art_pixel = floor(UV / TEXTURE_PIXEL_SIZE);
+
+	vec3 lit = recolour(tex.rgb);
+	// the two skin colours of the art, and the black outline, stay as they are
+	float skin = step(distance(tex.rgb, vec3(0.973, 0.816, 0.722)), 0.06) + step(distance(tex.rgb, vec3(0.847, 0.627, 0.471)), 0.06);
+	float brightness = dot(tex.rgb, vec3(0.299, 0.587, 0.114));
+	float dyed = dye * (1.0 - min(skin, 1.0)) * step(0.12, brightness);
+	lit = mix(lit, dye_color.rgb * min(brightness * 1.5 + 0.1, 1.0), dyed);
+	lit = mix(lit, glow_color.rgb, glow_color.a);
+
+	// a diagonal band, a few art pixels wide, moving with TIME
+	float band = sin((art_pixel.x + art_pixel.y) * 0.45 - TIME * 5.0);
+	lit += shimmer_color * shimmer * smoothstep(0.9, 1.0, band);
+
+	lit = mix(lit, flash_color.rgb, amount);
+
+	float order = random_at(art_pixel);          // this pixel's turn to vanish
+	if (order &lt; dissolve) {
+		discard;
+	}
+	if (dissolve &gt; 0.0 &amp;&amp; order &lt; dissolve + 0.15) {
+		lit = ember_color;                       // about to go: glow
+	}
+	COLOR = vec4(lit, tex.a) * tint;
+}</code></pre></figure>
+<div class="table-wrap"><table>
+  <thead><tr><th>How to show equipment on a character</th><th>Fits</th><th>Notes</th></tr></thead>
+  <tbody>
+    <tr class="chosen"><td>Layers cut from the base art, dyed by a shader (chosen)</td><td>Many pieces, little art</td><td>A new piece is a row in the table and a colour; shapes do not change</td></tr>
+    <tr class="chosen"><td>An extra sprite on top (the hats)</td><td>Pieces with a shape of their own that sits still on the body</td><td>One small picture per piece; must be placed per view</td></tr>
+    <tr><td>A full sprite sheet per piece and layer</td><td>Pieces that change the silhouette in every frame</td><td>Best looking; 13 sheets to draw for every piece</td></tr>
+    <tr><td>Palette swap with a lookup texture</td><td>Art drawn with a fixed palette</td><td>Exact control of every colour; needs art made for it</td></tr>
+  </tbody>
+</table></div>
+<aside class="lens try"><b>Try it</b><p>Add a piece: in <code>items/gear.gd</code> add <code>&amp;"snow_boots": {"slot": &amp;"feet", "title": "Snow Boots", "text": "Move 4% faster", "price": 25, "dye": Color(0.8, 0.9, 1.0), "mul": {"speed": 1.04}}</code>, put any 24 × 24 picture at <code>assets/gear/snow_boots.png</code>, and run the game. It will turn up in shops and chests, save, show on the hero page and whiten the hero's shoes, with no other change.</p></aside>
 
 <h2 id="mechanics--breakable-props">Breakable props</h2>
 <figure class="code"><figcaption><span>objects/breakable.gd</span><button class="copy" type="button">Copy</button></figcaption><pre><code class="language-gdscript">class_name Breakable
@@ -4670,7 +5404,7 @@ void fragment() {
 <figure class="code"><figcaption><span>actors/hit_flash.gdshader</span><button class="copy" type="button">Copy</button></figcaption><pre><code class="language-glsl">shader_type canvas_item;
 // The shader on every character sprite (player, enemies, bosses). It does five
 // separate things, each switched by its own uniform, in this order:
-//   recolour  -&gt;  glow  -&gt;  shimmer  -&gt;  flash  -&gt;  dissolve
+//   recolour  -&gt;  dye  -&gt;  glow  -&gt;  shimmer  -&gt;  flash  -&gt;  dissolve
 // With every uniform at its default the sprite is drawn exactly as its texture.
 
 // Flash: blends the sprite towards one flat colour. White for a hit, red for a wind-up.
@@ -4683,6 +5417,10 @@ uniform vec4 glow_color : source_color = vec4(0.0, 0.0, 0.0, 0.0);
 // full turn), saturation below 1 washes it out. The player's chosen look uses these.
 uniform float hue_shift = 0.0;
 uniform float saturation = 1.0;
+// Dye: repaints cloth and leather in dye_color, keeping light and shade, and
+// leaves skin alone. Gear uses it on one layer of the hero (body or feet).
+uniform float dye : hint_range(0.0, 1.0) = 0.0;
+uniform vec4 dye_color : source_color = vec4(1.0, 1.0, 1.0, 1.0);
 // Shimmer: a bright band that keeps travelling across the sprite. Elites use it.
 uniform float shimmer : hint_range(0.0, 1.0) = 0.0;
 uniform vec3 shimmer_color : source_color = vec3(1.0, 0.92, 0.55);
@@ -4718,7 +5456,13 @@ void fragment() {
 	// TEXTURE_PIXEL_SIZE is the size of one of its pixels in UV
 	vec2 art_pixel = floor(UV / TEXTURE_PIXEL_SIZE);
 
-	vec3 lit = mix(recolour(tex.rgb), glow_color.rgb, glow_color.a);
+	vec3 lit = recolour(tex.rgb);
+	// the two skin colours of the art, and the black outline, stay as they are
+	float skin = step(distance(tex.rgb, vec3(0.973, 0.816, 0.722)), 0.06) + step(distance(tex.rgb, vec3(0.847, 0.627, 0.471)), 0.06);
+	float brightness = dot(tex.rgb, vec3(0.299, 0.587, 0.114));
+	float dyed = dye * (1.0 - min(skin, 1.0)) * step(0.12, brightness);
+	lit = mix(lit, dye_color.rgb * min(brightness * 1.5 + 0.1, 1.0), dyed);
+	lit = mix(lit, glow_color.rgb, glow_color.a);
 
 	// a diagonal band, a few art pixels wide, moving with TIME
 	float band = sin((art_pixel.x + art_pixel.y) * 0.45 - TIME * 5.0);
@@ -4980,7 +5724,7 @@ void fragment() {
 <section class="chapter" id="testing" data-part="Working practices" data-title="Checking the game">
 <div class="eyebrow">Working practices</div>
 <h1>Checking the game</h1>
-<p class="lede">Every phase of this game was checked by a script before it was called done: 464 checks in 13 scenes, run from the command line with no window. They found real bugs that playing would have taken hours to hit, and they are why later phases could change early code without fear.</p>
+<p class="lede">Every phase of this game was checked by a script before it was called done: 543 checks in 15 scenes, run from the command line with no window. They found real bugs that playing would have taken hours to hit, and they are why later phases could change early code without fear.</p>
 <div class="uses"><b>Godot features used</b><span>--headless</span><span>--fixed-fps</span><span>Input.action_press()</span><span>physics_frame</span><span>get_tree().quit()</span><span>viewport screenshots</span></div>
 
 <h2 id="testing--a-check-is-a-scene">A check is a scene</h2>

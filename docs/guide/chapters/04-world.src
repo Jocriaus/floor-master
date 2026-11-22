@@ -40,6 +40,16 @@ Room        [Node2D]        room.gd; y-sort on
 :::note
 <p>Tables caused a visible bug late in the project. A prop's collider normally covers only the bottom 60% of its art, so the player can stand "behind" a barrel and be partly hidden. The three tables are 195 pixels tall and seen from above; with a 60% collider the player could walk into the top part and end up drawn <i>under the tabletop</i>. Tables now have a collider over their whole surface. The rule: an upright object is solid at its base, a flat object is solid all over.</p>
 :::
+<h2>Where a prop stands</h2>
+<p>Y-sort compares one number per object: the Y of its node. For that to look right the node must sit where the object <i>touches the floor</i>. Two more bugs came from getting that wrong, and both were reported from play with a screenshot.</p>
+<ul>
+  <li><b>Empty space under the art.</b> The chair pictures are 32 pixels tall but painted only on the top 24; the table pictures have 18 to 23 empty rows at the bottom. The props were placed with their node at the bottom of the <i>image</i>, so the game believed a chair stood 8 pixels lower than it looked, and drew it over a player standing in front of it. Every prop's `base_offset` now puts the node at the bottom of the <i>paint</i>, and a check reads each image with `get_used_rect()` and compares.</li>
+  <li><b>Things that lie flat.</b> A broken glass on the floor was sorted like a standing object, so it was drawn over the player's face whenever the player stood just above it. Glasses and plates are marked `tabletop`: on a table they become a child of the table (drawn right after it, sorted as one object); with no table under them they go on the floor layer, under every actor.</li>
+</ul>
+:::src dungeon/room.gd#_put_down
+:::backend
+<p>The lesson is the usual one about derived data. "Bottom of the image" was a stand-in for "where it touches the floor", true for most pictures and silently false for some. The fix was to measure the real thing (the painted rows) and to add a check that measures it again for every prop.</p>
+:::
 
 <h2>Doors made from the room image</h2>
 <p>The room art has no door openings: every wall is solid brick. A door is built from what the art does have:</p>
@@ -198,7 +208,12 @@ Enemy        [CharacterBody2D]  enemy.gd; on layer "enemy", looks at "world"
 <h2>Finding the way: AStarGrid2D</h2>
 <p>Each room keeps a grid of 32 × 18 cells, 20 pixels each. A cell is solid if a wall or a solid prop covers it. `AStarGrid2D` is Godot's built-in shortest-path search on such a grid.</p>
 :::src dungeon/room.gd#_build_path_grid,find_path,to_grid
-:::src actors/enemies/enemy.gd#_chase_direction
+:::src actors/enemies/enemy.gd#_chase_direction,_path_direction
+<p>Two details keep walkers from getting stuck, both found by watching a skeleton stand still behind a chair:</p>
+<ul>
+  <li><b>A search from or to a solid cell finds nothing.</b> A cell is solid if furniture touches any part of it, so a player brushing against a table stands in a "solid" cell, and so does an enemy that was knocked against one. `AStarGrid2D` then returns an empty path and the enemy used to walk in a straight line into the furniture. `find_path` now moves both ends to the nearest free cell first (`_free_cell`).</li>
+  <li><b>A walker that hardly moves turns aside.</b> If it covers less than 30% of its speed for 0.3 seconds (a corner, another enemy in the way), it steers about 80 degrees to one side for a moment, the other side next time, and then searches again.</li>
+</ul>
 <ul>
   <li>The grid is built once per room, and rebuilt only when a barrel or crate is smashed. The Unity prototype rescanned its path graph <i>every frame</i>.</li>
   <li>An enemy asks for a new path every 0.4 seconds, not every frame. Each starts at a random point in that interval so a group's searches are spread over several frames.</li>

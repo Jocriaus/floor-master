@@ -29,7 +29,7 @@ const STAIRS := preload("res://objects/stairs.tscn")
 const RELIC := preload("res://objects/relic_pickup.tscn")
 const CRATE := preload("res://objects/props/crate.tscn")
 const BASEMENT_TINT := Color(0.55, 0.55, 0.72)
-const SHOP_SPOTS: Array[Vector2] = [Vector2(215, 200), Vector2(285, 200), Vector2(355, 200), Vector2(425, 200)]
+const SHOP_SPOTS: Array[Vector2] = [Vector2(180, 200), Vector2(250, 200), Vector2(320, 200), Vector2(390, 200), Vector2(460, 200)]
 
 ## Background variants (the three Closed Room images). One is picked per room.
 @export var backgrounds: Array[Texture2D] = []
@@ -173,6 +173,12 @@ func _add_special_contents() -> void:
 			weapon.weapon_id = Weapons.FOR_SALE[rng.randi() % Weapons.FOR_SALE.size()]
 			weapon.position = _free_spot(SHOP_SPOTS[3])
 			sorted.add_child(weapon)
+			# and one piece of gear the player does not own yet, if any is left.
+			# Rolled last: what is owned differs between players, and must not
+			# change anything else a seed decides
+			var gear_id := Gear.next_unowned(rng)
+			if gear_id != &"":
+				_add_gear(gear_id, _free_spot(SHOP_SPOTS[4]), false)
 
 
 ## The hatch lies somewhere in the middle of the room with a crate on top.
@@ -207,6 +213,16 @@ func add_breakable(scene: PackedScene, local_pos: Vector2) -> Breakable:
 	return prop
 
 
+## A piece of gear standing in the room: for sale, or free when it was found.
+func _add_gear(id: StringName, at: Vector2, free: bool) -> void:
+	var item: ShopItem = SHOP_ITEM.instantiate()
+	item.kind = ShopItem.Kind.GEAR
+	item.gear_id = id
+	item.free = free
+	item.position = at.clamp(FLOOR_RECT.position, FLOOR_RECT.end)
+	sorted.add_child(item)
+
+
 func _add_relic(id: StringName, at: Vector2) -> void:
 	var relic: RelicPickup = RELIC.instantiate()
 	relic.relic_id = id
@@ -234,6 +250,10 @@ func _on_chest_opened(chest: TreasureChest) -> void:
 		_add_pickup.call_deferred(HEALTH_POTION, chest.position + Vector2(-34, 4), 1)
 	if rng.randf() < chest.mana_potion_chance:
 		_add_pickup.call_deferred(MANA_POTION, chest.position + Vector2(34, 4), 1)
+	if chest.gear_chance > 0.0 and rng.randf() < chest.gear_chance:
+		var gear_id := Gear.next_unowned(rng)
+		if gear_id != &"":
+			_add_gear.call_deferred(gear_id, chest.position + Vector2(0, 44), true)
 
 
 ## The nearest point on the floor. Flying enemies pass over furniture, so
@@ -484,6 +504,7 @@ func _make_small(chest: TreasureChest) -> void:
 	chest.coins_max = 3
 	chest.coin_piles = 1
 	chest.health_potion_chance = 0.1
+	chest.gear_chance = 0.0
 	chest.mana_potion_chance = 0.1
 	chest.opened.connect(_on_chest_opened)
 

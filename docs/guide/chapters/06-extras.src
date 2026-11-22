@@ -28,6 +28,48 @@
   </tbody>
 </table>
 
+<h2>Gear: what you keep</h2>
+:::shot gear_shop A shop on floor 1. The fifth item is a piece of gear the player does not own yet.
+<p>A relic lasts one run. A piece of gear is owned for good: bought in a shop for coins, or found in a treasure room's chest (about one chest in three holds one). There are three slots, head, body and feet, and one piece can be worn in each. Gear is chosen on the hero page and a new piece goes straight on if its slot is bare.</p>
+:::src items/gear.gd
+<p>The table has the same shape as the relic table and uses the same effect names, and that is the whole integration: `Run.mod()` and `Run.bonus()` start from the worn gear and then go through the relics, so the player, the room and everything else that already asked those two functions gets gear for free.</p>
+:::src autoload/run.gd#mod,bonus
+:::src autoload/save.gd#own_gear,wear,worn,_load_gear
+<ul>
+  <li><b>Owning writes the file at once.</b> Gear bought on floor 2 must still be there if the run is never finished, so `own_gear` saves immediately instead of waiting for the result screen.</li>
+  <li><b>The shop rolls its gear last.</b> Which piece is offered depends on what this player owns, and that differs from player to player. Rolled last, it cannot change anything else the seed decides, so two players with the same seed still get the same potions, weapon and enemies. A check builds the same shop for a player with no gear, some gear and all gear, and compares everything else.</li>
+  <li><b>For sale and found are one scene.</b> The piece that jumps out of a chest is a `ShopItem` with `free = true` and its price tag hidden.</li>
+  <li><b>The file is not trusted.</b> Only names the table knows are loaded, and a piece can only be worn if it is owned and belongs in that slot. Typing `crown` into the save file by hand does give you a crown; typing `golden_socks` gives you nothing and breaks nothing.</li>
+</ul>
+:::gamer
+<p>This is the "meta progression" of a roguelite: something small that a lost run still leaves you with. The numbers are kept low on purpose (6% speed, 10 health) so gear changes how a run feels without deciding it. Note that it also applies in the daily run, so daily results are only strictly comparable between players with the same gear.</p>
+:::
+
+<h2>The hero in three layers</h2>
+<p>For gear to show, the hero's picture had to stop being one picture. Each of the 13 sprite sheets is cut into three: head, body and feet, in `assets/player/parts/`. Laid over each other they give the original back exactly; separately, each can be recoloured or redrawn without touching the others.</p>
+:::src tools/split_player_parts.py
+<p>The cut is made by colour, not by a straight line, because the head bobs and the hair hangs down beside the body in the side views. Hair colours are always head, shirt colours always body, shoe colours below the shirt are feet, and skin goes by height: face above the first shirt row, hands below it. Outline pixels join whichever part they touch. A check lays the three parts back together and compares every pixel with the original, and fails if any pixel is in two parts.</p>
+:::src actors/player/hero_sprite.gd
+<ul>
+  <li><b>One node to the outside.</b> `HeroSprite` is an `AnimatedSprite2D` that shows the feet and owns two more for body and head. Its `animation_changed` and `frame_changed` signals copy the animation and frame to the other two, so the player script still calls `sprite.play("walk_left")` and knows nothing about layers.</li>
+  <li><b>A material per layer.</b> All three use the character shader, each with its own `ShaderMaterial`, so a value can be set on one layer (a dye) or on all three (the hit flash, the colour scheme).</li>
+  <li><b>Head pieces are hats.</b> A hat is a fourth sprite on top, nudged 3 pixels sideways in the side views, where the head is not in the middle of the frame.</li>
+</ul>
+<p>Body and feet pieces use a new stage of the character shader, the dye. It replaces the colour of cloth and leather with the piece's colour while keeping light and shade, and leaves the two skin colours and the black outline alone, so the cloak turns the shirt green and not the hands:</p>
+:::src actors/hit_flash.gdshader
+<table>
+  <thead><tr><th>How to show equipment on a character</th><th>Fits</th><th>Notes</th></tr></thead>
+  <tbody>
+    <tr class="chosen"><td>Layers cut from the base art, dyed by a shader (chosen)</td><td>Many pieces, little art</td><td>A new piece is a row in the table and a colour; shapes do not change</td></tr>
+    <tr class="chosen"><td>An extra sprite on top (the hats)</td><td>Pieces with a shape of their own that sits still on the body</td><td>One small picture per piece; must be placed per view</td></tr>
+    <tr><td>A full sprite sheet per piece and layer</td><td>Pieces that change the silhouette in every frame</td><td>Best looking; 13 sheets to draw for every piece</td></tr>
+    <tr><td>Palette swap with a lookup texture</td><td>Art drawn with a fixed palette</td><td>Exact control of every colour; needs art made for it</td></tr>
+  </tbody>
+</table>
+:::try
+<p>Add a piece: in `items/gear.gd` add `&"snow_boots": {"slot": &"feet", "title": "Snow Boots", "text": "Move 4% faster", "price": 25, "dye": Color(0.8, 0.9, 1.0), "mul": {"speed": 1.04}}`, put any 24 × 24 picture at `assets/gear/snow_boots.png`, and run the game. It will turn up in shops and chests, save, show on the hero page and whiten the hero's shoes, with no other change.</p>
+:::
+
 <h2>Breakable props</h2>
 :::src objects/breakable.gd
 <p>`Breakable` extends `Prop` and adds a hurtbox on the enemy layer, built in code from the prop's own collision rectangle. Whatever hurts enemies now breaks barrels and crates, with no change to the weapon. When one breaks, the room rebuilds its path grid so enemies can walk through the gap. The debris is a `CPUParticles2D`: a node that throws many small squares with a velocity, a spread and gravity.</p>

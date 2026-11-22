@@ -47,6 +47,8 @@ Run    ──emit──▶ Events.xp_changed ─────────▶ HUD
 <h2>Treasure chest and shop</h2>
 :::src objects/treasure_chest.gd
 <p>The chest is a prop with a hurtbox on the enemy layer, so "open the chest" is "hit it with your weapon" and needed no interaction system. It emits `opened`; the room, which owns the random generator, decides the loot.</p>
+<p>The chests that stand in ordinary rooms as furniture are the same scene with smaller numbers: the room swaps them in while it furnishes itself and sets 1 to 3 coins, a small chance of a potion and no gear. One scene, two sets of exported numbers, no second script.</p>
+:::src dungeon/room.gd#_make_small
 :::src objects/shop_item.gd
 <p>Shop goods are bought by walking into them. `Run.spend_coins` returns whether the purchase went through, so the check and the payment are one step.</p>
 <table>
@@ -213,10 +215,34 @@ slash=[{"type": "mouse", "button": 1}, {"type": "key", "code": 74}, {"type": "jo
   </tbody>
 </table>
 
+<h2>Continue: a run that survives closing the game</h2>
+<p>The title screen shows a Continue button when a run is in progress. The run is written to `user://run.cfg` each time a floor begins, and deleted the moment the run ends, so Continue returns you to the start of the floor you had reached with everything you carried when you arrived.</p>
+:::src autoload/run.gd#to_data,restore
+:::src autoload/save.gd#save_run,load_run,clear_run
+:::src game.gd#_ready
+<ul>
+  <li><b>What is saved is small</b> because the dungeon is not in it. The seed and the floor number rebuild the same map, the same furniture and the same enemies; only what the player changed has to be stored: level, XP, coins, potions, relics, weapon, time, health and mana.</li>
+  <li><b>When</b> matters more than how. Saving at the start of a floor means no half-cleared rooms to describe, and no way to save in the middle of a boss fight. The price is that leaving in the middle of a floor loses that floor's progress.</li>
+  <li><b>The save is written before the floor is built.</b> Building a floor hands out its relics and remembers which were handed out. Saved after building, a continued run rebuilt the floor, saw that relic as taken and put a different one in the basement. The check that caught it compares the basement's relic before and after continuing.</li>
+  <li><b>Death deletes the file at once</b>, before the result screen appears, so closing the window on the death animation does not undo the death.</li>
+  <li><b>Loading validates.</b> The floor is clamped to 1 to 5, counts cannot be negative, relic and weapon names must exist in their tables, and a file with a dead hero or text where a number belongs is treated as no run at all.</li>
+</ul>
+:::backend
+<p>This is a snapshot, not an event log, and it is deliberately taken at a quiet point where the state is small and consistent: the same reason you checkpoint a job between stages and not in the middle of one. `Run.continuing` is a one-shot flag the title sets and the play scene clears, the equivalent of passing a parameter to the next page.</p>
+:::
+<table>
+  <thead><tr><th>When to save a run</th><th>Player gets</th><th>Cost</th></tr></thead>
+  <tbody>
+    <tr class="chosen"><td>At the start of each floor (chosen)</td><td>Back to the start of the floor</td><td>Tiny file, nothing about rooms to store; a floor can be retried by quitting, but never after dying</td></tr>
+    <tr><td>On every room cleared</td><td>Back to the last cleared room</td><td>Must store which rooms are cleared, what was picked up, opened and broken</td></tr>
+    <tr><td>Everything, on quit</td><td>Exactly where they left</td><td>Every enemy, projectile and timer needs saving and restoring; many ways to load a broken state</td></tr>
+  </tbody>
+</table>
+
 <h2>The hero page</h2>
-:::shot hero The hero page with the Violet colour scheme chosen.
-:::src ui/home.gd#_ready,_choose_look,_show_look
-<p>The preview is an ordinary `AnimatedSprite2D` inside the UI. The six colour schemes are two numbers each (a hue turn and a saturation) handed to the character's shader, which the game then uses for the player too.</p>
+:::shot hero The hero page: Violet colours, a wizard hat, the green cloak and red boots.
+:::src ui/home.gd#_ready,_choose_look,_show_look,_build_gear_rows,_next_piece,_show_gear
+<p>The preview is the same `HeroSprite` node the game uses for the player, inside the UI, so whatever the page shows is what the dungeon will show. The six colour schemes are two numbers each (a hue turn and a saturation) handed to the character's shader. The gear column has one button per slot; pressing it steps through the owned pieces of that slot and "Nothing". How gear works is in <a href="#mechanics">Extra mechanics</a>.</p>
 
 <h2>Exporting a build</h2>
 :::editor dialog_export The export dialog with this project's Windows preset.
@@ -226,7 +252,7 @@ slash=[{"type": "mouse", "button": 1}, {"type": "key", "code": 74}, {"type": "jo
   <li>Export Project, or from a terminal: `godot --headless --path . --export-release "Windows Desktop" build/FloorMaster.exe`.</li>
 </ol>
 <p>The preset excludes `tests/*` and `tools/*` and embeds the data in the executable, so the build is one file of about 105 MB, most of it the engine.</p>
-<p>The game's version is one project setting, Application → Config → Version (`1.0.0`). The title screen reads it with `ProjectSettings.get_setting("application/config/version")` and shows it in the corner, so the number on screen can never disagree with the build. The export preset repeats it as the file and product version that Windows shows in the file's properties.</p>
+<p>The game's version is one project setting, Application → Config → Version (`1.1.0`). The title screen reads it with `ProjectSettings.get_setting("application/config/version")` and shows it in the corner, so the number on screen can never disagree with the build. The export preset repeats it as the file and product version that Windows shows in the file's properties.</p>
 :::note
 <p>Before exporting a build to keep, run the checks. Every check in `tests/` passed on the build this manual describes; the commands are in <a href="#testing">Checking the game</a>.</p>
 :::

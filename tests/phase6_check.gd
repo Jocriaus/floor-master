@@ -220,8 +220,8 @@ func _game_checks() -> void:
 		if child is ShopItem:
 			items.append(child)
 	var kinds := items.map(func(i: ShopItem) -> int: return i.kind)
-	_check("the shop sells both potions, one upgrade and a weapon",
-		items.size() == 4 and kinds.has(ShopItem.Kind.HEALTH_POTION) and kinds.has(ShopItem.Kind.MANA_POTION)
+	_check("the shop sells both potions, one upgrade, a weapon and a piece of gear",
+		items.size() == 5 and kinds.has(ShopItem.Kind.GEAR) and kinds.has(ShopItem.Kind.HEALTH_POTION) and kinds.has(ShopItem.Kind.MANA_POTION)
 		and (kinds.has(ShopItem.Kind.MAX_HP) or kinds.has(ShopItem.Kind.MAX_MANA)) and kinds.has(ShopItem.Kind.WEAPON), str(kinds))
 	var free_ok := true
 	for item in items:
