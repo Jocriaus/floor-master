@@ -61,7 +61,8 @@
       <tr><td>1</td><td>Enemies and bosses</td><td>In the game</td></tr>
       <tr><td>2</td><td>Props, the Floor Master, a broken table, two props for each lower section</td><td>In the game</td></tr>
       <tr><td>3</td><td>Room floors and walls</td><td>In the game</td></tr>
-      <tr><td>4</td><td>The hero, every animation, in the three layers gear dyes</td><td>Drawn, waiting for approval</td></tr>
+      <tr><td>4</td><td>The hero redrawn in the style</td><td>Not used: the original hero is kept</td></tr>
+      <tr><td>4b</td><td>The original hero without goggles, with a new hair style</td><td>Four options drawn, waiting for a choice</td></tr>
     </tbody>
   </table>
 
@@ -89,10 +90,11 @@
     <figcaption>The same room today and with the new floor and walls, with the torchlight, the three floor patterns, and the ten sections' recolours. Pictures from <code>tests/room_preview_shot.tscn</code>; the rooms are drawn by <code>tools/style/make_rooms.py</code> and the sheet put together by <code>make_rooms_sheet.py</code>.</figcaption>
   </figure>
 
-  <h2>Stage 4: the hero</h2>
+  <h2>The hero</h2>
+  <p>A full redraw of the hero in the new style was drawn (<a href="style_hero.png">style_hero.png</a>) and not taken: the original hero stays, with his own face and eyes. He loses the goggles and gets a new hair style instead, in every frame.</p>
   <figure>
-    <a href="style_hero.png"><img src="style_hero.png" alt="Every animation of the hero, today beside the new drawing; the three layers; the hero in the game with gear and on the hero page."></a>
-    <figcaption>Every animation today beside the new drawing, the three layers gear dyes, and the hero in the game with a hat and dyed clothes and on the hero page. Drawn by <code>tools/style/make_hero.py</code>; the in-game pictures come from <code>tests/hero_preview_shot.tscn</code>.</figcaption>
+    <a href="hero_hair.png"><img src="hero_hair.png" alt="The original hero today and with four hair styles: a fluffy mop, a swept fringe, short spikes, and hair tied back."></a>
+    <figcaption>Today, and four hair styles to choose from: A fluffy mop, B swept fringe, C short spikes, D tied back. Drawn by <code>tools/style/rehair_hero.py</code>, which changes only the hair.</figcaption>
   </figure>
 
   <h2>Where it lives</h2>
