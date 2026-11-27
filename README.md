@@ -8,11 +8,13 @@ The game has two art styles, switched in Settings: **New** (the default), drawn 
 
 ## Play
 
-Open `project.godot` in Godot 4.7 or newer and press F5. A Windows build is made with Project → Export (preset included); it is written to `build/`.
+Download the Windows build from the [latest release](https://github.com/Jocriaus/floor-master/releases/latest), unzip it and run `FloorMaster.exe`.
+
+Or open `project.godot` in Godot 4.7 or newer and press F5. A Windows build is made with Project → Export (preset included); it is written to `build/`.
 
 ## Docs
 
-Open **`docs/index.html`** in a browser, or double-click `docs/open-docs.bat`. That is the docs library: it lists and searches everything written about the project and opens it.
+Read them online at **https://jocriaus.github.io/floor-master/**, or open **`docs/index.html`** in a browser (or double-click `docs/open-docs.bat`). That is the docs library: it lists and searches everything written about the project and opens it.
 
 | Document | What it is |
 |---|---|

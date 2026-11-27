@@ -9,6 +9,9 @@
 //   toc      optional: the name of a global list of chapters (see guide/toc.js),
 //            which makes every chapter searchable and openable from the library
 //   opens    optional: a note shown on the card, e.g. "Opens a folder"
+//   web      optional: where it opens when the library is a website (GitHub
+//            Pages), for a folder a website cannot list
+//   webOpens optional: the note shown then
 window.DOCS = [
   {
     title: "Floor Master Godot Guide",
@@ -38,6 +41,8 @@ window.DOCS = [
     href: "unity-reference/",
     summary: "The scripts, prefabs, animation clips and settings of the original Unity prototype, kept for comparison, plus the two JSON files the room layouts were converted from. The guide refers to these when it says \"the Unity prototype did...\".",
     tags: ["unity", "prefab", "c#", "templates.json", "objects.json"],
-    opens: "Opens a folder listing"
+    opens: "Opens a folder listing",
+    web: "https://github.com/Jocriaus/floor-master/tree/main/docs/unity-reference",
+    webOpens: "Opens the folder on GitHub"
   }
 ];

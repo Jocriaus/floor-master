@@ -266,7 +266,7 @@ footer code { font-family: var(--font-mono); font-size: .85em; background: var(-
       var head = el('div', 'doc-head');
       var h2 = el('h2');
       var link = el('a');
-      link.href = doc.href;
+      link.href = target(doc);
       link.appendChild(marked(doc.title, words));
       h2.appendChild(link);
       head.appendChild(h2);
@@ -279,10 +279,11 @@ footer code { font-family: var(--font-mono); font-size: .85em; background: var(-
 
       var open = el('div', 'open');
       var btn = el('a', 'btn', 'Open');
-      btn.href = doc.href;
+      btn.href = target(doc);
       open.appendChild(btn);
       open.appendChild(el('span', 'path', 'docs/' + doc.href));
-      if (doc.opens) open.appendChild(el('span', 'note', doc.opens));
+      var note = onTheWeb && doc.web ? doc.webOpens : doc.opens;
+      if (note) open.appendChild(el('span', 'note', note));
       card.appendChild(open);
 
       if (chapters.length && !words.length) {           // browsing: a compact list of every chapter
@@ -323,6 +324,13 @@ footer code { font-family: var(--font-mono); font-size: .85em; background: var(-
     count.textContent = words.length
       ? plural(shownParagraphs, 'paragraph') + ' and ' + plural(shownListings, 'code listing') + ' in ' + plural(shownChapters, 'chapter') + ', ' + plural(shownDocs, 'document')
       : docs.length + ' documents';
+  }
+
+  // Opened from disk the library can link to a folder; as a website (GitHub
+  // Pages) it cannot, so such a document names a page to open instead.
+  var onTheWeb = location.protocol === 'http:' || location.protocol === 'https:';
+  function target(doc) {
+    return onTheWeb && doc.web ? doc.web : doc.href;
   }
 
   // docs/index.html?q=shader opens the library already searched
